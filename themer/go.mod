@@ -14,7 +14,7 @@ require (
 	github.com/vibrantgio/mvu/desktop v1.1.5
 	github.com/vibrantgio/patterns v1.5.2-0.20261125124039-a13154bf39fc
 	github.com/vibrantgio/textdraw v0.1.0
-	github.com/vibrantgio/theme v1.6.2-0.20261124175021-22d12bc36c78
+	github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14
 	golang.org/x/image v0.44.0
 )
 

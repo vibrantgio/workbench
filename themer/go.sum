@@ -79,6 +79,8 @@ github.com/vibrantgio/theme v1.6.1 h1:joIjv/jX+a3ZnZGtQKpRxVML5C0o4UVkOZl11IbGrR
 github.com/vibrantgio/theme v1.6.1/go.mod h1:n+ydVSLC2slaBWPnWJEP3k/qYJadx9qY45WFEb94OeU=
 github.com/vibrantgio/theme v1.6.2-0.20261124175021-22d12bc36c78 h1:Ks0fSjgXJ7v+FoKRuO6IxOukAZ0KrJQ1EBPbua5f/Jc=
 github.com/vibrantgio/theme v1.6.2-0.20261124175021-22d12bc36c78/go.mod h1:n+ydVSLC2slaBWPnWJEP3k/qYJadx9qY45WFEb94OeU=
+github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14 h1:AvM9GNHwyxG0XfZu8lAMieVqe9biIEYnhyzSdNksX3o=
+github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14/go.mod h1:n+ydVSLC2slaBWPnWJEP3k/qYJadx9qY45WFEb94OeU=
 github.com/vibrantgio/traer v0.1.2 h1:UPnVcodmuUZffYbQbOUI9eWisGL/Vn3H6qgJwaPkPuU=
 github.com/vibrantgio/traer v0.1.2/go.mod h1:spuwpp4NaQmYbwZi7CX9dyB/wt/hSTx9Gw5ryB+LrIc=
 github.com/yuin/goldmark v1.8.5 h1:r6N5afV5qj/5S4UTch8agZHJ8UxNCMwX7WjkkJam2NA=
