@@ -9,7 +9,7 @@ require (
 	github.com/vibrantgio/components v1.7.1
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
 	github.com/vibrantgio/mvu v1.1.6
-	github.com/vibrantgio/mvu/desktop v1.1.5
+	github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939
 	github.com/vibrantgio/patterns v1.5.1
 	github.com/vibrantgio/textdraw v0.1.0
 	github.com/vibrantgio/theme v1.6.1

@@ -9,7 +9,7 @@ require (
 	github.com/vibrantgio/components v1.7.2-0.20261205163050-1962503f5416
 	github.com/vibrantgio/markdown v0.9.1
 	github.com/vibrantgio/mvu v1.1.6
-	github.com/vibrantgio/mvu/desktop v1.1.5
+	github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939
 	github.com/vibrantgio/patterns v1.5.2-0.20261205163645-523a26667b33
 	github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14
 	golang.org/x/image v0.44.0

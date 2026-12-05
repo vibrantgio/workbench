@@ -8,7 +8,7 @@ require (
 	github.com/vibrantgio/backdrop v0.0.7
 	github.com/vibrantgio/components v1.7.2-0.20261125142632-2c73e6e2437d
 	github.com/vibrantgio/mvu v1.1.6
-	github.com/vibrantgio/mvu/desktop v1.1.5
+	github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939
 	github.com/vibrantgio/patterns v1.5.1
 	github.com/vibrantgio/theme v1.6.2-0.20261124175021-22d12bc36c78
 )

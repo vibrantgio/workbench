@@ -25,8 +25,8 @@ github.com/vibrantgio/ivg/raster/gio v0.2.1 h1:I0Yl+HmeOSTnBFGSOCiZPls5Cy/tNY0W1
 github.com/vibrantgio/ivg/raster/gio v0.2.1/go.mod h1:EX24aGsZYsbD7Rk48khxIb6DMWZOX3bT4Fd7R48ER44=
 github.com/vibrantgio/mvu v1.1.6 h1:EutGzJWGs/m+AeArbTE5ZRgvV+lAWP06r3HYq96SA+o=
 github.com/vibrantgio/mvu v1.1.6/go.mod h1:JnRAUuuD8MFkViuHyRlbK8re/XLnTjz/yq7OWERYnvw=
-github.com/vibrantgio/mvu/desktop v1.1.5 h1:pg+geo00eDHjz5MieHG/EEbPsndwpJScdilnlQGyQNI=
-github.com/vibrantgio/mvu/desktop v1.1.5/go.mod h1:D9KWsWQqcUVw1i8SSuPXotnxnfNu+mQmixOvFbEVg7k=
+github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939 h1:O8gYJgYatmXOlJwCeJ1MYcWl1Qpw1RC9dCxqtFIzHOI=
+github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939/go.mod h1:D9KWsWQqcUVw1i8SSuPXotnxnfNu+mQmixOvFbEVg7k=
 github.com/vibrantgio/noise v0.0.7 h1:LQupDXQpHfKgv34RkX3kiLHVtigFu+V6Qd3iPwtKsBM=
 github.com/vibrantgio/noise v0.0.7/go.mod h1:hlxs1Tvw1DmaWgVEHMjX6c/euvlXyox/F8sCtzdLL5c=
 github.com/vibrantgio/patterns v1.5.1 h1:6sa3ubOefTIqFayBHh7alaFPZBiJ8kv8sOdvQZN3wB4=
