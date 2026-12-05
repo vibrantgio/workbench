@@ -27,6 +27,8 @@ github.com/vibrantgio/backdrop v0.0.7 h1:HN9GSs/02CTeQErPHt8liTkv/L9BvUq/2+3MxdS
 github.com/vibrantgio/backdrop v0.0.7/go.mod h1:AVd6r6kHyF8ry/eyUibkBS3Ag3+vzYMJdN8SysA1rm0=
 github.com/vibrantgio/components v1.7.2-0.20261205163050-1962503f5416 h1:C3H3DqFQ+yY+KlxBCZNqkqy1YIhDl69N/9zM9eXe8cs=
 github.com/vibrantgio/components v1.7.2-0.20261205163050-1962503f5416/go.mod h1:YfyNXu/jLmW/tpAXLh1XB7/4XLIW6xNjuzXdWltmjuw=
+github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b h1:LFmrMCNp2GP+KAqN0MZ/PasHwemjK3T3+o7rjZ4UAWk=
+github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b/go.mod h1:WbKholQov09vdqAwcl9Uof4MIr+SoJrz1ud2uD6oggA=
 github.com/vibrantgio/effects v0.5.2-0.20261124175118-ab522e35148b h1:+wkcinZjy3RD6kYC1XskLIEIXMYw4vlpzvPGIGgrPJs=
 github.com/vibrantgio/effects v0.5.2-0.20261124175118-ab522e35148b/go.mod h1:CHOLhK0gFJAxQPeO4vBW8ZoA2iyWUUlBg5ikSoBzeGw=
 github.com/vibrantgio/font v0.4.6 h1:x/xHEEXTGVIC4NQrkqLVeg+mTIgEpw20J7DPkc5dwgg=

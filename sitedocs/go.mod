@@ -6,7 +6,7 @@ require (
 	gioui.org v0.10.2
 	github.com/reactivego/rx v0.3.0
 	github.com/vibrantgio/backdrop v0.0.7
-	github.com/vibrantgio/components v1.7.2-0.20261205163050-1962503f5416
+	github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b
 	github.com/vibrantgio/markdown v0.9.1
 	github.com/vibrantgio/mvu v1.1.6
 	github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939
