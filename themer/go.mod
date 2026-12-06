@@ -7,14 +7,14 @@ require (
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/reactivego/rx v0.3.0
 	github.com/vibrantgio/backdrop v0.0.7
-	github.com/vibrantgio/components v1.7.2-0.20261205172106-edc25b15b86b
-	github.com/vibrantgio/components/gallery v1.7.2-0.20261205163637-6d2a044d64af
-	github.com/vibrantgio/markdown v0.9.1
-	github.com/vibrantgio/mvu v1.1.6
-	github.com/vibrantgio/mvu/desktop v1.1.6-0.20261205165909-ae6cd4ead939
-	github.com/vibrantgio/patterns v1.5.2-0.20261205163645-523a26667b33
+	github.com/vibrantgio/components v1.7.2
+	github.com/vibrantgio/components/gallery v1.7.2
+	github.com/vibrantgio/markdown v0.9.2
+	github.com/vibrantgio/mvu v1.1.7
+	github.com/vibrantgio/mvu/desktop v1.1.7
+	github.com/vibrantgio/patterns v1.5.2
 	github.com/vibrantgio/textdraw v0.1.0
-	github.com/vibrantgio/theme v1.6.2-0.20261205155504-67987086da14
+	github.com/vibrantgio/theme v1.6.2
 	golang.org/x/image v0.44.0
 )
 
@@ -23,7 +23,7 @@ require (
 	github.com/dlclark/regexp2/v2 v2.5.2 // indirect
 	github.com/go-text/typesetting v0.3.4 // indirect
 	github.com/reactivego/scheduler v0.2.0 // indirect
-	github.com/vibrantgio/effects v0.5.2-0.20261124175118-ab522e35148b // indirect
+	github.com/vibrantgio/effects v0.5.2 // indirect
 	github.com/vibrantgio/font v0.4.6 // indirect
 	github.com/vibrantgio/ivg v0.2.1 // indirect
 	github.com/vibrantgio/ivg/raster/gio v0.2.1 // indirect
