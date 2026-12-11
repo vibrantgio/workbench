@@ -82,15 +82,22 @@ func run() {
 	// share one upstream subscription, and each reads the model in force when
 	// it attaches, whenever that is.
 	init := func() (Model, mvu.Command) { return initialModel(), mvu.DoNothing() }
-	models, runner := mvu.Loop(rx.Merge(mvuWin.Messages(), menu.Messages()), openedOn(init, widths.Arrangement()), Update)
+	update := func(m Model, msg mvu.Message) (Model, mvu.Command) {
+		switch msg := msg.(type) {
+		case shell.ArrangementMessage:
+			return m, widths.Update(msg)
+		}
+		return Update(m, msg)
+	}
+	models, runner := mvu.Loop(rx.Merge(widths.Messages(mvuWin.Messages()), menu.Messages()), openedOn(init, widths.Arrangement()), update)
 	defer func() { runner.Unsubscribe(); runner.Wait() }()
 
 	renderErr := w.Render(buildLayers(models, widths, bars)).Wait()
-	// Render returns once the window is destroyed, which is the last moment
-	// a width moved inside the write delay can still be kept — and the
-	// change the reader most expects to find again is the one they made
-	// just before quitting.
-	widths.Stop()
+	// os.Exit below ends the process before the update could write an
+	// arrangement that changed inside the delay.
+	if !widths.Wait() {
+		fmt.Fprintln(os.Stderr, "feeds: the update did not take the window's close, and the last arrangement may be lost")
+	}
 	if renderErr != nil {
 		fmt.Fprintln(os.Stderr, renderErr)
 		os.Exit(1)

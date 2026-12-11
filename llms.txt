@@ -331,9 +331,11 @@ use components/keyed:
 keyed.Defer(factory) returns a *keyed.Deferred[K,V] whose For(key) hands
 back the same value for the same key, so state survives reorder, insert
 and delete. Allocate the Deferred inside the rx.Defer closure, next to
-the other per-subscription state. It is sticky — a removed key's value
-is retained and reused if the key comes back; call Sweep(activeKeys) on
-a long-lived list with high churn.
+the other per-subscription state, one Deferred for each window. Call For
+and Sweep only in the layout.Widget closure, never in an rx.Map closure
+or in the update. It is sticky — a removed key's value is retained and
+reused if the key comes back; call Sweep(activeKeys) in the list's layout
+for a long-lived list with high churn.
 
 ### 3. Components emit messages via MessageOp
 

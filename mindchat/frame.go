@@ -109,11 +109,9 @@ type windowFrame struct {
 	paneSplitter splitter.State
 	paneW        unit.Dp
 
-	// widths keeps that width and the pane's shown state across launches.
-	// It is nil wherever a frame is laid out for measurement rather than
-	// for a reader, so a stored render arranges a window nobody is sitting
-	// at without writing over what a real one kept.
-	widths *shell.ArrangementMemory
+	// sent is nil in a stored render, so that it does not write over the
+	// file of a real window.
+	sent *shell.SentArrangement
 
 	// geom is the arrangement the last frame laid out, kept so the
 	// composition can be measured after the fact rather than recomputed
@@ -128,11 +126,10 @@ type windowFrame struct {
 
 // newWindowFrame seats a frame on the arrangement it opens with.
 func newWindowFrame(widths *shell.ArrangementMemory) *windowFrame {
-	a := defaultArrangement()
-	if widths != nil {
-		a = widths.Arrangement()
+	if widths == nil {
+		return &windowFrame{paneW: defaultArrangement().PaneWidth}
 	}
-	return &windowFrame{paneW: a.PaneWidth, widths: widths}
+	return &windowFrame{paneW: widths.Arrangement().PaneWidth, sent: new(shell.SentArrangement)}
 }
 
 // send hands one of the frame's answers on to whatever is collecting this
@@ -176,7 +173,7 @@ func (f *windowFrame) layout(gtx layout.Context, m Model, t themed, col shell.Pa
 		Main:             main,
 		Over:             f.picker(menu),
 		WindowButtonsEnd: windowButtonsEnd,
-		Memory:           f.widths,
+		Sent:             f.sent,
 		Report:           func(g shell.PaneLayout) { f.geom = g },
 	}
 	dims, _ := two.Layout(gtx, t.col)

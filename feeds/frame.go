@@ -105,7 +105,7 @@ var windowButtonsEnd = desktop.LeadingInset
 
 // windowFrame is the window's per-subscription state: the one gesture source
 // behind the Toggle Sidebar button, the two splitters' hands, the widths
-// they move, and the memory that keeps those widths across launches.
+// they move, and the arrangement it last sent to the update.
 type windowFrame struct {
 	// toggleClick is the ONE gesture source behind the Toggle Sidebar
 	// button, which the arrangement draws bare at the pane's trailing
@@ -124,11 +124,9 @@ type windowFrame struct {
 	paneW        unit.Dp
 	listW        unit.Dp
 
-	// widths keeps those two widths and the pane's shown state across
-	// launches. It is nil wherever a frame is laid out for measurement
-	// rather than for a reader, so a stored render arranges a window nobody
-	// is sitting at without writing over what a real one kept.
-	widths *shell.ArrangementMemory
+	// sent is nil in a stored render, so that it does not write over the
+	// file of a real window.
+	sent *shell.SentArrangement
 
 	// geom is the arrangement the last frame laid out, kept so the
 	// composition can be measured after the fact rather than recomputed
@@ -143,11 +141,12 @@ type windowFrame struct {
 
 // newWindowFrame seats a frame on the arrangement it opens with.
 func newWindowFrame(widths *shell.ArrangementMemory) *windowFrame {
-	a := defaultArrangement()
-	if widths != nil {
-		a = widths.Arrangement()
+	if widths == nil {
+		a := defaultArrangement()
+		return &windowFrame{paneW: a.PaneWidth, listW: a.ListWidth}
 	}
-	return &windowFrame{paneW: a.PaneWidth, listW: a.ListWidth, widths: widths}
+	a := widths.Arrangement()
+	return &windowFrame{paneW: a.PaneWidth, listW: a.ListWidth, sent: new(shell.SentArrangement)}
 }
 
 // send hands one of the frame's answers on to whatever is collecting this
@@ -240,7 +239,7 @@ func (f *windowFrame) layout(gtx layout.Context, m Model, tok themeTokens, s fra
 		MainFirst:        true,
 		Over:             f.overlay(s.Share),
 		WindowButtonsEnd: windowButtonsEnd,
-		Memory:           f.widths,
+		Sent:             f.sent,
 		Report:           func(g shell.ThreeColumnLayout) { f.geom = g },
 	}
 	dims, _ := three.Layout(gtx, tok.col)

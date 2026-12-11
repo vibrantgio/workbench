@@ -87,9 +87,9 @@ func mirrorTokens(th rx.Observable[theme.Theme]) func() themeTokens {
 
 // buildLayers returns the theme/window build function. The model
 // observable drives selection, paging, sort, and which rail sections are
-// open; the theme observable flows in independently per window. widths is
-// the memory the shell keeps the window's two column widths in, nil for a
-// frame laid out for measurement rather than for a reader.
+// open; the theme observable flows in independently per window. A nil
+// widths opens the window on the defaults and sends no arrangement, which a
+// still render needs.
 func buildLayers(modelObs rx.Observable[Model], widths *shell.ArrangementMemory, bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return []rx.Observable[layout.Widget]{

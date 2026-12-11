@@ -58,9 +58,8 @@ import (
 // buildLayers returns the layer-builder the theme window renders: a
 // backdrop layer and a content layer, both reacting to the live theme.
 //
-// widths is the memory the arrangement keeps the pane's width and shown
-// state in. A nil memory is a working one — the window opens on the
-// defaults and keeps nothing — which is what a still render wants.
+// A nil widths opens the window on the defaults and sends no arrangement,
+// which a still render needs.
 func buildLayers(modelObs rx.Observable[Model], widths *shell.ArrangementMemory, bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return []rx.Observable[layout.Widget]{

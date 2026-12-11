@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -345,26 +346,23 @@ func TestThePanesTrailingEdgeIsASplitterTheReaderCanDrag(t *testing.T) {
 	}
 }
 
-// TestTheWindowKeepsThePanesWidthAndShownState holds the arrangement to one
-// file: the width the reader dragged the pane to and whether it stands at
-// all are written where the shell keeps them, and a window opened on that
-// file arranges itself the way it was left.
-func TestTheWindowKeepsThePanesWidthAndShownState(t *testing.T) {
+// TestTheWindowOpensOnTheKeptArrangement reads a kept file: a window opened
+// on it has the pane's kept width, and the pane stays away when the person
+// sent it away.
+func TestTheWindowOpensOnTheKeptArrangement(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "layout.json")
-	widths := shell.OpenArrangement(path, time.Millisecond, defaultArrangement(), frameLimits)
-
-	if got, want := widths.Arrangement().PaneWidth, SidebarWidth; got != want {
+	if got, want := shell.OpenArrangement(path, time.Millisecond, defaultArrangement(), frameLimits).Arrangement().PaneWidth, SidebarWidth; got != want {
 		t.Fatalf("a window with nothing kept opens its pane at %v, want %v", got, want)
 	}
-	// The first report is what the window opened with and is never news;
-	// the second is the reader's change.
-	widths.Record(widths.Arrangement())
-	widths.Record(shell.Arrangement{PaneWidth: 300, PaneShown: false})
-	widths.Stop()
-
+	if err := os.WriteFile(path, []byte(`{"pane":300,"paneShown":false}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	reopened := shell.OpenArrangement(path, time.Millisecond, defaultArrangement(), frameLimits)
 	if got := reopened.Arrangement(); got.PaneWidth != 300 || got.PaneShown {
 		t.Fatalf("the reopened window arranges itself at %+v, want the 300 dp pane sent away", got)
+	}
+	if got := newWindowFrame(reopened).paneW; got != 300 {
+		t.Errorf("the frame opens its pane at %v, want the kept 300 dp", got)
 	}
 	m, _ := opensOn(func() (Model, mvu.Command) { return demoModel(), mvu.DoNothing() }, reopened.Arrangement())()
 	if !m.SidebarHidden {
