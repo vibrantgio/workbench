@@ -62,8 +62,7 @@ func captureWithEvents(t *testing.T, size image.Point, draw layout.Widget, batch
 			Ops:         &ops,
 			Source:      r.Source(),
 		}
-		composite.Frame(gtx)
-		draw(gtx)
+		draw(composite.WithFrame(gtx))
 		r.Frame(&ops)
 	}
 	frame()

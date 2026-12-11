@@ -144,10 +144,10 @@ func view(th themed, model Model, listState *complist.State, band func() unit.Dp
 
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
-		// The window's own plane, declared before anything is offset, so the
-		// dialog's scrim composites over the page rather than blending with
-		// it. The backdrop layer beneath has already painted into these ops.
-		composite.Frame(gtx)
+		// Declared before anything is offset, so the dialog's scrim
+		// composites over the page rather than blending with it. The
+		// backdrop layer beneath has already painted into these ops.
+		gtx = composite.WithFrame(gtx)
 
 		// A list with nothing in it draws its empty state under the page,
 		// so the dialog's scrim covers it as it covers the rows.

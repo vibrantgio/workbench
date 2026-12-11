@@ -8,13 +8,13 @@ require (
 	github.com/openai/openai-go/v3 v3.48.0
 	github.com/reactivego/rx v0.3.0
 	github.com/vibrantgio/backdrop v0.0.7
-	github.com/vibrantgio/components v1.7.2
+	github.com/vibrantgio/components v1.7.3-0.20261211222803-55d5845fd306
 	github.com/vibrantgio/effects v0.5.2
 	github.com/vibrantgio/ivg v0.2.1
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
 	github.com/vibrantgio/markdown v0.9.2
-	github.com/vibrantgio/mvu v1.1.7
-	github.com/vibrantgio/mvu/desktop v1.1.7
+	github.com/vibrantgio/mvu v1.1.8-0.20261207151518-82b7db4c9fbd
+	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261207151518-82b7db4c9fbd
 	github.com/vibrantgio/patterns v1.5.2
 	github.com/vibrantgio/textdraw v0.1.0
 	github.com/vibrantgio/theme v1.6.2

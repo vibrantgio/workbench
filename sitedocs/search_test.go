@@ -332,8 +332,7 @@ func (p *livePage) capture() *image.RGBA {
 	page := p.latest
 	p.mu.Unlock()
 	driveFrame(func(gtx layout.Context) layout.Dimensions {
-		composite.Frame(gtx)
-		return page(gtx)
+		return page(composite.WithFrame(gtx))
 	}, p.ops, p.r, pageFrameSize)
 	if err := w.Frame(p.ops); err != nil {
 		p.t.Fatalf("headless frame: %v", err)

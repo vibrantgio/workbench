@@ -255,10 +255,10 @@ func feedsShellLayer(
 				// tooltip below is placed in; each layer between here and
 				// a tooltip moves it by the offset it places its child at.
 				gtx = shell.WithAvailableRoom(gtx, image.Rectangle{Max: gtx.Constraints.Max})
-				// The window's own plane, declared before anything is
-				// offset, so a dialog's scrim composites over the frame
-				// beneath it rather than blending with it.
-				composite.Frame(gtx)
+				// Declared before anything is offset, so a dialog's scrim
+				// composites over the frame beneath it rather than
+				// blending with it.
+				gtx = composite.WithFrame(gtx)
 				for _, area := range chords {
 					area(gtx)
 				}
