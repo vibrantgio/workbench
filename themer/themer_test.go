@@ -15,17 +15,16 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// fixturePlatform is a colour a platform might report — systemBlue, which is
-// what macOS paints an application that has chosen none.
+// systemBlue, which is what macOS paints an application that has chosen no
+// colour.
 var fixturePlatform = stdcolor.NRGBA{R: 0x00, G: 0x7a, B: 0xff, A: 0xff}
 
-// sceneAccent is the vivid patch scene paints, and the colour the extraction
-// must lead with: a small share of the frame, and the only vivid thing in it.
+// The extraction must lead with this colour: a small share of the frame, and
+// the only vivid thing in it.
 var sceneAccent = stdcolor.NRGBA{R: 0xe8, G: 0x11, B: 0x2d, A: 0xff}
 
-// scene paints a picture with no flat regions: a graded sky over graded
-// terrain, with one vivid patch. It stands in for a photograph without one
-// being stored — a stored photograph is a set of colours nobody can check.
+// The scene stands in for a photograph without one being stored: a stored
+// photograph is a set of colours nobody can check.
 func scene(w, h int) *image.NRGBA {
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))
 	for y := 0; y < h; y++ {
@@ -47,9 +46,8 @@ func scene(w, h int) *image.NRGBA {
 	return img
 }
 
-// dropped is the model after a picture has landed: a real extraction of a
-// painted scene, so the swatches under test are the ones the pipeline
-// actually produces.
+// A real extraction of a painted scene, so the swatches under test are the ones
+// the pipeline produces.
 func dropped(t *testing.T) Model {
 	t.Helper()
 	img := scene(480, 360)
@@ -64,32 +62,22 @@ func dropped(t *testing.T) Model {
 	return m
 }
 
-// withStyles is the model as the window starts it, as far as the syntax styles
-// and the code face go: every style on offer, sitting on the pair and the face
-// a file holding neither opens on.
 func withStyles() Model {
 	m := Model{Styles: styleOptions()}
 	return m.adoptKept(brand.Brand{})
 }
 
-// judging is the model a window is in while somebody is looking at a colour:
-// nothing dropped, every style on offer, and a platform reporting a colour of
-// its own.
 func judging() Model {
 	m := withStyles()
 	m.Platform = fixturePlatform
 	return m
 }
 
-// onCode is m with the Code tab shown.
 func onCode(m Model) Model {
 	m.Tab = TabCode
 	return m
 }
 
-// TestThePlatformsColourIsTheDefault: a window that has been handed nothing
-// is on the platform's own accent colour, which is what an application
-// with no brand applied paints itself with.
 func TestThePlatformsColourIsTheDefault(t *testing.T) {
 	m := ReduceModel(Model{}, PlatformColorChanged{Color: fixturePlatform})
 	if !m.Follows() {
@@ -101,9 +89,6 @@ func TestThePlatformsColourIsTheDefault(t *testing.T) {
 	}
 }
 
-// TestADesktopReportingNoColourOffersNone: a platform that publishes no
-// accent has no colour to follow, so nothing is offered and the window
-// previews the platform's set as it stands.
 func TestADesktopReportingNoColourOffersNone(t *testing.T) {
 	m := ReduceModel(Model{}, FollowSystem{})
 	if _, ok := m.Color(); ok {
@@ -114,8 +99,6 @@ func TestADesktopReportingNoColourOffersNone(t *testing.T) {
 	}
 }
 
-// TestAPictureOffersItsColours: a drop replaces the row with the colours the
-// picture is made of, and lands on the leading one.
 func TestAPictureOffersItsColours(t *testing.T) {
 	m := dropped(t)
 	if m.From != FromImage || m.Selected != 0 {
@@ -133,8 +116,6 @@ func TestAPictureOffersItsColours(t *testing.T) {
 	}
 }
 
-// TestASwatchChoosesItsColour: clicking one of a picture's swatches makes
-// that colour the theme colour and stops the window following the platform.
 func TestASwatchChoosesItsColour(t *testing.T) {
 	m := ReduceModel(dropped(t), SelectCandidate{Index: 2})
 	if m.Follows() {
@@ -146,9 +127,8 @@ func TestASwatchChoosesItsColour(t *testing.T) {
 	}
 }
 
-// TestAnIndexOutsideTheRowChangesNothing: the row is drawn from the same list
-// the reducer clamps against, so an index outside it is a message nothing on
-// screen could have sent.
+// The row is drawn from the same list the reducer clamps against, so an index
+// outside it is a message nothing on screen could have sent.
 func TestAnIndexOutsideTheRowChangesNothing(t *testing.T) {
 	m := ReduceModel(dropped(t), SelectCandidate{Index: 1})
 	for _, idx := range []int{-1, len(m.Candidates), len(m.Candidates) + 7} {
@@ -158,8 +138,6 @@ func TestAnIndexOutsideTheRowChangesNothing(t *testing.T) {
 	}
 }
 
-// TestAColourWrittenInIsTaken: six hex digits, with or without the mark, in
-// either case, become the theme colour.
 func TestAColourWrittenInIsTaken(t *testing.T) {
 	want := stdcolor.NRGBA{R: 0xe8, G: 0x11, B: 0x2d, A: 0xff}
 	for _, typed := range []string{"#e8112d", "E8112D", " #E8112d "} {
@@ -174,9 +152,9 @@ func TestAColourWrittenInIsTaken(t *testing.T) {
 	}
 }
 
-// TestAFieldHalfTypedLeavesTheColourAlone: a field is empty, then one
-// character long, then five, on the way to being six, and re-theming the
-// preview at each step would show colours nobody asked for.
+// A field is empty, then one character long, then five, on the way to being
+// six, and re-theming the preview at each step would show colours nobody asked
+// for.
 func TestAFieldHalfTypedLeavesTheColourAlone(t *testing.T) {
 	m := ReduceModel(judging(), HexTyped{Text: "#e8112d"})
 	for _, typed := range []string{"", "#", "#e81", "#e8112", "#gggggg"} {
@@ -191,8 +169,7 @@ func TestAFieldHalfTypedLeavesTheColourAlone(t *testing.T) {
 	}
 }
 
-// TestADropReplacesAWrittenColour: the three ways of choosing are one choice,
-// so the last act wins and the window says where the colour came from.
+// The three ways of choosing are one choice, so the last act wins.
 func TestADropReplacesAWrittenColour(t *testing.T) {
 	m := ReduceModel(judging(), HexTyped{Text: "#e8112d"})
 	m = ReduceModel(m, ImageLoaded{Path: "/tmp/scene.png", Candidates: dropped(t).Candidates})
@@ -204,8 +181,6 @@ func TestADropReplacesAWrittenColour(t *testing.T) {
 	}
 }
 
-// TestAFailedDropKeepsWhatIsOnScreen: a stray file dragged onto the window
-// takes nothing away from the colours already there.
 func TestAFailedDropKeepsWhatIsOnScreen(t *testing.T) {
 	m := dropped(t)
 	got := ReduceModel(m, ImageRejected{Path: "/tmp/notes.txt", Reason: "notes.txt is not an image this reads"})
@@ -217,10 +192,6 @@ func TestAFailedDropKeepsWhatIsOnScreen(t *testing.T) {
 	}
 }
 
-// TestTheSwitchMovesTheWholeWindow: one switch, at the top of the window,
-// and what it moves is everything — the window's own set, and with it every
-// group on the page, the style list and the picture in the preview. The
-// desktop decides until it is pressed, and the window decides from then on.
 func TestTheSwitchMovesTheWholeWindow(t *testing.T) {
 	m := judging()
 	for _, live := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
@@ -245,8 +216,7 @@ func TestTheSwitchMovesTheWholeWindow(t *testing.T) {
 					t.Errorf("the window's plane is %v on a %v desktop, want %v",
 						got.WindowBackground, live.WindowBackground, tc.want.WindowBackground)
 				}
-				// The accent stays the one the machine is actually set to:
-				// flipping the appearance is not a change of accent.
+				// Flipping the appearance is not a change of accent.
 				if got.ControlAccent.R != live.ControlAccent.R ||
 					got.ControlAccent.G != live.ControlAccent.G ||
 					got.ControlAccent.B != live.ControlAccent.B {
@@ -257,9 +227,6 @@ func TestTheSwitchMovesTheWholeWindow(t *testing.T) {
 	}
 }
 
-// TestThePreviewStandsTheColourInForTheAccent: what is previewed is the
-// platform's set with the theme colour where the platform uses its accent,
-// and nothing else moved.
 func TestThePreviewStandsTheColourInForTheAccent(t *testing.T) {
 	m := ReduceModel(judging(), HexTyped{Text: "#e8112d"})
 	got := PreviewSet(tokens.PlatformLight, m, false)
@@ -288,9 +255,7 @@ func TestThePreviewStandsTheColourInForTheAccent(t *testing.T) {
 	}
 }
 
-// TestThePreviewedSideIsTheRecordedOneWhenItIsNotTheDesktops: the live reader
-// answers for the appearance the desktop is on and no other, so the other
-// side is the recorded set.
+// The live reader answers for the appearance the desktop is on and no other.
 func TestThePreviewedSideIsTheRecordedOneWhenItIsNotTheDesktops(t *testing.T) {
 	m := Model{}
 	if got := PreviewSet(tokens.PlatformLight, m, true); got.WindowBackground != tokens.PlatformDark.WindowBackground {
@@ -303,9 +268,6 @@ func TestThePreviewedSideIsTheRecordedOneWhenItIsNotTheDesktops(t *testing.T) {
 	}
 }
 
-// TestTheWindowsColoursAreThePlatformsNames: every colour this window draws
-// with is the platform's name for what it draws, flattened onto the fill it
-// lands on. Nothing is derived and nothing is a literal.
 func TestTheWindowsColoursAreThePlatformsNames(t *testing.T) {
 	for _, c := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		p := PaletteFrom(c)
@@ -340,8 +302,6 @@ func TestTheWindowsColoursAreThePlatformsNames(t *testing.T) {
 	}
 }
 
-// TestKeepWritesTheColour: the file holds the colour that was chosen, spelled
-// the way theme/export spells it, and comes back as that colour.
 func TestKeepWritesTheColour(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	want := stdcolor.NRGBA{R: 0xe8, G: 0x11, B: 0x2d, A: 0xff}
@@ -362,9 +322,8 @@ func TestKeepWritesTheColour(t *testing.T) {
 	}
 }
 
-// TestKeepingTheSystemsColourWritesNoColour: a theme that follows the system
-// records the instruction and no colour, because the colour is the platform's
-// and changes after the file is written.
+// A theme that follows the system records no colour, because the colour is the
+// platform's and changes after the file is written.
 func TestKeepingTheSystemsColourWritesNoColour(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	if _, ok := keepTheme(path, stdcolor.NRGBA{}, true, highlight.DefaultStyles(), "", "").(ColorKept); !ok {
@@ -387,10 +346,9 @@ func TestKeepingTheSystemsColourWritesNoColour(t *testing.T) {
 	}
 }
 
-// TestKeepingTheColourKeepsTheCodeChoicesTheWindowOpenedOn: the kept file is
-// shared by every application that adopts a brand, and a window that opened
-// on it has what it holds applied. Settling a colour here must write those
-// choices back rather than replace them with defaults nobody picked.
+// The kept file is shared by every application that adopts a brand. Settling a
+// colour here must write the choices the window opened on back, not replace
+// them with defaults nobody picked.
 func TestKeepingTheColourKeepsTheCodeChoicesTheWindowOpenedOn(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	before := brand.Brand{
@@ -426,9 +384,8 @@ func TestKeepingTheColourKeepsTheCodeChoicesTheWindowOpenedOn(t *testing.T) {
 	}
 }
 
-// TestKeepingSaysWhereItCouldNot: a machine with no config directory is not a
-// reason to refuse to start, so the one thing the window cannot do says so
-// when it is asked.
+// A machine with no config directory is not a reason to refuse to start, so
+// keeping says that it could not when it is asked.
 func TestKeepingSaysWhereItCouldNot(t *testing.T) {
 	msg := keepTheme("", fixturePlatform, false, highlight.DefaultStyles(), "", "")
 	failed, ok := msg.(KeepFailed)
@@ -440,8 +397,6 @@ func TestKeepingSaysWhereItCouldNot(t *testing.T) {
 	}
 }
 
-// TestTheAffordanceConfirmsOnlyWhatIsOnDisk: an offer while the colour on
-// screen is not the one in the file, a confirmation the moment it is.
 func TestTheAffordanceConfirmsOnlyWhatIsOnDisk(t *testing.T) {
 	m := ReduceModel(judging(), HexTyped{Text: "#e8112d"})
 	if m.IsKept() {
@@ -464,8 +419,6 @@ func TestTheAffordanceConfirmsOnlyWhatIsOnDisk(t *testing.T) {
 	}
 }
 
-// TestDragOverIsTheDropZonesState: the ring round the window is drawn on
-// this, and a drop that lands must take it away.
 func TestDragOverIsTheDropZonesState(t *testing.T) {
 	m := ReduceModel(Model{}, desktop.FilesEntered{})
 	if !m.DragOver {
@@ -480,8 +433,6 @@ func TestDragOverIsTheDropZonesState(t *testing.T) {
 	}
 }
 
-// TestPreviewIsBounded: a picture larger than the display budget comes back
-// shrunk, keeping its shape; a small one is left alone.
 func TestPreviewIsBounded(t *testing.T) {
 	big := preview(image.NewNRGBA(image.Rect(0, 0, 4000, 2000)))
 	if got := big.Bounds().Size(); got.X != previewMax || got.Y != previewMax/2 {

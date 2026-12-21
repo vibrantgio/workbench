@@ -17,8 +17,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestATabIsSelectedByItsIndex: the strip's selection moves the window to
-// that tab, and an index outside the strip leaves the tab alone.
 func TestATabIsSelectedByItsIndex(t *testing.T) {
 	m := ReduceModel(Model{}, SelectTab{Index: TabCode})
 	if m.Tab != TabCode {
@@ -31,8 +29,6 @@ func TestATabIsSelectedByItsIndex(t *testing.T) {
 	}
 }
 
-// TestTheTabsAreInTheirOrder reads the strip's order: Colours, Typography,
-// Components, Patterns, Code and Markdown.
 func TestTheTabsAreInTheirOrder(t *testing.T) {
 	want := [tabCount]string{"Colours", "Typography", "Components", "Patterns", "Code", "Markdown"}
 	if tabTitles != want {
@@ -48,9 +44,6 @@ func TestTheTabsAreInTheirOrder(t *testing.T) {
 	}
 }
 
-// controlsOn finds, on one tab, the rectangles the pointer hovers the scheme
-// control in and the Keep button in. A rectangle is the run across a line
-// through the control and the run down a line through the middle of that run.
 func controlsOn(t *testing.T, tab int) (scheme, keep image.Rectangle) {
 	t.Helper()
 	m := goldenModel(t, false)
@@ -83,8 +76,6 @@ func controlsOn(t *testing.T, tab int) (scheme, keep image.Rectangle) {
 	return scheme, keep
 }
 
-// hoverRect scans the row y from x0 to x1 for the points hit reports, and then
-// the column through the middle of that run from y0 to y1.
 func hoverRect(hit func(image.Point) bool, y, x0, x1, y0, y1 int) image.Rectangle {
 	var r image.Rectangle
 	found := false
@@ -112,10 +103,6 @@ func hoverRect(hit func(image.Point) bool, y, x0, x1, y0, y1 int) image.Rectangl
 	return r
 }
 
-// TestTheSchemeControlAndKeepAreAtTheSamePlaceOnEveryTab: the title row and
-// the footer are outside the tabs. The scheme control is at the top right of
-// the window and the Keep button is under the tabs, at the same place on
-// every tab.
 func TestTheSchemeControlAndKeepAreAtTheSamePlaceOnEveryTab(t *testing.T) {
 	var schemes, keeps [tabCount]image.Rectangle
 	for tab := range tabCount {
@@ -145,11 +132,6 @@ func TestTheSchemeControlAndKeepAreAtTheSamePlaceOnEveryTab(t *testing.T) {
 	t.Logf("scheme control %v, Keep button %v", schemes[0], keeps[0])
 }
 
-// TestThePreviewIsToTheRightOfTheCodeChoices: on the Code tab the face group
-// and the style group are one column at the leading edge, and the preview's
-// box starts to the right of both. The preview's box is as tall as the
-// column: it starts level with the face group's box and ends level with the
-// style group's box.
 func TestThePreviewIsToTheRightOfTheCodeChoices(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -161,9 +143,6 @@ func TestThePreviewIsToTheRightOfTheCodeChoices(t *testing.T) {
 			img := pageWith(t, m, tc.set, settled(tc.dark))
 			p := PaletteFrom(WindowSet(tc.set, m))
 			column := int(Pad) + int(StyleW)
-			// The preview's leading edge: the first pixel right of the column
-			// that is not the window's plane, read along a line through the
-			// middle of the box.
 			y := (previewBoxTop() + codeBoxBottom()) / 2
 			lead := -1
 			for x := column + 1; x < windowW; x++ {
@@ -178,8 +157,6 @@ func TestThePreviewIsToTheRightOfTheCodeChoices(t *testing.T) {
 			if faces := faceChipX(len(codeFaces)-1) + int(FaceChipW); lead <= faces {
 				t.Errorf("the preview's box starts at x %d, left of the face choices' trailing edge at x %d", lead, faces)
 			}
-			// The style group's box: its trailing edge is the last box pixel
-			// before the run of the window's plane.
 			sy := styleBoxTop() + int(BoxPad)/2
 			styleTrail := -1
 			for x := int(Pad); x < lead; x++ {
@@ -204,15 +181,10 @@ func TestThePreviewIsToTheRightOfTheCodeChoices(t *testing.T) {
 	}
 }
 
-// movedTabs are the tabs that show the theme's colour set, type scale and
-// inventory groups.
 var movedTabs = []int{TabColours, TabTypography, TabComponents, TabPatterns, TabMarkdown}
 
-// TestEachMovedTabIsDrawnInTheChosenScheme sets the scheme to dark on a
-// desktop that is light, and finds each moved tab drawn in the dark set: the
-// content's fill of the dark set covers most of the tab, and the content's
-// fill of the light set covers almost none of it. The board on the Colours
-// tab draws the light set's swatches, so the second count is not zero.
+// The board on the Colours tab draws the light set's swatches, so the count of
+// the light set's fill is not zero.
 func TestEachMovedTabIsDrawnInTheChosenScheme(t *testing.T) {
 	area := image.Rect(int(Pad), contentTop(), windowW-int(Pad), codeBoxBottom())
 	count := func(img *image.RGBA, want stdcolor.NRGBA) int {
@@ -250,10 +222,6 @@ func TestEachMovedTabIsDrawnInTheChosenScheme(t *testing.T) {
 	}
 }
 
-// TestACodeFaceChosenOnTheTypographyTabIsTheCodeTabsChoice: the Typography
-// tab has its own handlers for the two code faces, and the pointer finds them
-// on that tab. The choice it posts sets the code face the Code tab marks, and
-// the type scale's Code line changes with it and no other line does.
 func TestACodeFaceChosenOnTheTypographyTabIsTheCodeTabsChoice(t *testing.T) {
 	m := goldenModel(t, false)
 	m.Tab = TabTypography
@@ -297,10 +265,9 @@ func TestACodeFaceChosenOnTheTypographyTabIsTheCodeTabsChoice(t *testing.T) {
 	if bottom < 0 {
 		t.Fatal("choosing JetBrains Mono changed no line of the type scale")
 	}
-	// The Code role is the scale's last line. The change is in that line: a
-	// band at the foot of the change, no taller than two of the Code role's
-	// lines. The other lines are set in the same faces through another
-	// shaper, which moves a few edge pixels and no more.
+	// The Code role is the scale's last line. The other lines are set in the
+	// same faces through another shaper, which moves a few edge pixels and no
+	// more.
 	top := bottom - 2*int(tokens.DefaultTypography.Code.LineHeight)
 	in, out := 0, 0
 	for y, n := range rows {

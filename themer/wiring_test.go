@@ -17,16 +17,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestALateSubscriberReadsTheModelInForce drives the production seam — this
-// window's own reducer under mvu.Loop, over the message stream run() merges —
-// and subscribes it a second time only after a message has moved the model.
-//
-// This is the invariant an AutoConnect count used to stand for, and it holds
-// without one: the colour field's own theme re-subscribes the model every
-// time the live theme re-emits, which is whenever the desktop's appearance
-// changes, so no fixed count could be right. A stream without replay leaves
-// such a subscriber with no model, and so the field with no colours, until
-// the next message.
+// The colour field's own theme re-subscribes the model every time the live
+// theme re-emits, which is whenever the desktop's appearance changes, so no
+// fixed subscriber count could be right. A stream without replay leaves such a
+// subscriber with no model, and so the field with no colours, until the next
+// message.
 func TestALateSubscriberReadsTheModelInForce(t *testing.T) {
 	messages := make(chan mvu.Message, 1)
 	init := func() (Model, mvu.Command) { return judging(), mvu.DoNothing() }
@@ -49,7 +44,6 @@ func TestALateSubscriberReadsTheModelInForce(t *testing.T) {
 	messages <- SetScheme{Dark: true}
 	await(t, early, func(m Model) bool { return m.Scheme == ShowDark }, "the model the message left")
 
-	// The late subscriber attaches with the switch already flipped.
 	late := make(chan Model, 8)
 	second := models.Subscribe(rx.GoroutineContext(), func(m Model, err error, done bool) {
 		if err == nil && !done {
@@ -63,8 +57,6 @@ func TestALateSubscriberReadsTheModelInForce(t *testing.T) {
 	await(t, late, func(m Model) bool { return m.Scheme == ShowDark }, "the model in force at a late subscription")
 }
 
-// await polls values until one satisfies cond, and fails naming what was
-// waited for.
 func await(t *testing.T, values <-chan Model, cond func(Model) bool, what string) {
 	t.Helper()
 	deadline := time.After(2 * time.Second)
@@ -80,10 +72,9 @@ func await(t *testing.T, values <-chan Model, cond func(Model) bool, what string
 	}
 }
 
-// TestTheContentLayerDraws: the page's layer is the model, the theme and the
-// tab strip's own stream combined, and a combination that never emits is a
-// window with nothing in it. What is asserted is that a [layout.Widget] arrives
-// at all — what it draws is asserted everywhere else in this package, on pixels.
+// A combination that never emits is a window with nothing in it. Only the
+// arrival of a [layout.Widget] is asserted here; the other tests of this
+// package assert what it draws, on pixels.
 func TestTheContentLayerDraws(t *testing.T) {
 	got := make(chan layout.Widget, 1)
 	sub := ContentLayer(rx.Of(theme.Default()), rx.Of(judging()), &desktop.ZoneGroup{}, desktop.ScrollBarsWhenScrolling).
@@ -104,14 +95,12 @@ func TestTheContentLayerDraws(t *testing.T) {
 	}
 }
 
-// fieldSize is the box the colour field is captured in: wide enough that the
-// trailing end of the field is clear of the placeholder, and a row tall.
+// Wide enough that the trailing end of the field is clear of the placeholder,
+// and a row tall.
 var fieldSize = image.Pt(320, 44)
 
-// fieldFill renders [HexField] against a desktop on live with the window's
-// switch set by m, and returns the field's own interior — read at the
-// trailing end of the row, clear of the placeholder and of the rounded
-// corners.
+// The interior is read at the trailing end of the row, clear of the placeholder
+// and of the rounded corners.
 func fieldFill(t *testing.T, live tokens.PlatformColors, m Model) stdcolor.RGBA {
 	t.Helper()
 	th := theme.Default()
@@ -143,13 +132,6 @@ func fieldFill(t *testing.T, live tokens.PlatformColors, m Model) stdcolor.RGBA 
 	return img.RGBAAt(fieldSize.X-14, fieldSize.Y/2)
 }
 
-// TestTheColourFieldIsDrawnInTheAppearanceTheSwitchIsOn: the hex field is a
-// published live component that reads its colours off the theme it is handed,
-// and the theme this window hands it is [WindowTheme] — the platform's set
-// for the appearance the switch at the top of the window is on. So with the
-// desktop set one way and the switch the other, the field's interior is the
-// other side's colours, not the desktop's, in both directions.
-//
 // The interior is the group box's fill and not the text background: the field
 // stands in the theme colour group's box, and the platform fills a field with
 // the surface it stands on inside its edge.

@@ -17,37 +17,27 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// pick applies the named style under one appearance, the way a click on that
-// appearance's own list does.
 func pick(m Model, name string, dark bool) Model {
 	return ReduceModel(m, SelectStyle{Index: styleIndex(m.Styles, name, dark), Dark: dark})
 }
 
-// applyPair is a fresh document style with one pair applied under one set: the
-// plate the sample is drawn with, to measure the pixels against.
 func applyPair(p highlight.StylePair, c tokens.PlatformColors) markdown.Style {
 	return CodeStyle(c, tokens.DefaultTypography, c.ControlBackground, p)
 }
 
-// applyAlone is [applyPair] for one name under both appearances: what somebody
-// who chose that style and nothing else would be looking at.
 func applyAlone(name string, c tokens.PlatformColors) markdown.Style {
 	return applyPair(highlight.StylePair{Light: name, Dark: name}, c)
 }
 
-// The page's geometry in window pixels, worked out from the same constants
-// the page lays out with: a title row, the tab strip, the selected tab's
-// content, and the footer.
+// In window pixels, from the same constants the page lays out with.
 func stripTop() int { return int(Pad) + int(TitleH) + int(Gap) }
 
 func stripH() int { return int(tokens.Comfortable.ControlHeight) }
 
-// contentTop is where a tab's content begins.
 func contentTop() int { return stripTop() + stripH() + int(TabGap) }
 
 func boxTopAfter(titleTop int) int { return titleTop + int(GroupTitleH) + int(GroupBelow) }
 
-// The Colours tab: the Picture group, then the Theme colour group.
 func pictureTitleTop() int { return contentTop() }
 
 func pictureBoxTop() int { return boxTopAfter(pictureTitleTop()) }
@@ -56,8 +46,6 @@ func colourTitleTop() int { return pictureBoxTop() + int(PictureBoxH) + int(Grou
 
 func colourBoxTop() int { return boxTopAfter(colourTitleTop()) }
 
-// The Code tab: the Code face group, then the style group in one column, and
-// the preview beside the column from the top of the tab.
 func faceTitleTop() int { return contentTop() }
 
 func faceBoxTop() int { return boxTopAfter(faceTitleTop()) }
@@ -68,50 +56,37 @@ func styleBoxTop() int { return boxTopAfter(styleTitleTop()) }
 
 func previewBoxTop() int { return boxTopAfter(contentTop()) }
 
-// footerTop is where the footer's row begins, and codeBoxBottom the edge the
-// style group's box and the preview's box are cut at: the footer is pinned to
-// the page's bottom margin and the tabs above it take what is left.
+// The footer is pinned to the page's bottom margin, and the tabs above it take
+// what is left.
 func footerTop() int { return windowH - int(Pad) - int(FooterH) }
 
 func codeBoxBottom() int { return footerTop() - int(GroupAbove) }
 
-// boxLead is the leading edge of what stands in a box on the page's own
-// margin, and boxTrail the trailing one.
 func boxLead() int { return int(Pad) + int(BoxInset) }
 
 func boxTrail() int { return windowW - int(Pad) - int(BoxInset) }
 
-// previewBoxLead is the leading edge of the preview's own box, which begins
-// where the style list's box ends.
 func previewBoxLead() int { return int(Pad) + int(StyleW) + int(Gap) }
 
-// faceChipX is the leading edge of the nth code face's row, faceMarkX the x
-// of the marker a chosen one carries, and faceFillX a point clear of both the
-// marker and the name, where the row's own fill can be read.
+// The point faceFillX is clear of both the marker and the name, so the row's
+// own fill can be read there.
 func faceChipX(i int) int { return boxLead() + i*(int(FaceChipW)+int(CellGap)) }
 
 func faceMarkX(i int) int { return faceChipX(i) + int(StyleIndent)/2 }
 
 func faceFillX(i int) int { return faceChipX(i) + int(StyleIndent) + 4 }
 
-// faceRowY is the centre line the two code faces stand on: the box's content
-// is one row tall, so both are on it.
+// The box's content is one row tall, so both code faces are on one centre line.
 func faceRowY() int { return faceBoxTop() + int(BoxPad) + int(FaceRowH)/2 }
 
-// styleListTop is the leading edge of the first name in the column, and
-// styleListBottom where the column runs out: the box's own air above and
-// below its content.
 func styleListTop() int { return styleBoxTop() + int(BoxPad) }
 
 func styleListBottom() int { return codeBoxBottom() - int(BoxPad) }
 
-// styleRowY is the centre of visible row i, and styleMarkX the x of the
-// marker a chosen row carries.
 func styleRowY(i int) int { return styleListTop() + i*int(StyleRowH) + int(StyleRowH)/2 }
 
-// styleNameY is the centre of name k with the column scrolled to q. The
-// column's first item is its top padding row, so name k is item k+1, and the
-// box's padding scrolls with the names.
+// The column's first item is its top padding row, so name k is item k+1, and
+// the box's padding scrolls with the names.
 func styleNameY(k int, q layout.Position) int {
 	top := func(item int) int {
 		if item == 0 {
@@ -124,32 +99,26 @@ func styleNameY(k int, q layout.Position) int {
 
 func styleMarkX() int { return boxLead() + int(StyleIndent)/2 }
 
-// rowFillX is a point in a chooser row clear of both its marker and the name
-// it carries, which is where a row's own fill can be read.
+// This point is clear of both the row's marker and its name, so the row's own
+// fill can be read there.
 func rowFillX() int { return boxLead() + int(StyleIndent) + 4 }
 
-// previewRect is the preview's box: the code block fills all of it.
+// The code block fills all of the preview's box.
 func previewRect() image.Rectangle {
 	return image.Rect(previewBoxLead(), previewBoxTop(), windowW-int(Pad), codeBoxBottom())
 }
 
-// previewFill is the fill the preview's code block is drawn on: the
-// background of the syntax highlighter style for the scheme in force.
 func previewFill(m Model, c tokens.PlatformColors) stdcolor.NRGBA {
 	shown := PreviewSet(c, m, m.Dark(c))
 	return CodeStyle(shown, tokens.DefaultTypography, PaletteFrom(WindowSet(c, m)).Backdrop, m.AppliedStyles()).CodeBackground
 }
 
-// pixelJitter is how far apart two channel values may be and still count as
-// the same pixel. The window shapes its text through one shaper with a cache
-// inside it, so two frames whose captions differ by a word come out a level or
-// two of antialiasing apart in glyphs neither frame changed. The tolerance
-// sits above that and far below a recolour, which is what the assertions
-// using it are actually about.
+// The window shapes its text through one shaper with a cache inside it, so two
+// frames whose captions differ by a word come out a level or two of
+// antialiasing apart in glyphs neither frame changed. The tolerance is above
+// that and far below a recolour.
 const pixelJitter = 8
 
-// movedIn counts the pixels of r that changed between two captures by more
-// than the rasteriser's own jitter.
 func movedIn(a, b *image.RGBA, r image.Rectangle) int {
 	n := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -171,9 +140,8 @@ func apart(a, b uint8) int {
 	return int(b) - int(a)
 }
 
-// exactly counts the pixels of img that are precisely c, alpha ignored: a
-// surface filled in a colour and composited over nothing keeps it, so this is
-// how much of the window a fill actually reached.
+// A surface filled in a colour and composited over nothing keeps that colour
+// exactly, so the count is how much of the window a fill reached.
 func exactly(img *image.RGBA, c stdcolor.NRGBA) int {
 	n, b := 0, img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
@@ -186,30 +154,21 @@ func exactly(img *image.RGBA, c stdcolor.NRGBA) int {
 	return n
 }
 
-// settled is a chooser that will not move itself: the column brings the
-// applied style into view when the list it is in is new, and a test that reads
-// rows by position needs the rows where it left them.
+// The column brings the applied style into view when its list is new, and a
+// test that reads rows by position needs the rows where it left them.
 func settled(dark bool) *codeState {
 	cs := newCodeState()
 	cs.styles.shown, cs.styles.dark = true, dark
 	return cs
 }
 
-// pageWith renders the whole window for a model on one platform set, with the
-// code section's state in the caller's hands.
 func pageWith(t *testing.T, m Model, c tokens.PlatformColors, cs *codeState) *image.RGBA {
 	t.Helper()
 	return pageState(t, m, c, image.Pt(windowW, windowH), cs)
 }
 
-// TestEveryStyleIsOnOffer: the column is built from the highlighting package's
-// own list, so a style that exists is a style that can be chosen. A chooser
-// showing a subset would be a window that cannot reach half of what it claims
-// to.
-//
-// The two are compared as sets. Which order the column lists them in is the
-// window's own decision and is asserted where that decision is made; what is
-// asserted here is that nothing went missing on the way.
+// The two are compared as sets: the column's order is the window's own
+// decision, and it is asserted where that decision is made.
 func TestEveryStyleIsOnOffer(t *testing.T) {
 	got := styleOptions()
 	names := make([]string, len(got))
@@ -228,11 +187,9 @@ func TestEveryStyleIsOnOffer(t *testing.T) {
 	}
 }
 
-// TestAStyleFromTheFolderJoinsTheColumn: a style somebody wrote themselves is
-// choosable beside the ones that ship, and says which it is. The mark is the
-// only difference — a loaded style is applied exactly like an embedded one — and
-// it is there because "did my file load" is the first question anybody who
-// dropped one in has.
+// The mark is the only difference: a loaded style is applied exactly like an
+// embedded one. The mark is there because "did my file load" is the first
+// question of anybody who dropped a file in.
 func TestAStyleFromTheFolderJoinsTheColumn(t *testing.T) {
 	const style = `<style name="quayside-day">
   <entry type="Background" style="bg:#fdf6e3 #586e75"/>
@@ -266,16 +223,11 @@ func TestAStyleFromTheFolderJoinsTheColumn(t *testing.T) {
 	}
 }
 
-// TestTheWindowOpensOnTheKeptStyles, one per appearance, and on that
-// appearance's default when what was kept is a name this build cannot resolve
-// — a style whose file has left the folder, or one written by a build that had
-// it. Neither is a reason to open on whatever sorted first.
-//
-// The last cases are the file that predates the pair. It names one style with
-// no appearance attached, and it arrives with that name in both members: the
-// window keeps it for the appearance it was measured to be fitted to, and
-// opens the other on the default rather than putting a style balanced for a
-// light page on a near-black slab.
+// A kept name that this build cannot resolve opens on the appearance's default,
+// not on whatever sorted first. A file that predates the pair names one style
+// with no appearance: the window keeps it for the appearance it was fitted to
+// and opens the other on the default, so a style balanced for a light page does
+// not go on a near-black slab.
 func TestTheWindowOpensOnTheKeptStyles(t *testing.T) {
 	m := withStyles()
 	d := highlight.DefaultStyles()
@@ -299,8 +251,6 @@ func TestTheWindowOpensOnTheKeptStyles(t *testing.T) {
 			if want := (highlight.StylePair{Light: tc.light, Dark: tc.dark}); got.KeptStyles != want {
 				t.Errorf("the kept styles read %+v, want %+v", got.KeptStyles, want)
 			}
-			// And each member is on the list of the appearance it applies to,
-			// so the window opens with the applied row marked on both halves.
 			if !slices.Contains(got.VisibleStyles(false), got.LightAt) ||
 				!slices.Contains(got.VisibleStyles(true), got.DarkAt) {
 				t.Error("an applied style is missing from the list of the appearance it colours")
@@ -309,10 +259,8 @@ func TestTheWindowOpensOnTheKeptStyles(t *testing.T) {
 	}
 }
 
-// TestChoosingAStyleRecoloursTheCode is the chooser's whole claim: the names
-// are not a list of styles, they are what the code beside them is coloured
-// with. What is counted is the preview's box alone, so a marked row
-// moving in the column cannot pass for a recolour.
+// Only the preview's box is counted, so a marked row moving in the column
+// cannot pass for a recolour.
 func TestChoosingAStyleRecoloursTheCode(t *testing.T) {
 	for _, tc := range []struct {
 		scheme    string
@@ -341,8 +289,7 @@ func TestChoosingAStyleRecoloursTheCode(t *testing.T) {
 	}
 }
 
-// TestTheChosenStyleIsMarked: one row carries the choice, and it is the one
-// that was chosen. Asserted inside a single render, so a window that repaints
+// The assertions are inside a single render, so a window that repaints
 // wholesale cannot pass by accident.
 func TestTheChosenStyleIsMarked(t *testing.T) {
 	m := onCode(judging())
@@ -368,23 +315,15 @@ func TestTheChosenStyleIsMarked(t *testing.T) {
 	}
 }
 
-// TestTheListStandsBesideThePreview: the names and the picture the chosen one
-// colours are on screen at the same time, in one row — the list at the page's
-// leading margin at its own width, the preview taking everything else. A name
-// chosen from behind the thing it changes is chosen blind.
+// A name chosen from behind the thing it changes is chosen blind.
 func TestTheListStandsBesideThePreview(t *testing.T) {
 	c := tokens.PlatformLight
 	img := pageWith(t, onCode(judging()), c, settled(false))
 	p := PaletteFrom(c)
-	// The run between the two boxes, where the page's own plane shows
-	// through: they are two groups and not one, and nothing is drawn between
-	// them.
 	gapX := int(Pad) + int(StyleW) + int(Gap)/2
 	if got := img.RGBAAt(gapX, styleRowY(0)); !is(got, p.Backdrop) {
 		t.Errorf("the run between the list and the preview drew %v, want the window's plane %v", got, p.Backdrop)
 	}
-	// The list's own box is on one side of it and the preview's picture on
-	// the other.
 	if got := img.RGBAAt(int(Pad)+int(StyleW)-1, styleRowY(0)); !is(got, p.Surface) {
 		t.Errorf("the trailing edge of the list's box drew %v, want the group's box %v", got, p.Surface)
 	}
@@ -395,10 +334,6 @@ func TestTheListStandsBesideThePreview(t *testing.T) {
 	}
 }
 
-// TestTheColumnScrollsToEveryNameOnIt: the column's end and the window's end
-// are the same end. The list lays out inside the plate it is drawn in, and
-// with the last name in the half applied and the column scrolled to its end,
-// the marker on that name is read off the pixels.
 func TestTheColumnScrollsToEveryNameOnIt(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -412,7 +347,6 @@ func TestTheColumnScrollsToEveryNameOnIt(t *testing.T) {
 			if n < 3 {
 				t.Fatalf("the %s lists %d styles — too few to scroll", tc.name, n)
 			}
-			// The column is the box's full height, its padding inside it.
 			shows := codeBoxBottom() - styleBoxTop()
 			cs := settled(tc.dark)
 			pageWith(t, m, tc.set, cs)
@@ -422,8 +356,8 @@ func TestTheColumnScrollsToEveryNameOnIt(t *testing.T) {
 			}
 			t.Logf("the %s lists %d names and the window shows %d points of the column", tc.name, n, cs.styles.st.Viewport())
 
-			// And the last name on the list is one the column can be scrolled
-			// to. It is the applied one, so the marker is what says it arrived.
+			// The last name is the applied one, so its marker is what says the
+			// column arrived there.
 			on := ReduceModel(m, SelectStyle{Index: visible[n-1], Dark: tc.dark})
 			end := settled(tc.dark)
 			pageWith(t, on, tc.set, end)
@@ -448,10 +382,8 @@ func TestTheColumnScrollsToEveryNameOnIt(t *testing.T) {
 	}
 }
 
-// TestTheColumnFollowsTheSchemeSwitch: the sun's list is the light styles and
-// the moon's the dark ones, and it is the one switch at the top of the window
-// that says which. A second control could be set to disagree with the
-// appearance on screen; this is the assertion that there is no second control.
+// A second control could be set to disagree with the appearance on screen; this
+// test asserts that there is no second control.
 func TestTheColumnFollowsTheSchemeSwitch(t *testing.T) {
 	m := onCode(judging())
 	light := ReduceModel(m, SetScheme{Dark: false}).VisibleStyles(false)
@@ -473,7 +405,6 @@ func TestTheColumnFollowsTheSchemeSwitch(t *testing.T) {
 			t.Errorf("the moon lists %q, which was fitted to a light background", b.Name)
 		}
 	}
-	// And the two lists are drawn, not just computed.
 	sun := pageWith(t, ReduceModel(m, SetScheme{Dark: false}), tokens.PlatformLight, settled(false))
 	moon := pageWith(t, ReduceModel(m, SetScheme{Dark: true}), tokens.PlatformLight, settled(true))
 	column := image.Rect(int(Pad), styleListTop(), int(Pad)+int(StyleW), styleRowY(4))
@@ -482,15 +413,13 @@ func TestTheColumnFollowsTheSchemeSwitch(t *testing.T) {
 	}
 }
 
-// The fixture pair: two styles that are nothing to do with each other, so
-// neither could be reached from the other by any counterpart rule.
+// The two styles are unrelated, so no counterpart rule could reach one from the
+// other.
 const (
 	pairLight = "github"
 	pairDark  = "dracula"
 )
 
-// paired is the model with a distinct style under each appearance: what the
-// window holds once somebody has chosen twice.
 func paired(t *testing.T) Model {
 	t.Helper()
 	m := pick(pick(onCode(judging()), pairLight, false), pairDark, true)
@@ -500,11 +429,6 @@ func paired(t *testing.T) Model {
 	return m
 }
 
-// TestFlippingTheSwitchChangesTheAppliedStyle is the pair's whole point. The
-// window holds a style per appearance, and the scheme switch moves between
-// them: the code takes the other member's plate and the column marks that
-// member's row, in the frame the switch is pressed, without either choice
-// being edited.
 func TestFlippingTheSwitchChangesTheAppliedStyle(t *testing.T) {
 	m := paired(t)
 	sun := ReduceModel(m, SetScheme{Dark: false})
@@ -519,10 +443,8 @@ func TestFlippingTheSwitchChangesTheAppliedStyle(t *testing.T) {
 		t.Errorf("under the moon the applied style is %q, want %q", got, pairDark)
 	}
 
-	// The plate the sample is drawn on, background and foreground: under each
-	// appearance it is that appearance's own member, applied alone. This is the
-	// measurement behind the pixels — a window that had gone on drawing
-	// through the other member would match the other plate here.
+	// A window that went on drawing through the other member would match the
+	// other plate here.
 	const src = "// greet.\nfunc greet(name string) string { return name }\n"
 	for _, tc := range []struct {
 		name string
@@ -568,11 +490,6 @@ func TestFlippingTheSwitchChangesTheAppliedStyle(t *testing.T) {
 	}
 }
 
-// TestEachSchemeRendersThroughItsOwnMember: changing the member an appearance
-// is not showing repaints no part of the section that appearance is drawn
-// through, and changing the one it is showing does. Same colour, same scheme,
-// same scroll — the only thing that moves between the two renders is one
-// member of the pair.
 func TestEachSchemeRendersThroughItsOwnMember(t *testing.T) {
 	style := paired(t)
 	for _, tc := range []struct {
@@ -601,13 +518,9 @@ func TestEachSchemeRendersThroughItsOwnMember(t *testing.T) {
 	}
 }
 
-// TestThreeFlavoursOfOneFamilyAreThreeDifferentSamples is the case that is
-// hardest for a sample to pass and the plainest thing it is for. One family's
-// three dark flavours are the same colours at the same strengths on three
-// different backgrounds: tell a reader they are the same picture and the
-// reader is right. The sample shows each style's own background, so the
-// difference between them is on screen and choosing between them is a choice
-// somebody can see they made.
+// One family's three dark flavours are the same colours at the same strengths
+// on three different backgrounds. The sample shows each style's own background,
+// so the difference between them is on screen.
 func TestThreeFlavoursOfOneFamilyAreThreeDifferentSamples(t *testing.T) {
 	moon := ReduceModel(onCode(judging()), SetScheme{Dark: true})
 	c := tokens.PlatformDark
@@ -643,8 +556,6 @@ func TestThreeFlavoursOfOneFamilyAreThreeDifferentSamples(t *testing.T) {
 	}
 }
 
-// TestAPressIsForTheAppearanceItWasMadeUnder: the sun's list sets the light
-// style and the moon's the dark one, and neither reaches across.
 func TestAPressIsForTheAppearanceItWasMadeUnder(t *testing.T) {
 	m := withStyles()
 	d := highlight.DefaultStyles()
@@ -656,10 +567,6 @@ func TestAPressIsForTheAppearanceItWasMadeUnder(t *testing.T) {
 	}
 }
 
-// TestBothMembersOfThePairAreKept: the pair is the choice, so the file holds
-// both names whichever appearance the window happened to be showing when the
-// affordance was pressed — and a window opening on that file comes back on
-// the same pair.
 func TestBothMembersOfThePairAreKept(t *testing.T) {
 	for _, tc := range []struct {
 		scheme string
@@ -694,10 +601,6 @@ func TestBothMembersOfThePairAreKept(t *testing.T) {
 	}
 }
 
-// TestKeepingWritesTheStylesBesideTheColour: the choices are one theme, so
-// they go into the file together and come back together — including a change
-// to the member the window is not showing, which is still a change to what is
-// kept.
 func TestKeepingWritesTheStylesBesideTheColour(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	m := ReduceModel(onCode(judging()), HexTyped{Text: "#e8112d"})
@@ -719,9 +622,6 @@ func TestKeepingWritesTheStylesBesideTheColour(t *testing.T) {
 	if !m.IsKept() {
 		t.Error("the window does not report the kept choice as kept")
 	}
-	// Changing either member is a change to what is kept, and the affordance
-	// has to go back to offering rather than confirming — including the member
-	// of the pair that is not on screen.
 	if pick(m, "dracula", true).IsKept() {
 		t.Error("choosing another style left the window claiming the theme on screen was kept")
 	}
@@ -730,10 +630,7 @@ func TestKeepingWritesTheStylesBesideTheColour(t *testing.T) {
 	}
 }
 
-// TestAMalformedStyleIsNamedAndNotThrown: the styles folder is a place people
-// edit by hand. A file that will not parse costs that file and says so where
-// the window says everything else that went wrong; it does not cost the
-// folder, and it certainly does not cost the window.
+// The styles folder is a place people edit by hand.
 func TestAMalformedStyleIsNamedAndNotThrown(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "half-typed.xml"), []byte("<style name=\"x\"><entry"), 0o644); err != nil {
@@ -748,8 +645,6 @@ func TestAMalformedStyleIsNamedAndNotThrown(t *testing.T) {
 		t.Fatal("a skipped style produced nothing to show")
 	}
 	t.Logf("the caption reads: %s", sentence)
-	// And it reaches the window: the caption is where a problem is said, and
-	// a sentence nobody draws is a sentence nobody reads.
 	m := onCode(judging())
 	without := page(t, m, tokens.PlatformLight)
 	m.Problem = sentence

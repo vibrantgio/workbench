@@ -35,7 +35,7 @@ import (
 	specwin "github.com/vibrantgio/theme/window"
 )
 
-// Layout dimensions. None of them varies with the colour scheme.
+// None of these dimensions varies with the colour scheme.
 const (
 	Pad      unit.Dp = 20 // window margin
 	Gap      unit.Dp = 14 // between the title row and the first group
@@ -43,48 +43,41 @@ const (
 	Hairline unit.Dp = 1  // a resting outline
 	Ring     unit.Dp = 2  // the drag highlight
 
-	// TitleH is the row across the top of the window: the plain title bar
-	// band, 32, which is the band ADR-019 measured TextEdit's window
-	// buttons centred in.
+	// MEASURED: the plain title bar band that TextEdit's window buttons are
+	// centred in, `textedit-titlebar.png` in the stored reference.
 	TitleH unit.Dp = 32
-	// TitleCenter is the line everything in the title row is centred on,
-	// measured from the window's top edge: the page's margin plus half the
-	// row. The window's own control buttons stand on it too.
+	// Measured from the window's top edge. The window's own control buttons are
+	// centred on it too.
 	TitleCenter = Pad + TitleH/2
 )
 
-// The choices column's rhythm, measured at 1x off System Settings' Appearance
-// pane — `reference/macos/system-settings-grouped-box-{light,dark}.png`, the
-// whole 723×720 window — with column scans for the edges between the pane's
-// plane and the boxes standing on it.
-//
-// A box's bottom edge to the next box's top edge is 56 (the plane runs
-// 225–280 and 521–576), the group's title standing in that run: its cap band
-// sits 33 under the box above it and 14 over its own. GroupAbove, GroupTitleH
-// and GroupBelow add back to that 56, with the title's cap centred in the row.
+// MEASURED at 1x off System Settings' Appearance pane,
+// `system-settings-grouped-box-{light,dark}.png`, the whole 723x720 window,
+// with column scans for the edges between the pane's plane and its boxes. A
+// box's bottom edge to the next box's top edge is 56 (the plane runs 225-280
+// and 521-576); the group's title is in that run, its cap band 33 under the box
+// above and 14 over its own. GroupAbove, GroupTitleH and GroupBelow add back to
+// that 56, with the title's cap centred in the row.
 const (
 	GroupAbove  unit.Dp = 18
 	GroupTitleH unit.Dp = 28
 	GroupBelow  unit.Dp = 10
 
-	// BoxRadius is the grouped box's corner, fitted to the contour of the
-	// box at y 577 in the light capture: the fill reaches the box's own
-	// leading edge 9 rows down, a continuous corner a hair wider than the
-	// circle of that radius. BoxInset is the run from the box's edge to
-	// what stands in it — the seam between two rows spans x 253–692 inside
-	// a box spanning 243–702, and a row's leading text starts on the same line.
+	// The corner is fitted to the box's contour at y 577 in the light capture:
+	// the fill reaches the box's leading edge 9 rows down, a continuous corner
+	// a hair wider than the circle of that radius. For BoxInset, the seam
+	// between two rows spans x 253-692 inside a box spanning 243-702, and a
+	// row's leading text starts on the same line.
 	BoxRadius unit.Dp = 10
 	BoxInset  unit.Dp = 10
-	// BoxPad is the air above and below a box's content. The platform's own
-	// rows carry theirs inside a 38 row pitch; ours hold objects taller than
-	// a line of text, so the box states the air and the content states its
-	// height.
+	// The platform's own rows carry their air inside a 38 row pitch; these
+	// boxes hold objects taller than a line of text, so the box states the air
+	// and the content states its height.
 	BoxPad unit.Dp = 10
 )
 
-// The boxes' heights, and the footer's. On the Code tab the style group's box
-// and the preview's box take the height that is left, so the tab fills the
-// window at any height the window opens at.
+// On the Code tab the style group's box and the preview's box take the height
+// that is left, so the tab fills the window at any height the window opens at.
 const (
 	PictureBoxH unit.Dp = 84
 	ColourBoxH  unit.Dp = 48
@@ -92,84 +85,63 @@ const (
 	FooterH     unit.Dp = 28
 )
 
-// PictureLabel and ColourLabel head the first two groups; the other three
-// are headed by the sections that draw them.
 const (
 	PictureLabel = "Picture"
 	ColourLabel  = "Theme colour"
 )
 
 const (
-	// ThumbW is the picture's mat, square, and ThumbPad the air inside it.
+	// The picture's mat is square; ThumbPad is the air inside it.
 	ThumbW   unit.Dp = 64
 	ThumbPad unit.Dp = 4
-	// KeepW is the keep affordance's width, fixed so the control keeps its
-	// size whichever of its two words is on it; HexW is the colour field's.
+	// Fixed so the keep affordance keeps its size whichever of its two words is
+	// on it; HexW is the colour field's width.
 	KeepW unit.Dp = 150
 	HexW  unit.Dp = 132
-	// ChipW is the colour in force, drawn beside the field that can replace
-	// it, and ChipH its height.
+	// The chip shows the colour in force beside the field that can replace it.
 	ChipW unit.Dp = 44
 	ChipH unit.Dp = 20
 )
 
-// What the keep affordance says: an offer while the colour on screen is not
-// the one on disk, a confirmation the moment it is.
 const (
 	KeepTitle = "Keep this theme"
 	KeptTitle = "Kept"
 )
 
-// HexPlaceholder is what the colour field says when it is empty: the spelling
-// it reads, so nobody has to guess at the form.
+// The placeholder shows the spelling the field reads, so nobody has to guess at
+// the form.
 const HexPlaceholder = "#RRGGBB"
 
-// AppName is what this window is, said once — on the window's own title and
-// at the head of its title row, which are the same claim made in two places.
+// Used on the window's own title and at the head of its title row, which are
+// the same claim made in two places.
 const AppName = "Themer"
 
-// dropZone is the one zone the window registers a drop in: the whole of it.
 // The application has no second drop target, so the index is a constant.
 const dropZone = 0
 
-// rowSlots is how many press targets the swatch row can want: one per colour
-// the extraction can return, and one more for the platform's own.
+// One per colour the extraction can return, and one more for the platform's
+// own.
 const rowSlots = imagecolor.DefaultMax + 1
 
-// ButtonPlacement is where the window's own control buttons stand: the
-// leading edge of the group of three, and the line their centres sit on, both
-// in dp from the window's top-leading corner. It is the whole placement — the
-// buttons keep their own size and their own spacing, which are the platform's.
+// Both values are in dp from the window's top-leading corner. The buttons keep
+// their own size and their own spacing, which are the platform's.
 type ButtonPlacement struct{ Leading, Center unit.Dp }
 
-// WindowButtons answers where this window puts its control buttons: leading
-// at the page's own margin, on the title row's centre line.
 func WindowButtons() ButtonPlacement {
 	return ButtonPlacement{Leading: Pad, Center: TitleCenter}
 }
 
-// windowButtonsEnd reports the trailing edge of the window's control buttons,
-// and is the one place the page asks the window about them. The edge is
-// measured from the buttons themselves rather than worked out from the
-// placement above: their size and spacing are the platform's, and a number
-// written down here would drift with the next release of it.
-//
-// A render with no window behind it is told zero — which is every render in
-// the test suite, and also every platform that keeps its decorations, where
-// there are no such buttons to clear. It is a variable so that a test can
-// state a measurement it has no window to take.
+// The edge is measured from the buttons themselves, because their size and
+// spacing are the platform's and a number written here would drift with its
+// next release. A render with no window behind it is told zero: every render in
+// the test suite, and every platform that keeps its decorations. It is a
+// variable so that a test can state a measurement it has no window to take.
 var windowButtonsEnd = desktop.LeadingInset
 
-// TitleLead is where the title row's own content may start: one row gap past
-// the window's control buttons where the window has them, and the page's own
-// margin where it does not.
 func TitleLead() unit.Dp {
 	return desktop.BandLeadFrom(windowButtonsEnd(), Gap, Pad)
 }
 
-// buildLayers returns the layer-builder the theme window renders. Each layer
-// lays out on the window background that the scheme switch shows,
-// [onSchemeBackground].
 func buildLayers(modelObs rx.Observable[Model], zones *desktop.ZoneGroup, bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		keys := new(keyboardReturn)
@@ -181,17 +153,14 @@ func buildLayers(modelObs rx.Observable[Model], zones *desktop.ZoneGroup, bars d
 	}
 }
 
-// onSchemeBackground lays each layer out on the window background that the
-// scheme switch shows, the fill [BackdropLayer] paints. That fill replaces
-// the desktop's window background, which the window gives every layer.
+// That fill replaces the desktop's window background, which the window gives
+// every layer.
 func onSchemeBackground(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], layers ...rx.Observable[layout.Widget]) []rx.Observable[layout.Widget] {
 	return specwin.OnWindowBackground(WindowTheme(th, modelObs), layers...)
 }
 
-// themed carries one emission's platform colours and typography — the
-// platform's live reading of the appearance the desktop is on. What the
-// window actually draws in is [WindowSet] of it, which is this set while the
-// switch agrees with the desktop and the other side's when it does not.
+// The colours are the platform's live reading of the appearance the desktop is
+// on; the window draws in [WindowSet] of them.
 type themed struct {
 	col tokens.PlatformColors
 	// typo is the theme's typography. Its shaper holds Roboto at both stem
@@ -199,17 +168,12 @@ type themed struct {
 	typo tokens.Typography
 	// pinned says the faces are the test suite's rather than the machine's.
 	pinned bool
-	// scrollBars is the platform's "Show scroll bars" setting, read once
-	// when the window is composed and carried here so that no frame asks
-	// the platform and no still render depends on the machine it runs on.
-	// The zero value is the platform's Automatic, the fading bar, which is
-	// what a still picture holds.
+	// Read once when the window is composed, so that no frame asks the platform
+	// and no still render depends on the machine it runs on. The zero value is
+	// the platform's Automatic, the fading bar.
 	scrollBars desktop.ScrollBarSetting
 }
 
-// scrollBarStyle is every bar in this window: the fading overlay bar the
-// colours alone give, standing without fading where the reader asked for
-// scroll bars always.
 func scrollBarStyle(s scrollbar.Style, bars desktop.ScrollBarSetting) scrollbar.Style {
 	if bars == desktop.ScrollBarsAlways {
 		return s.Always()
@@ -217,12 +181,10 @@ func scrollBarStyle(s scrollbar.Style, bars desktop.ScrollBarSetting) scrollbar.
 	return s
 }
 
-// codeType is the typography the preview's code draws through: the chosen code
-// face applied to the theme's roles. The live path appends emoji the way a
-// kept brand's own typography does, so a fence cannot flash tofu before the
-// stream emits. Tests pin the faces so a render here cannot depend on the
-// machine's font set, and they stay off the colour-emoji face, which no
-// pinned render parses.
+// The live path appends emoji as a kept brand's own typography does, so a fence
+// cannot flash tofu before the stream emits. Tests pin the faces so a render
+// here cannot depend on the machine's font set, and they stay off the
+// colour-emoji face, which no pinned render parses.
 func (t themed) codeType(m Model) (tokens.Typography, *text.Shaper) {
 	applied := tokens.CodeFace(m.AppliedMono())
 	if t.pinned {
@@ -232,7 +194,6 @@ func (t themed) codeType(m Model) (tokens.Typography, *text.Shaper) {
 	return applied, applied.Shaper()
 }
 
-// typeAt is the window's own text. Tests pin the faces, as codeType does.
 func (t themed) typeAt() Type {
 	ty := TypeFrom(t.typo)
 	if t.pinned {
@@ -241,13 +202,8 @@ func (t themed) typeAt() Type {
 	return ty
 }
 
-// BackdropLayer fills the window, in the appearance the switch at the top of
-// the window is on.
-//
-// It follows the desktop until that switch is pressed and the window's own
-// answer from then on, which is the whole of what the switch does: the theme
-// being chosen has two appearances, and a person settling one has to see both
-// without waiting for the desktop to change its mind.
+// The theme being chosen has two appearances, and a person settling one has to
+// see both without waiting for the desktop to change its mind.
 func BackdropLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]) rx.Observable[layout.Widget] {
 	colors := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[tokens.PlatformColors] {
 		return t.Platform
@@ -258,18 +214,11 @@ func BackdropLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model])
 		})
 }
 
-// WindowTheme is the theme a published component in this window draws
-// through: the live theme with its platform set replaced by [WindowSet] of
-// it, so a component that reads its own colours off the theme is drawn in the
-// appearance the switch at the top of the window is on rather than the
-// desktop's. Everything else the theme carries — the typography, density and
-// the scales — is the live theme's unchanged.
-//
-// A component flattens the theme, so it re-subscribes what the set is
-// combined with every time the theme re-emits. The model stream this reads
-// is [mvu.Loop]'s, which carries the current model to a subscriber whenever
-// it attaches; a stream without that replay would leave the component with
-// no colours until the next message.
+// A component flattens the theme, so it re-subscribes what the set is combined
+// with every time the theme re-emits. The model stream is [mvu.Loop]'s, which
+// carries the current model to a subscriber whenever it attaches; a stream
+// without that replay would leave the component with no colours until the next
+// message.
 func WindowTheme(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]) rx.Observable[theme.Theme] {
 	return rx.Map(th, func(t theme.Theme) theme.Theme {
 		live := t.Platform
@@ -281,25 +230,17 @@ func WindowTheme(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]) r
 	})
 }
 
-// HexField is the field the theme colour is written into: the published live
-// text field, built on [WindowTheme] so its own fill and foreground follow
-// the appearance switch along with the page around it.
-//
-// It stands in the theme colour group's box, so the box's fill is what it
-// says it stands on: the platform draws a field as a hairline around the
-// surface beneath it rather than as a box of its own, which the save
-// dialog's field measures in both appearances
-// (reference/macos/save-dialog-light.png and -dark.png: the field's interior
-// is the sheet's own fill). Left unsaid the field would fill with
-// TextBackground, the window's content plane, which is not the plane this
-// one stands on.
+// The field stands in the theme colour group's box, so its fill is the box's:
+// the platform draws a field as a hairline around the surface beneath it, as
+// the save dialog's field measures in both appearances (`save-dialog-light.png`
+// and `save-dialog-dark.png`). Left unsaid, the field would fill with
+// TextBackground, which is not the plane this one stands on.
 func HexField(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]) rx.Observable[layout.Widget] {
 	return hexField(th, modelObs, nil)
 }
 
-// hexField is [HexField] that hands the field's focus tag to keys, so the
-// keyboard can go back to the field when the dialog closes. A nil keys
-// keeps the tag to the field.
+// The focus tag goes to keys so that the keyboard can go back to the field when
+// the dialog closes. A nil keys keeps the tag to the field.
 func hexField(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], keys *keyboardReturn) rx.Observable[layout.Widget] {
 	return input.TextField(WindowTheme(th, modelObs), input.TextFieldProps{
 		Placeholder: HexPlaceholder,
@@ -312,21 +253,15 @@ func hexField(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], keys
 	})
 }
 
-// ContentLayer renders the page: the title row, the tab strip with the
-// selected tab's content under it, and the footer.
-//
-// The click handlers, the colour field, the scroll positions, the
-// inventories and the tab cells are at subscription scope, outside the per-emission Map.
 // A gesture handler made again on every emission loses the press it is in the
-// middle of, and every selection re-emits. There is one click handler per
-// swatch slot, not per colour, so the handlers outlive a picture being
-// replaced by another.
+// middle of, and every selection re-emits, so the handlers, the colour field,
+// the scroll positions, the inventories and the tab cells are at subscription
+// scope. There is one click handler per swatch slot, not per colour, so the
+// handlers outlive a picture being replaced by another.
 func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], zones *desktop.ZoneGroup, bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	return contentLayer(th, modelObs, zones, bars, nil)
 }
 
-// contentLayer is [ContentLayer] with the colour field's focus tag handed to
-// keys.
 func contentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], zones *desktop.ZoneGroup, bars desktop.ScrollBarSetting, keys *keyboardReturn) rx.Observable[layout.Widget] {
 	clicks := make([]gesture.Click, rowSlots)
 	bar := new(topClicks)
@@ -347,28 +282,18 @@ func contentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 }
 
-// topClicks are the handlers of the controls the page keeps outside its
-// boxes: the keep affordance in the footer, the two halves of the
-// appearance switch in the title row, and the theme colour's swatch. They are one value rather than
-// two parameters because they have one lifetime — subscription scope, so a
-// press in flight survives an emission.
+// They are one value rather than two parameters because they have one lifetime:
+// subscription scope, so a press in flight survives an emission.
 type topClicks struct {
 	keep   gesture.Click
 	scheme [2]gesture.Click
 	swatch gesture.Click
 }
 
-// Page lays the window out and registers it, whole, as the drop zone.
-//
-// One column, top to bottom: the title row, with the window's name and the
-// scheme control that moves the whole window; the tab strip with the selected
-// tab's content under it; and the footer with the one default button this
-// window has. The title row and the footer are outside the tabs, so the
-// scheme control and the Keep button are at the same place on every tab.
-//
-// Page stores the selected tab's content in cells, and strip is the tab strip
-// that draws it. Only the selected tab's content is made, because an
-// inventory tab makes every row of its group.
+// The title row and the footer are outside the tabs, so the scheme control and
+// the Keep button are at the same place on every tab. Only the selected tab's
+// content is made, because an inventory tab makes every row of its group. Page
+// stores that content in cells, and strip is the tab strip that draws it.
 func Page(t themed, m Model, zones *desktop.ZoneGroup, clicks []gesture.Click, bar *topClicks, code *codeState, pages *themePages, hex layout.Widget, cells *tabCells, strip layout.Widget) layout.Widget {
 	dark := m.Dark(t.col)
 	win := WindowSet(t.col, m)
@@ -377,8 +302,6 @@ func Page(t themed, m Model, zones *desktop.ZoneGroup, clicks []gesture.Click, b
 	ty := t.typeAt()
 	typo, shaper := t.codeType(m)
 	docStyle := CodeStyle(shown, typo, p.Backdrop, m.AppliedStyles())
-	// The preview's bars follow the reader's "Show scroll bars" setting, as
-	// the style pane's bar beside it does.
 	docStyle.CodeScrollbar = scrollBarStyle(docStyle.CodeScrollbar, t.scrollBars)
 	var picture paint.ImageOp
 	if m.Preview != nil {
@@ -407,16 +330,15 @@ func Page(t themed, m Model, zones *desktop.ZoneGroup, clicks []gesture.Click, b
 	cells.store(m.Tab, content)
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
-		// The whole window is the target, recorded once per frame before
-		// anything is laid out inside it.
+		// Recorded once per frame, before anything is laid out inside the
+		// window.
 		zones.Update(gtx)
 		zones.Record(dropZone, image.Rectangle{Max: size})
 
-		// One margin all round. The title row draws no fill of its own, so
-		// it takes the window's top margin from the page like every other
-		// row. Its leading edge is the one thing that is not the margin:
-		// the content extends behind the title bar, the window's control
-		// buttons are in this row, and the row starts past them.
+		// The title row draws no fill of its own, so it takes the window's top
+		// margin from the page like every other row. Its leading edge starts
+		// past the window's control buttons: the content extends behind the
+		// title bar, and the buttons are in this row.
 		layout.UniformInset(Pad).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 				rigid(reserve(TitleLead()-Pad, TitleRow(p, ty, SchemeToggle(win, dark, &bar.scheme)))),
@@ -436,9 +358,6 @@ func Page(t themed, m Model, zones *desktop.ZoneGroup, clicks []gesture.Click, b
 	}
 }
 
-// ColoursTab is the Colours tab: the Picture group, the Theme colour group,
-// and the colour board under them, in one column that scrolls when it is
-// taller than the window.
 func ColoursTab(p Palette, ty Type, m Model, picture, colour layout.Widget, board []layout.Widget, st *list.State, j judged) layout.Widget {
 	items := []layout.Widget{
 		fixedH(GroupTitleH, GroupTitle(p, ty, PictureLabel, RowHintFor(m), nil)),
@@ -453,9 +372,6 @@ func ColoursTab(p Palette, ty Type, m Model, picture, colour layout.Widget, boar
 	return scrollingColumn(st, j.col, j.bars, append(items, board...))
 }
 
-// TypographyTab is the Typography tab: the Code face group, and the type
-// scale under it, in one column that scrolls when it is taller than the
-// window. The face group sets the same code face as the Code tab's group.
 func TypographyTab(p Palette, ty Type, faces layout.Widget, scale []layout.Widget, st *list.State, j judged) layout.Widget {
 	items := []layout.Widget{
 		fixedH(GroupTitleH, GroupTitle(p, ty, FaceLabel, FaceHint, nil)),
@@ -466,18 +382,12 @@ func TypographyTab(p Palette, ty Type, faces layout.Widget, scale []layout.Widge
 	return scrollingColumn(st, j.col, j.bars, append(items, scale...))
 }
 
-// gapRow is an empty row of height h in a column.
 func gapRow(h unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, gtx.Dp(h))}
 	}
 }
 
-// CodeTab is the Code tab: one column at the leading edge, at the style
-// list's width, with the Code face group above the Syntax highlighter style
-// group, and the preview to the right of the column. The style group and the
-// preview take the whole height that is left, so the preview is as tall as
-// the column.
 func CodeTab(p Palette, ty Type, faces, list, preview layout.Widget) layout.Widget {
 	column := func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -497,8 +407,6 @@ func CodeTab(p Palette, ty Type, faces, list, preview layout.Widget) layout.Widg
 	}
 }
 
-// TitledBox is one titled group taking the whole height it is given: the
-// title row, the run under it, and the box with everything left over.
 func TitledBox(p Palette, ty Type, title, hint string, box layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -509,28 +417,17 @@ func TitledBox(p Palette, ty Type, title, hint string, box layout.Widget) layout
 	}
 }
 
-// ColourHint and FaceHint say what the group under them settles, beside its
-// title. The picture's and the syntax style's are answers about the state on
-// screen and are worked out per emission. Every one of them is a sentence:
-// read cold, the lowercase fragments this row used to carry were called "a
-// note to the implementer, not to a user".
+// The picture's and the syntax style's hints are answers about the state on
+// screen and are worked out per emission. Every hint is a sentence.
 const (
 	ColourHint     = "Where the platform paints its accent, this colour stands."
 	ColourRowLabel = "Colour"
 	FaceHint       = "The typeface a code block is set in."
 )
 
-// GroupTitle is one group's title row: what the group is at its leading edge,
-// what there is to say about it after that, and — where a group has one — the
-// control that says which of two things the group is being set for, at the
-// trailing end.
-//
-// The hint stands beside the title and not at the trailing edge. Read cold,
-// a caption pushed out to the window's far margin — a thousand points from
-// the words it belongs to — made every section a zigzag: title far leading,
-// caption far trailing, the value back at the leading edge inside the box,
-// the control at the trailing edge again. The platform never separates the
-// two: its own captions stand inside the box under the title they explain.
+// The hint stands beside the title and not at the trailing edge: the platform
+// never separates the two, and its own captions stand inside the box under the
+// title they explain.
 func GroupTitle(p Palette, ty Type, title, hint string, control layout.Widget) layout.Widget {
 	slots := []slot{{leading, 0, Line(ty, ty.Title, p.Text, title)}}
 	if control != nil {
@@ -544,13 +441,6 @@ func GroupTitle(p Palette, ty Type, title, hint string, control layout.Widget) l
 	}
 }
 
-// GroupBox is the platform's grouped box: a rounded rectangle of the box's
-// own fill with what stands in it inset from its edges.
-//
-// It carries no hairline and no shadow. The captures say so — a column
-// crossing a box's top edge in `system-settings-grouped-box-light.png` steps
-// from the pane's plane straight to the fill over two or three rows of
-// antialiasing, with no darker line anywhere in the run.
 func GroupBox(p Palette, inner layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -566,10 +456,8 @@ func GroupBox(p Palette, inner layout.Widget) layout.Widget {
 	}
 }
 
-// ColumnBox is the grouped box whose content is a column that scrolls. The
-// column is the box's full size and draws the box's padding inside itself,
+// The column is the box's full size and draws the box's padding inside itself,
 // so its bar is drawn at the box's trailing edge, never inset by the padding.
-// What the column draws is clipped to the box's rounded corners.
 func ColumnBox(p Palette, column layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -583,26 +471,10 @@ func ColumnBox(p Palette, column layout.Widget) layout.Widget {
 	}
 }
 
-// TitleRow is the row across the top of the window: what the window is, at
-// its leading edge, and the appearance switch at its trailing one, on one
-// centre line.
-//
-// The switch stands here because what it moves is the window. Every choice
-// below it is made for one appearance at a time — the theme colour is judged
-// on the plane it lands on, and a highlighter style is fitted to a background
-// — so the window shows one appearance, and the control that says which is
-// above everything it governs rather than beside one of the groups.
-//
-// It is a title row and not a bar. Nothing here is drawn on a fill of its own
-// and nothing is ruled off from what follows: the row stands on the window's
-// own page, and what makes it the top of the window is that it is at the top
-// of the window.
-//
-// The row is also the window's own top strip. Nothing above it belongs to the
-// platform, so three of the window's controls stand in it — placed on its
-// centre line, with the row starting past them — and the run of it that holds
-// nothing is what the window is dragged by, the press that would have gone to
-// a title bar having nowhere else to go.
+// Nothing above the row belongs to the platform, so three of the window's
+// controls are in it, on its centre line, with the row starting past them. The
+// run of the row that holds nothing is what the window is dragged by: the press
+// that would have gone to a title bar has nowhere else to go.
 func TitleRow(p Palette, ty Type, control layout.Widget) layout.Widget {
 	slots := []slot{{leading, 0, AppTitle(p, ty)}}
 	if control != nil {
@@ -615,11 +487,9 @@ func TitleRow(p Palette, ty Type, control layout.Widget) layout.Widget {
 	}
 }
 
-// reserve indents a row past chrome that is not the page's: the run between
-// the margin where the row would otherwise begin and the point where it may.
-// Nothing is drawn in that run and no drag is declared over it — the window's
-// control buttons stand there, and a move action over them would fight them
-// for the press.
+// Nothing is drawn in that run and no drag is declared over it: the window's
+// control buttons are there, and a move action over them would fight them for
+// the press.
 func reserve(d unit.Dp, w layout.Widget) layout.Widget {
 	if d <= 0 {
 		return w
@@ -629,19 +499,13 @@ func reserve(d unit.Dp, w layout.Widget) layout.Widget {
 	}
 }
 
-// AppTitle is what the window is, at the head of its own title row, in the
-// theme's heading type at the size a line of running text takes.
 func AppTitle(p Palette, ty Type) layout.Widget {
 	return Line(ty, ty.Head, p.Text, AppName)
 }
 
-// Line is one line of text as wide as it wants to be and no wider than the
-// room it is offered, centred on the row it is laid in. It is what every slot
-// in this window that carries a word rather than a control is made of.
-//
-// It takes the row's full height rather than a line box of its own, so a role
-// set larger than the running text is centred in the row instead of clipped
-// by a height written down beside it.
+// The line takes the row's full height rather than a line box of its own, so a
+// role set larger than the running text is centred in the row instead of
+// clipped by a height written down beside it.
 func Line(ty Type, style textdraw.TextStyle, col stdcolor.NRGBA, s string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		w := min(natural(gtx, ty.Shaper, style, s), gtx.Constraints.Max.X)
@@ -654,12 +518,9 @@ func Line(ty Type, style textdraw.TextStyle, col stdcolor.NRGBA, s string) layou
 	}
 }
 
-// PictureRow is what stands in the picture group's box: the mat the dropped
-// picture is shown on, and beside it the colours that picture gave, as cards.
-//
-// The mat leads because it is what the cards are read against — a colour
-// pulled out of a picture is judged by looking from the swatch back to the
-// thing it came from.
+// The mat leads because it is what the cards are read against: a colour pulled
+// out of a picture is judged by looking from the swatch back to the thing it
+// came from.
 func PictureRow(p Palette, ty Type, m Model, src paint.ImageOp, clicks []gesture.Click) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -680,14 +541,7 @@ func PictureRow(p Palette, ty Type, m Model, src paint.ImageOp, clicks []gesture
 	}
 }
 
-// ColourRow is what stands in the theme colour group's box: the row's own
-// name, then the colour in force and where it came from, and at the trailing
-// end the two things that can replace it — the colour itself, and the field
-// it can be written into.
-//
-// The name leads because that is where the platform puts one. Read cold
-// without it, the row went value, then provenance, then control: the
-// platform's order with the name deleted.
+// The name leads because that is where the platform puts one.
 func ColourRow(p Palette, ty Type, m Model, hex layout.Widget, swatch *gesture.Click) layout.Widget {
 	name, hint, hintColor := IdentityName(m), IdentityHint(m), p.CardMuted
 	if m.Problem != "" {
@@ -705,13 +559,9 @@ func ColourRow(p Palette, ty Type, m Model, hex layout.Widget, swatch *gesture.C
 	}
 }
 
-// Chip is the colour in force, drawn beside the field that can replace it. It
-// carries a hairline of its own for the same reason a swatch does: a picture's
-// palest colour is a legal choice, and a near-white chip on a near-white box
-// with no boundary reads as a box that failed to draw.
-//
-// A click on it sends [OpenDialog]: the dialog says how a picture gives the
-// window its colour.
+// The chip has a hairline of its own: a picture's palest colour is a legal
+// choice, and a near-white chip on a near-white box with no boundary looks like
+// a box that failed to draw.
 func Chip(p Palette, m Model, click *gesture.Click) layout.Widget {
 	col, ok := m.Color()
 	return func(gtx layout.Context) layout.Dimensions {
@@ -722,9 +572,8 @@ func Chip(p Palette, m Model, click *gesture.Click) layout.Widget {
 		r := image.Rectangle{Max: size}
 		fillRRect(gtx, r, gtx.Dp(InnerR), col)
 		strokeRRect(gtx, r, gtx.Dp(InnerR), gtx.Dp(Hairline), p.Edge)
-		// The press target is the chip's whole rectangle. A rounded clip
-		// is a path, and with that path the text drawn after it on the
-		// Colours tab is antialiased one or two levels differently.
+		// A rounded clip is a path, and with that path the text drawn after it
+		// on the Colours tab is antialiased one or two levels differently.
 		area := clip.Rect(r).Push(gtx.Ops)
 		click.Add(gtx.Ops)
 		area.Pop()
@@ -742,8 +591,6 @@ func Chip(p Palette, m Model, click *gesture.Click) layout.Widget {
 	}
 }
 
-// Footer is the run under the preview: what went wrong at its leading edge,
-// and the window's one default button at its trailing one.
 func Footer(p Palette, c tokens.PlatformColors, ty Type, m Model, click *gesture.Click) layout.Widget {
 	slots := []slot{{trailing, 0, KeepButton(c, ty, m, click)}}
 	if m.Problem != "" {
@@ -754,8 +601,6 @@ func Footer(p Palette, c tokens.PlatformColors, ty Type, m Model, click *gesture
 	}
 }
 
-// fixedH gives a row a height of its own inside a column that would otherwise
-// hand it everything left over.
 func fixedH(h unit.Dp, inner layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(h))
@@ -764,9 +609,8 @@ func fixedH(h unit.Dp, inner layout.Widget) layout.Widget {
 	}
 }
 
-// fixedW gives a row's child a width of its own and asks it to fill that
-// width, which is what a titled group standing beside another one needs: a
-// child left to ask for its own width would report the widest word in it.
+// A titled group beside another one needs its child to fill the width: a child
+// left to ask for its own width would report the widest word in it.
 func fixedW(w unit.Dp, inner layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(w))
@@ -775,8 +619,6 @@ func fixedW(w unit.Dp, inner layout.Widget) layout.Widget {
 	}
 }
 
-// fixed gives a component a width of its own inside a row that would
-// otherwise hand it everything left over.
 func fixed(w unit.Dp, inner layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = image.Point{}
@@ -785,14 +627,9 @@ func fixed(w unit.Dp, inner layout.Widget) layout.Widget {
 	}
 }
 
-// KeepButton is what makes a colour outlast the window: it writes the theme
-// colour where every application that adopts a brand looks for one.
-//
 // It is the published button component rather than something drawn here,
-// because it is the one control in this window that is not part of the frame —
-// it is the thing the window is for once the looking is done. What it says
-// changes with the answer: an offer while the choice on screen is not the one
-// on disk, a confirmation the moment it is.
+// because it is the one control in this window that is not part of the frame:
+// it is the thing the window is for once the looking is done.
 func KeepButton(c tokens.PlatformColors, ty Type, m Model, click *gesture.Click) layout.Widget {
 	title, emphasis := KeepTitle, button.Filled
 	if m.IsKept() {
@@ -802,10 +639,8 @@ func KeepButton(c tokens.PlatformColors, ty Type, m Model, click *gesture.Click)
 		button.RenderState{Emphasis: emphasis, Hovered: click.Hovered(), Pressed: click.Pressed(),
 			Surface: c.WindowBackground})
 	return func(gtx layout.Context) layout.Dimensions {
-		// The component fills the width it is offered, and what it is offered
-		// inside a row is everything the caption did not take. It is given a
-		// fixed width instead, so the button keeps its size whichever of the
-		// two words is on it.
+		// The component fills the width it is offered, so it is given a fixed
+		// width and keeps its size whichever of the two words is on it.
 		gtx.Constraints.Min = image.Point{}
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(KeepW))
 		dims := draw(gtx)
@@ -825,10 +660,8 @@ func KeepButton(c tokens.PlatformColors, ty Type, m Model, click *gesture.Click)
 	}
 }
 
-// Thumbnail draws where the colours came from on a mat, so the swatches
-// beside it can be compared against their source: the dropped image scaled to
-// fit and centred, or — with nothing dropped — the invitation to drop one,
-// which is the only way a target with no edges of its own is discovered.
+// With nothing dropped the mat shows the invitation to drop a picture, which is
+// the only way a target with no edges of its own is discovered.
 func Thumbnail(p Palette, ty Type, m Model, src paint.ImageOp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -864,8 +697,7 @@ func Thumbnail(p Palette, ty Type, m Model, src paint.ImageOp) layout.Widget {
 	}
 }
 
-// IdentityName is the theme colour on screen, written out, and says so in
-// words where there is no colour to write.
+// Where there is no colour to write, the result says so in words.
 func IdentityName(m Model) string {
 	col, ok := m.Color()
 	if !ok {
@@ -874,8 +706,6 @@ func IdentityName(m Model) string {
 	return hexOf(col)
 }
 
-// IdentityHint is where that colour came from: the platform's setting, the
-// picture it was taken out of, or the field it was written into.
 func IdentityHint(m Model) string {
 	switch m.From {
 	case FromImage:
@@ -892,7 +722,6 @@ func IdentityHint(m Model) string {
 	return "the " + SystemCaption() + ", and it follows it"
 }
 
-// side names which end of a row a control is packed against.
 type side int
 
 const (
@@ -900,48 +729,30 @@ const (
 	trailing
 )
 
-// slot is one control in a centred row: the end it packs against, how much
-// room to leave between it and the control already placed at that end, and
-// the [layout.Widget] itself. The zero value for the room is the row's own
-// gap.
+// The zero value for the room is the row's own gap.
 type slot struct {
 	at    side
 	apart unit.Dp
 	w     layout.Widget
 }
 
-// centreRow lays a row of controls out on one shared centre line: the leading
-// ones packed against the leading edge in the order they are named, the
-// trailing ones against the trailing edge in the order they are named, and
-// every one of them placed so its own middle lands on the row's middle.
-//
-// The middle is arithmetic and not an alignment flag. A control dy tall goes
-// at h/2 - dy/2 from the top, which makes its own middle — top + dy/2 — the
-// row's middle exactly, for every height, odd or even, and even for a control
-// taller than the row it is in.
-//
-// It is arithmetic rather than a Flex for a second reason. A Flex hands its
-// children the row's own minimum on the cross axis, and a child that honours a
-// minimum it was never meant to fill comes back the full height of the row and
-// then draws itself at the top of it.
-//
-// The order the slots are named in is the order they are measured in, and each
-// is offered only what the ones before it left. So it is also the order they
-// keep their size in when the row is too narrow for all of them: the first
-// slot named is the last to be squeezed, and a control handed nothing takes no
-// room and no gap.
+// The middle is arithmetic and not an alignment flag: a control dy tall goes at
+// h/2 - dy/2 from the top, so its middle is the row's middle for every height,
+// odd or even, and even for a control taller than the row. A Flex would hand
+// its children the row's own minimum on the cross axis, and a child that
+// honours that minimum comes back the full height of the row and then draws
+// itself at the top of it. The slots are measured in the order they are named,
+// and each is offered only what the ones before it left: the first slot named
+// is the last to be squeezed, and a control handed nothing takes no room and no
+// gap.
 func centreRow(gtx layout.Context, h, gap int, slots ...slot) layout.Dimensions {
 	dims, _ := centreRowFree(gtx, h, gap, slots...)
 	return dims
 }
 
-// centreRowFree is centreRow reporting, beside the row it laid out, the run of
-// it nothing was laid in: from the trailing edge of the last leading control
-// to the leading edge of the first trailing one, the row's full height.
-//
-// Only the title row asks. It stands in the strip a title bar would otherwise
-// own, and that makes its empty middle the window's drag handle — which has to
-// be the space between the controls exactly, since a handle overlapping one
+// Only the title row asks: it is in the strip a title bar would otherwise own,
+// so its empty middle is the window's drag handle. The handle has to be the
+// space between the controls exactly, since a handle overlapping a control
 // would take the press meant for it.
 func centreRowFree(gtx layout.Context, h, gap int, slots ...slot) (layout.Dimensions, image.Rectangle) {
 	width := gtx.Constraints.Max.X
@@ -1000,27 +811,14 @@ func centreRowFree(gtx layout.Context, h, gap int, slots ...slot) (layout.Dimens
 	return layout.Dimensions{Size: image.Pt(width, h)}, free
 }
 
-// SchemeToggle is the light/dark control: a sun and a moon, the one on screen
-// filled. The segments are the ones the inventory's own pages carry, so the
-// control that changes appearance looks the same wherever the inventory is
-// shown; what is added here is the press.
-//
-// One switch, at the top of the window, moving everything under it: the
-// window's own plane and every group on it, the list of highlighter styles,
-// and the code in the preview. A theme has two
-// appearances and this window shows one of them at a time, which is what
-// makes the preview a look rather than two looks and a memory.
-//
-// A target per segment, not one over the pair. Each half names an appearance
-// and the message it sends says which — pointing at the moon asks for dark
-// from either side, and pointing at the half already filled asks for the
-// appearance that is already on, which the update treats as the no-op it
-// is.
+// The segments are the ones the inventory's own pages draw, so the control that
+// changes appearance looks the same wherever the inventory is shown. There is a
+// target per segment and not one over the pair: pressing the half already
+// filled asks for the appearance that is already on, which the update treats as
+// the no-op it is.
 func SchemeToggle(c tokens.PlatformColors, dark bool, clicks *[2]gesture.Click) layout.Widget {
 	segment := func(i int, wantDark bool) layout.FlexChild {
 		draw := inventory.SchemeSegment(c, wantDark, dark == wantDark)
-		// The press area is the track the segment draws: this control's
-		// pointer target is the control.
 		press := func(gtx layout.Context, w layout.Widget) layout.Dimensions {
 			dims := w(gtx)
 			area := clip.Rect{Max: dims.Size}.Push(gtx.Ops)
@@ -1049,52 +847,43 @@ func SchemeToggle(c tokens.PlatformColors, dark bool, clicks *[2]gesture.Click) 
 	}
 }
 
-// The halves of the scheme control, in the order they are laid out.
 const (
 	schemeLightSegment = iota
 	schemeDarkSegment
 )
 
-// natural is how wide a string wants to be, unconstrained by the room it is
-// about to be given. It is measured against a width nothing reaches rather
-// than against the constraints in hand, because the shaper truncates to
-// whatever MaxWidth it is handed — so measuring inside the available room
-// would report the room back, and never that the string did not fit in it.
+// Measured against a width nothing reaches, because the shaper truncates to
+// whatever MaxWidth it is handed: measuring inside the available room would
+// report the room back, and never that the string did not fit in it.
 func natural(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, str string) int {
 	gtx.Constraints = layout.Constraints{Max: image.Pt(1<<20, 1<<20)}
 	return textdraw.MeasureText(gtx, shaper, style, str).X
 }
 
-// fillText is [textdraw.FillText] at the stem weight of fg against the fill
-// gtx carries. Every line of text this window draws itself goes through it.
+// Every line of text this window draws itself goes through fillText.
 func fillText(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, r image.Rectangle, ax, ay float32, fg stdcolor.NRGBA, s string) {
 	style.Font = typeset.StemFontOn(gtx, style.Font, float32(style.Size), fg)
 	textdraw.FillText(gtx, shaper, style, r, ax, ay, fg, s)
 }
 
-// rigid wraps a [layout.Widget] as a Flex child that takes the height it asks
-// for.
 func rigid(w layout.Widget) layout.FlexChild { return layout.Rigid(w) }
 
-// spacer is a fixed vertical gap between two Flex children.
 func spacer(h unit.Dp) layout.FlexChild {
 	return layout.Rigid(layout.Spacer{Height: h}.Layout)
 }
 
-// fillRect paints a rectangle.
 func fillRect(gtx layout.Context, r image.Rectangle, c stdcolor.NRGBA) {
 	paint.FillShape(gtx.Ops, c, clip.Rect(r).Op())
 }
 
-// fillRRect paints a rounded rectangle.
 func fillRRect(gtx layout.Context, r image.Rectangle, radius int, c stdcolor.NRGBA) {
 	defer clip.UniformRRect(r, radius).Push(gtx.Ops).Pop()
 	paint.ColorOp{Color: c}.Add(gtx.Ops)
 	paint.PaintOp{}.Add(gtx.Ops)
 }
 
-// strokeRRect outlines a rounded rectangle, inset by half the stroke width so
-// the whole line lands inside the rectangle rather than half outside it.
+// Inset by half the stroke width, so the whole line lands inside the rectangle
+// rather than half outside it.
 func strokeRRect(gtx layout.Context, r image.Rectangle, radius, width int, c stdcolor.NRGBA) {
 	if width <= 0 {
 		return
@@ -1114,13 +903,11 @@ func strokeRRect(gtx layout.Context, r image.Rectangle, radius, width int, c std
 	paint.PaintOp{}.Add(gtx.Ops)
 }
 
-// hexOf writes a colour the way a stylesheet would.
 func hexOf(c stdcolor.NRGBA) string {
 	return fmt.Sprintf("#%02X%02X%02X", c.R, c.G, c.B)
 }
 
-// at offsets the operations w records to origin, leaving the caller's
-// coordinate system untouched.
+// The caller's coordinate system is left untouched.
 func at(gtx layout.Context, origin image.Point, w func(gtx layout.Context)) {
 	defer op.Offset(origin).Push(gtx.Ops).Pop()
 	w(gtx)

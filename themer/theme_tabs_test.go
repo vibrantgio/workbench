@@ -10,8 +10,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestColourSectionRowsIsTheRowCount asserts the stated row count against
-// the rows themselves: the board is a heading and a body.
 func TestColourSectionRowsIsTheRowCount(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	c := tokens.PlatformLight
@@ -20,10 +18,6 @@ func TestColourSectionRowsIsTheRowCount(t *testing.T) {
 	}
 }
 
-// TestEachThemeTabHoldsItsOwnSection is the split itself, stated as
-// arithmetic: the type scale on the Typography tab is a heading band and a
-// body, and the board is not in it. The board under the Colours tab's groups
-// is the board's heading and body, and the scale is not in it.
 func TestEachThemeTabHoldsItsOwnSection(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	typo := tokens.DefaultTypography
@@ -42,20 +36,14 @@ func TestEachThemeTabHoldsItsOwnSection(t *testing.T) {
 	}
 }
 
-// typeSection is the inventory section the board borrows for its type scale,
-// and sectionTitleSep the seam it splits the borrowed title at. The board
-// owns both; they are written down here because this window's own guards rest
-// on them, and a guard that reads its subject off the thing it is guarding
-// checks nothing.
+// The board owns both values. They are written down here because this window's
+// guards rest on them, and a guard that reads its subject off the thing it
+// guards checks nothing.
 const (
 	typeSection     = "foundations-type"
 	sectionTitleSep = " — "
 )
 
-// TestTypeScaleKeepsTheInventorysWords is the guard on the one place
-// the Typography tab could quietly invent copy: the borrowed band's heading
-// and caption are the inventory's own title, split at its separator and
-// nothing else. A title reworded upstream has to arrive here reworded.
 func TestTypeScaleKeepsTheInventorysWords(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	inv := inventory.NewForOS(shaper, "darwin")
@@ -79,10 +67,8 @@ func TestTypeScaleKeepsTheInventorysWords(t *testing.T) {
 	}
 }
 
-// TestTheBoardShowsEveryPlatformName is the arithmetic the board exists for:
-// every name the set carries has a row, so a name added upstream appears here
-// without an edit to this window. The board reads the set by reflection, and
-// this asserts the count against the set itself.
+// Every name the set carries has a row, so a name added upstream appears here
+// without an edit to this window. The board reads the set by reflection.
 func TestTheBoardShowsEveryPlatformName(t *testing.T) {
 	rows := inventory.PlatformColorRows()
 	if len(rows) == 0 {
@@ -100,9 +86,9 @@ func TestTheBoardShowsEveryPlatformName(t *testing.T) {
 	}
 }
 
-// TestTheBoardsChromeIsFlattened guards the one rule a consumer of the set
-// can break silently: every colour this window hands the board is opaque, so
-// nothing composited over a fill it does not stand on ever reaches Gio.
+// A consumer of the set can break this rule silently: every colour this window
+// hands the board is opaque, so nothing composited over a fill it does not
+// stand on reaches Gio.
 func TestTheBoardsChromeIsFlattened(t *testing.T) {
 	for _, tc := range []struct {
 		name   string

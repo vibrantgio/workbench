@@ -17,37 +17,30 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Most of the renders here are captured and not stored: what they assert is
-// that every fill is the platform's name for what it is, and that is a pixel
-// fact a stored image would only illustrate. The exception is the whole
-// window, which is stored in both appearances — the composition is the one
-// thing about this page no pixel assertion states, and it is what a reviewer
-// is given.
+// Most renders here are captured and not stored: what they assert is a pixel
+// fact that a stored image would only illustrate. The whole window is stored in
+// both appearances, because its composition is the one thing about this page no
+// pixel assertion states.
 
-// pinned builds the application's typography with the default faces and
-// nothing else, system fonts off, so a render here cannot depend on the
-// machine's font set.
+// System fonts are off, so a render here cannot depend on the machine's font
+// set.
 func pinned() Type {
 	return themed{typo: tokens.DefaultTypography, pinned: true}.typeAt()
 }
 
-// page renders the whole window for a model on one platform set and returns
-// the capture. The colour field is a published component built from a theme
-// stream; here it stands as the empty box it draws before a key is pressed,
-// which is what the row has to make room for.
+// The colour field is a published component built from a theme stream; here it
+// is the empty box it draws before a key is pressed, which is what the row has
+// to make room for.
 func page(t *testing.T, m Model, c tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	return pageAt(t, m, c, image.Pt(windowW, windowH))
 }
 
-// pageAt is page at a window size of the caller's choosing.
 func pageAt(t *testing.T, m Model, c tokens.PlatformColors, size image.Point) *image.RGBA {
 	t.Helper()
 	return pageState(t, m, c, size, newCodeState())
 }
 
-// pageState is pageAt with the code section's own state in the caller's
-// hands, so a test can read the column where it left it.
 func pageState(t *testing.T, m Model, c tokens.PlatformColors, size image.Point, code *codeState) *image.RGBA {
 	t.Helper()
 	// The scroll bar setting is stated, not read off the platform: a still
@@ -56,29 +49,26 @@ func pageState(t *testing.T, m Model, c tokens.PlatformColors, size image.Point,
 	return pageBars(t, m, c, size, code, desktop.ScrollBarsWhenScrolling)
 }
 
-// pageBars renders the whole window at one scroll bar setting.
 func pageBars(t *testing.T, m Model, c tokens.PlatformColors, size image.Point, code *codeState, bars desktop.ScrollBarSetting) *image.RGBA {
 	t.Helper()
 	w := staticPage(m, c, code, bars, new(topClicks))
 	return golden.Capture(t, size, func(gtx layout.Context) layout.Dimensions {
 		// The backdrop is its own layer at runtime; here it is one fill under
-		// the page, resolved the same way that layer resolves it — through
-		// the appearance the switch is on, not the desktop's. The text is
-		// told that fill, as the window's layers are.
+		// the page, resolved through the appearance the switch is on, as that
+		// layer resolves it. The text is told that fill, as the window's layers
+		// are.
 		fill := WindowSet(c, m).WindowBackground
 		fillRect(gtx, image.Rectangle{Max: size}, fill)
 		return golden.On(fill, w)(gtx)
 	})
 }
 
-// staticPage is the page for a model on one platform set, with the tab strip
-// drawn by the pattern's still render at the model's tab. The colour field is
-// the empty box it draws before a key is pressed.
+// The tab strip is the pattern's still render at the model's tab, and the
+// colour field is the empty box it draws before a key is pressed.
 func staticPage(m Model, c tokens.PlatformColors, code *codeState, bars desktop.ScrollBarSetting, bar *topClicks) layout.Widget {
 	return staticPages(m, c, code, newThemePages(), bars, bar)
 }
 
-// staticPages is staticPage with the moved tabs' state in the caller's hands.
 func staticPages(m Model, c tokens.PlatformColors, code *codeState, pages *themePages, bars desktop.ScrollBarSetting, bar *topClicks) layout.Widget {
 	clicks := make([]gesture.Click, rowSlots)
 	cells := new(tabCells)
@@ -91,15 +81,12 @@ func staticPages(m Model, c tokens.PlatformColors, code *codeState, pages *theme
 		}, cells, strip)
 }
 
-// is reports whether a captured pixel is the colour named, which is an exact
-// comparison: every colour this window hands the rasterizer is opaque.
+// The comparison is exact: every colour this window hands the rasterizer is
+// opaque.
 func is(got stdcolor.RGBA, want stdcolor.NRGBA) bool {
 	return got.R == want.R && got.G == want.G && got.B == want.B
 }
 
-// cellCentre is the middle of the nth swatch in a row of n cells, in window
-// pixels: the cards stand in the picture group's box, in the run the mat left,
-// and the swatch itself under the card's own padding.
 func cardsLead() int { return boxLead() + int(ThumbW) + int(BoxInset) }
 
 func cellCentre(n, i int) image.Point {
@@ -110,9 +97,6 @@ func cellCentre(n, i int) image.Point {
 	return image.Pt(x, top+int(CellPad)+int(SwatchH)/2)
 }
 
-// TestTheWindowStandsOnThePlatformsPlane: the window's own fill is
-// windowBackground in both appearances, because the plane a window stands on
-// is the platform's name for it whichever appearance it is on.
 func TestTheWindowStandsOnThePlatformsPlane(t *testing.T) {
 	for _, c := range []tokens.PlatformColors{tokens.PlatformLight, tokens.PlatformDark} {
 		img := page(t, judging(), c)
@@ -124,9 +108,6 @@ func TestTheWindowStandsOnThePlatformsPlane(t *testing.T) {
 	}
 }
 
-// TestThePlatformsColourLeadsTheRow: the leading swatch is the accent colour
-// the platform reports, drawn as its own colour, so what is offered is the
-// setting in force and not a description of it.
 func TestThePlatformsColourLeadsTheRow(t *testing.T) {
 	m := dropped(t)
 	n := len(m.Candidates) + 1
@@ -137,9 +118,6 @@ func TestThePlatformsColourLeadsTheRow(t *testing.T) {
 	}
 }
 
-// TestNoCellWhereThePlatformReportsNoColour: a desktop that publishes no
-// colour of its own is offered no choice of it, and the row is the picture's
-// colours alone.
 func TestNoCellWhereThePlatformReportsNoColour(t *testing.T) {
 	m := dropped(t)
 	m.Platform = stdcolor.NRGBA{}
@@ -150,13 +128,10 @@ func TestNoCellWhereThePlatformReportsNoColour(t *testing.T) {
 	}
 }
 
-// TestTheChosenSwatchHasTheMeasuredRing: the colour the window is standing
-// on is marked the way System Settings marks its chosen accent colour swatch,
-// and by nothing else. The reference measures that ring in
-// `system-settings-grouped-box-{light,dark}.png`: 3 px of `#157efb`, opaque,
-// with a 1 px gap of the box's fill between the ring and the swatch, in both
-// schemes. The test reads the column through the swatch's middle, upwards
-// from the swatch's top edge. The swatch itself does not move.
+// The stored reference measures the ring in
+// `system-settings-grouped-box-{light,dark}.png`, "What the dialog captures
+// measure": 3 px of `#157efb`, opaque, with a 1 px gap of the box's fill
+// between the ring and the swatch, in both schemes.
 func TestTheChosenSwatchHasTheMeasuredRing(t *testing.T) {
 	const ringW, gapW = 3, 1
 	ring := stdcolor.NRGBA{R: 0x15, G: 0x7e, B: 0xfb, A: 0xff}
@@ -191,7 +166,6 @@ func TestTheChosenSwatchHasTheMeasuredRing(t *testing.T) {
 			if got := img.RGBAAt(centre.X, y); !is(got, box) {
 				t.Errorf("past the ring at (%d,%d) the box drew %v, want its fill %v", centre.X, y, got, box)
 			}
-			// The swatch is where an unchosen one is, to the pixel.
 			before := page(t, plain, tc.set)
 			if got, want := img.RGBAAt(centre.X, centre.Y), before.RGBAAt(centre.X, centre.Y); got != want {
 				t.Errorf("choosing the colour moved the swatch under it: %v became %v", want, got)
@@ -200,10 +174,8 @@ func TestTheChosenSwatchHasTheMeasuredRing(t *testing.T) {
 	}
 }
 
-// TestTheComponentsTabCarriesTheThemeColour: the Components tab draws the
-// controls the platform fills with its accent, so the colour chosen is
-// there. A filled control draws a highlight over the accent, so the tab is
-// read for a red pixel and not for the exact colour.
+// A filled control draws a highlight over the accent, so the tab is read for a
+// red pixel and not for the exact colour.
 func TestTheComponentsTabCarriesTheThemeColour(t *testing.T) {
 	m := ReduceModel(judging(), HexTyped{Text: "#e8112d"})
 	m.Tab = TabComponents
@@ -222,9 +194,6 @@ func TestTheComponentsTabCarriesTheThemeColour(t *testing.T) {
 	}
 }
 
-// TestTheWindowSwitchesSides: pressing the switch for the appearance the
-// desktop is not on moves the whole window to it: the window's margin, and
-// the preview, which is drawn in the dark member of the style pair.
 func TestTheWindowSwitchesSides(t *testing.T) {
 	m := ReduceModel(onCode(judging()), SetScheme{Dark: true})
 	img := page(t, m, tokens.PlatformLight)
@@ -238,7 +207,6 @@ func TestTheWindowSwitchesSides(t *testing.T) {
 	}
 }
 
-// found reports whether a colour is drawn anywhere in the capture.
 func found(img *image.RGBA, want stdcolor.NRGBA) bool {
 	b := img.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
@@ -251,15 +219,6 @@ func found(img *image.RGBA, want stdcolor.NRGBA) bool {
 	return false
 }
 
-// TestTheTwoCodeChoicesAreOnScreen: the window carries both choices it makes
-// about code, under either appearance — the face plate with the chosen name
-// marked, the style column with the applied style marked, and beside them the
-// fence with that appearance's own member applied of the pair.
-//
-// It is the assertion that the section is on screen at all. Every other test
-// in the package reads a part of it; this one is the composition, and it is
-// run twice because a theme's code has two appearances and the window shows
-// one of them at a time.
 func TestTheTwoCodeChoicesAreOnScreen(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -272,8 +231,6 @@ func TestTheTwoCodeChoicesAreOnScreen(t *testing.T) {
 			code := newCodeState()
 			img := pageWith(t, m, tc.set, code)
 
-			// The code face group: the applied name is drawn in the platform's
-			// selection and the other does not.
 			chosen := slices.Index(codeFaces, m.AppliedMono())
 			if chosen < 0 {
 				t.Fatalf("the applied face %q is not one the group offers", m.AppliedMono())
@@ -286,8 +243,6 @@ func TestTheTwoCodeChoicesAreOnScreen(t *testing.T) {
 				t.Error("both faces are marked — the group is not saying which one is applied")
 			}
 
-			// The style column: the applied style is brought into view and
-			// marked, which is where the chooser's own reveal puts it.
 			visible := m.VisibleStyles(tc.dark)
 			row := slices.Index(visible, m.StyleAt(tc.dark))
 			if row < 0 {
@@ -297,7 +252,6 @@ func TestTheTwoCodeChoicesAreOnScreen(t *testing.T) {
 				t.Errorf("the applied style's row drew %v, want the style column's selected fill %v", got, want)
 			}
 
-			// And the fence beside them has that appearance's own member applied.
 			shown := PreviewSet(tc.set, m, tc.dark)
 			fence := CodeStyle(shown, tokens.DefaultTypography, shown.ControlBackground, m.AppliedStyles()).CodeBackground
 			if !found(img, fence) {
@@ -307,9 +261,7 @@ func TestTheTwoCodeChoicesAreOnScreen(t *testing.T) {
 	}
 }
 
-// codeRigid is every part of the Code tab's column, and of the page around
-// the tab, that states its own height: everything but the style group's box,
-// which takes what is left over.
+// The style group's box is not counted: it takes what is left over.
 func codeRigid() int {
 	group := func(box int) int {
 		return int(GroupTitleH) + int(GroupBelow) + box + int(GroupAbove)
@@ -318,13 +270,10 @@ func codeRigid() int {
 		group(int(FaceBoxH)) + group(0) + int(FooterH)
 }
 
-// TestEveryTabFitsTheWindow: every choice, the style list, the preview and
-// the footer are in the window the application opens, with no scroll in the
-// page. The Code tab is a stack of stated heights with one flexed box in its
-// column, and the preview beside the column is as tall as the column. So the
-// check is that the preview's box still shows enough lines of code to judge
-// a style by. The Colours tab states every height, so its check is that its
-// last box ends above the footer.
+// The Code tab is a stack of stated heights with one flexed box in its column,
+// and the preview is as tall as the column, so its check is that the preview's
+// box still shows enough lines of code to judge a style by. The Colours tab
+// states every height, so its check is that its last box ends above the footer.
 func TestEveryTabFitsTheWindow(t *testing.T) {
 	left := windowH - 2*int(Pad) - codeRigid()
 	if got := codeBoxBottom() - styleBoxTop(); got != left {
@@ -348,10 +297,6 @@ func TestEveryTabFitsTheWindow(t *testing.T) {
 		left, rows, previewRect().Size())
 }
 
-// TestThePreviewFillsItsBoxInTheSchemeOnScreen: the code block is the whole
-// preview box, in the style for the scheme the switch at the top of the
-// window is on. Each corner of the box, inside its rounding, is the style's
-// background.
 func TestThePreviewFillsItsBoxInTheSchemeOnScreen(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -372,15 +317,9 @@ func TestThePreviewFillsItsBoxInTheSchemeOnScreen(t *testing.T) {
 	}
 }
 
-// goldenModel is the window as the stored image shows it: a picture dropped
-// and its colours extracted, on the embedded style set alone.
-//
-// Embedded alone, and not whatever the chooser happens to be offering:
-// another test in this package loads a style out of a folder into the
-// highlighting package's registry, and a stored image must not depend on
-// which tests ran before it. Every style that ships is on the list either way,
-// so this is the list the application shows on a machine nobody has added a
-// style to.
+// Embedded alone: another test in this package loads a style out of a folder
+// into the highlighting package's registry, and a stored image must not depend
+// on which tests ran before it.
 func goldenModel(t *testing.T, dark bool) Model {
 	t.Helper()
 	m := dropped(t)
@@ -397,12 +336,6 @@ func goldenModel(t *testing.T, dark bool) Model {
 	return ReduceModel(m, SetScheme{Dark: dark})
 }
 
-// TestTheWholeWindow stores the window on each tab, both appearances, at the
-// size it opens at: the composition itself, which is the one thing about this
-// window a pixel assertion cannot state. Every other test in the package
-// reads a part of the page; this stores the whole of it, and a review of a
-// window is a review of the window.
-//
 // Regenerate with:
 //
 //	go test ./ -run TestTheWholeWindow -golden.update
