@@ -12,9 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// BackdropLayer fills the window with the platform's window backdrop; it is the
-// fill under the wireframe field and re-emits whenever the OS colour scheme
-// changes.
 func BackdropLayer(th rx.Observable[theme.Theme]) rx.Observable[layout.Widget] {
 	colors := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[tokens.PlatformColors] {
 		return t.Platform
@@ -24,10 +21,9 @@ func BackdropLayer(th rx.Observable[theme.Theme]) rx.Observable[layout.Widget] {
 	})
 }
 
-// FieldLayer is the workbench triangle field drawn as a single-colour
-// wireframe. The Field is subscription-scoped state, so it lives in an
-// rx.Defer factory; each theme emission re-keys the one stroke colour
-// in place — the field itself is built exactly once per subscription.
+// The Field is subscription-scoped state, so it lives in an rx.Defer
+// factory and is built exactly once per subscription; each theme emission
+// re-keys the one stroke colour in place.
 func FieldLayer(win *app.Window, th rx.Observable[theme.Theme]) rx.Observable[layout.Widget] {
 	colors := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[tokens.PlatformColors] {
 		return t.Platform

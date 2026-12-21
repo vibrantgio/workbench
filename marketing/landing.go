@@ -1,6 +1,3 @@
-// The four marketing patterns — Hero, Feature, Pricing, Testimonial —
-// composed into a scrolling column, with no navbar and no shell page.
-
 package main
 
 import (
@@ -24,10 +21,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// sectionGapDp is the ordinary gap (hero to features). The stretch
-// between the feature row and the testimonials is larger: pricing sits
-// in that interval, so afterFeaturesGapDp and afterPricingGapDp are
-// what actually separate those two bands.
+// Pricing sits between the feature row and the testimonials, so
+// afterFeaturesGapDp and afterPricingGapDp are what separate those two bands.
 const (
 	sectionGapDp       float32 = 24
 	afterFeaturesGapDp float32 = 40
@@ -46,21 +41,15 @@ func gapAfter(i int) float32 {
 	}
 }
 
-// contentMaxWidthDp matches sitedocs' landing column so the same
-// patterns sit at the same measure.
 const contentMaxWidthDp = 1100
 
-// pricingSection is the layout.List index of the pricing block
-// (hero, features, pricing, testimonials). Primary CTA scrolls here.
+// The list holds hero, features, pricing, testimonials.
 const pricingSection = 2
 
-// scrollToSection is what a control that takes the reader to a section of
-// this page does: it moves the list to that section and asks the window for
-// the frame that draws the move. The move takes effect on the next layout,
-// and the click's release is the last event there is, so without the request
-// the page would stand still until something else caused a frame. A scroll
-// position is not state the model holds — it belongs to this page's own
-// subscription — so the request is the window's rather than a message.
+// The move takes effect on the next layout, and the click's release is the
+// last event there is, so without the request for a frame the page would stand
+// still until something else caused a frame. A scroll position is not state
+// the model holds, so the request is the window's rather than a message.
 func scrollToSection(state *list.State, section int) func(layout.Context) {
 	return func(gtx layout.Context) {
 		state.ScrollTo(section)
@@ -68,10 +57,8 @@ func scrollToSection(state *list.State, section int) func(layout.Context) {
 	}
 }
 
-// pageLayer is the runtime page: the four pattern streams stacked in a
-// shell-less vertical list, re-emitting on theme change. modelObs is combined
-// in so that a field the page later reads arrives without rewiring, though
-// today the model has none. Scroll position lives in this subscription.
+// modelObs is combined in so that a field the page later reads arrives
+// without rewiring, though today the model has none.
 func pageLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	return rx.Defer(func() rx.Observable[layout.Widget] {
 		state := list.NewState()
@@ -97,11 +84,8 @@ func pageLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bar
 	})
 }
 
-// scrollBarStyle is the page's bar: the fading overlay bar the colours
-// alone give, standing without fading where the reader asked for scroll
-// bars always. The setting is read once where the window is composed, so no
-// frame asks the platform and no still render depends on the machine it
-// runs on.
+// The setting is read once where the window is composed, so no frame asks
+// the platform and no still render depends on the machine it runs on.
 func scrollBarStyle(s scrollbar.Style, bars desktop.ScrollBarSetting) scrollbar.Style {
 	if bars == desktop.ScrollBarsAlways {
 		return s.Always()
@@ -109,15 +93,9 @@ func scrollBarStyle(s scrollbar.Style, bars desktop.ScrollBarSetting) scrollbar.
 	return s
 }
 
-// scrollingPage lays sections in a vertical list, clamping each child
-// to contentMaxWidthDp and centering it in the width the rows are given.
-// The bar's anchor is what [list.AnchorFor] returns: a standing bar takes a lane of
-// its own and the rows, and the column centred in them, stop short of it;
-// a fading bar lies over the trailing edge and takes no lane, so the
-// column does not move when the bar appears. The window's plane and the wireframe
-// field live in layers behind this one, so the page does not paint a
-// fill of its own — which is also the fill the scrollbar's knob is
-// composited onto, the bar riding over the page rather than a band of
+// A fading bar lies over the trailing edge and takes no lane, so the column
+// does not move when the bar appears. The window's plane and the wireframe
+// field are in layers behind this one, so the page does not paint a fill of
 // its own.
 func scrollingPage(sections []layout.Widget, state *list.State, colors tokens.PlatformColors, bars desktop.ScrollBarSetting) layout.Widget {
 	children := make([]layout.Widget, 0, len(sections)+1)
@@ -136,8 +114,6 @@ func scrollingPage(sections []layout.Widget, state *list.State, colors tokens.Pl
 		bar := scrollBarStyle(scrollbar.FromTokens(colors, colors.WindowBackground), bars)
 		list.LayoutScrollbar(gtx, state, bar, list.AnchorFor(bar), children,
 			func(gtx layout.Context, w layout.Widget) layout.Dimensions {
-				// The rows' width is the frame's, less the lane a standing
-				// bar takes.
 				rowsW := gtx.Constraints.Max.X
 				contentW := rowsW
 				if px := gtx.Dp(contentMaxWidthDp); px > 0 && px < contentW {
@@ -171,12 +147,8 @@ func stackSection(w, gap layout.Widget) layout.Widget {
 	}
 }
 
-// renderLanding composes the four patterns' Render() forms vertically with
-// sectionGapDp gaps, with no scroll and no event handling. The runtime path is
-// pageLayer.
-//
-// All four sections spend several type roles apiece, so each takes the whole
-// Typography rather than a single style; hero and pricing size controls, so
+// All four sections use several type roles each, so each takes the whole
+// Typography rather than a single style. Hero and pricing size controls, so
 // they also take the Density.
 func renderLanding(
 	shaper *text.Shaper,

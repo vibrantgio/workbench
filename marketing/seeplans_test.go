@@ -20,15 +20,13 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// seePlansFrame drives the page through one router under the window's own
-// redraw rule: a frame happens because something asked for one, and what
-// asks is an event reaching a handler that asked for it or a command asking
-// the driver. A view that changes what it draws by neither draws the change
-// on whatever later frame something else happens to cause.
+// One router stands in for the window, under the window's own redraw rule: a
+// frame happens because an event reached a handler that asked for it or a
+// command asked the driver. A view that changes what it draws by neither
+// draws the change on whatever later frame something else happens to cause.
 //
-// The page is the real one — scrollingPage over its own list.State — with
-// the hero section stood in for by a plain click target carrying the page's
-// own handler, so the click lands where the test can put the pointer.
+// A plain click target with the page's own handler stands in for the hero
+// section, so the click lands where the test can put the pointer.
 type seePlansFrame struct {
 	t     *testing.T
 	state *list.State
@@ -38,13 +36,12 @@ type seePlansFrame struct {
 	r     input.Router
 	now   time.Time
 
-	// asked is whether the last frame left the window asking for another.
+	// Whether the last frame left the window asking for another.
 	asked bool
 }
 
-// seePlansSectionH is the height of each stand-in section: taller than the
-// frame, so the list shows one section at a time and the row it seats is
-// the whole of what the page draws.
+// Taller than the frame, so the list shows one section at a time and the
+// row it seats is the whole of what the page draws.
 const seePlansSectionH = pageFrameH
 
 func newSeePlansFrame(t *testing.T) *seePlansFrame {
@@ -81,17 +78,13 @@ func (b *seePlansFrame) frame() {
 	}
 	b.page(gtx)
 	b.r.Frame(&b.ops)
-	// What the window itself consults after a frame: a pending event or a
-	// command's own request for the next one. A request for a LATER frame —
-	// the overlay scrollbar's own fade asks for one a second out on every
-	// frame — is not this frame asking for the next one, so the request has
-	// to fall at or before the frame that made it.
+	// The overlay scrollbar's own fade asks for a frame a second out on every
+	// frame. That request is not this frame asking for the next one, so the
+	// request has to fall at or before the frame that made it.
 	wt, ok := b.r.WakeupTime()
 	b.asked = ok && !wt.After(b.now)
 }
 
-// follow lays out the frame the window asked for after the last one, with no
-// further input, and fails where it asked for none.
 func (b *seePlansFrame) follow() {
 	b.t.Helper()
 	if !b.asked {
@@ -110,10 +103,6 @@ func (b *seePlansFrame) clickTrigger() {
 	b.frame()
 }
 
-// TestOneClickOnSeePlansMovesThePageToPricing is the page's one control that
-// takes the reader somewhere: one click, the frame that click asks for, and
-// the pricing section is the row the page is seated on. Nothing else is
-// pressed, moved or typed in between.
 func TestOneClickOnSeePlansMovesThePageToPricing(t *testing.T) {
 	b := newSeePlansFrame(t)
 	b.frame()

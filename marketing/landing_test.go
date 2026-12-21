@@ -41,9 +41,6 @@ var (
 	sharpRadius = tokens.RadiusScale{}
 )
 
-// TestPageGolden records or diffs the page composition in light and dark
-// themes: the window's plane, rest-pose wireframe field, then the landing
-// column.
 // Titles and body text are deliberately blank or a single space, so the
 // visual difference is driven by structure alone.
 func TestPageGolden(t *testing.T) {
@@ -69,9 +66,6 @@ func TestPageGolden(t *testing.T) {
 	}
 }
 
-// TestRuntimePageGolden records the first frame of the scrolling page at the
-// window's own size, with the real copy. The scrollbar is Overlay rather than
-// Occupy so the 1100 dp column stays put when it appears.
 func TestRuntimePageGolden(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	size := image.Pt(windowW, windowH)
@@ -91,12 +85,10 @@ func TestRuntimePageGolden(t *testing.T) {
 	}
 }
 
-// macTitleBarDp is the strip desktop.TopInset reports on current
-// macOS. Headless goldens see 0; the live window subtracts this.
+// The strip desktop.TopInset reports on current macOS. Headless goldens see
+// 0; the live window subtracts this.
 const macTitleBarDp = 32
 
-// TestFirstFrameShowsTestimonials asserts the testimonial cards have
-// started before the fold — including under the macOS title-bar inset.
 func TestFirstFrameShowsTestimonials(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	sections := runtimeSections(shaper, tokens.PlatformLight)
@@ -123,8 +115,6 @@ func TestFirstFrameShowsTestimonials(t *testing.T) {
 	}
 }
 
-// TestPageFitsWindow asserts the four sections, their gaps, and the
-// bottom inset fit in the window even after the macOS title-bar strip.
 func TestPageFitsWindow(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	sections := runtimeSections(shaper, tokens.PlatformLight)
@@ -151,8 +141,6 @@ func TestPageFitsWindow(t *testing.T) {
 	}
 }
 
-// TestPageLightDarkDiffer confirms swapping the colour token set
-// changes the rendered output of the page composition.
 func TestPageLightDarkDiffer(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 
@@ -170,9 +158,6 @@ func TestPageLightDarkDiffer(t *testing.T) {
 	}
 }
 
-// TestContentLayerConstructs verifies that the runtime composition —
-// the four pattern observables in a scrolling column — wires up and
-// emits a usable layout.Widget.
 func TestContentLayerConstructs(t *testing.T) {
 	obs := ContentLayer(rx.Of(theme.Default()), rx.Of(Model{}), desktop.ScrollBarsWhenScrolling)
 	w, err := collectOne(obs)
@@ -249,8 +234,6 @@ func TestSimpleAppsCopy(t *testing.T) {
 	}
 }
 
-// TestLandingCopyHasNoEmDash pins that user-facing strings in
-// landing_content.go must not contain U+2014.
 func TestLandingCopyHasNoEmDash(t *testing.T) {
 	check := func(name, s string) {
 		t.Helper()
@@ -293,9 +276,8 @@ func TestLandingCopyHasNoEmDash(t *testing.T) {
 	}
 }
 
-// runtimeSections is the four pattern layers the live page stacks,
-// shaped deterministically so the window goldens do not depend on
-// the host's fallback faces.
+// Shaped deterministically so the window goldens do not depend on the
+// host's fallback faces.
 func runtimeSections(shaper *text.Shaper, colors tokens.PlatformColors) []layout.Widget {
 	hp := heroContent(nil)
 	hp.Shaper = shaper
@@ -312,8 +294,6 @@ func runtimeSections(shaper *text.Shaper, colors tokens.PlatformColors) []layout
 		testimonial.Render(shaper, tp, colors, tokens.Spacing, sharpRadius, tokens.DefaultTypography),
 	}
 }
-
-// ---- structural prop builders -------------------------------------------
 
 func structuralHeroProps(shaper *text.Shaper) hero.Props {
 	return hero.Props{
@@ -361,12 +341,8 @@ func structuralTestimonialProps(shaper *text.Shaper) testimonial.Props {
 	}
 }
 
-// ---- headless test helpers ---------------------------------------------
-
-// scene is the golden composition: the window's plane, a rest-pose
-// wireframe field, then the landing column. The live field is
-// clock-driven; goldens store the un-noised mesh so the frame is
-// one frame. size is the area the field is built to cover.
+// The live field is clock-driven; goldens store the un-noised mesh so the
+// frame is one frame. size is the area the field is built to cover.
 func scene(w layout.Widget, colors tokens.PlatformColors, size image.Point) layout.Widget {
 	field := newField(new(app.Window), unit.Dp(size.X), unit.Dp(size.Y))
 	field.SetColors(colors)

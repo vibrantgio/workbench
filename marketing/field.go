@@ -26,9 +26,7 @@ import (
 	"github.com/vibrantgio/seen/shape"
 )
 
-// A tilted triangle field drawn as a wireframe: every face is stroked in one
-// colour and none is filled. Amplitude is kept low so vertex noise stays
-// sub-pixel on a stroke.
+// Amplitude is kept low so vertex noise stays sub-pixel on a stroke.
 
 const (
 	triangleSizePx = 70.0
@@ -46,9 +44,9 @@ const (
 	strokeWidth = 1
 )
 
-// Field owns one seen scene and its animation. All fields except pending
-// are touched only on the events thread. SetColors may be called from any
-// rx goroutine — it only stores into pending; the tick applies it.
+// All fields except pending are touched only on the events thread.
+// SetColors may be called from any rx goroutine: it only stores into
+// pending, and the tick applies it.
 type Field struct {
 	ctx     *seengio.Context
 	scene   *seen.Scene
@@ -61,8 +59,8 @@ type Field struct {
 	coveredW, coveredH float64
 }
 
-// NewField builds the animated field for the given window (the same
-// app.Window mvu's event loop pumps — seen invalidates it to drive frames).
+// window is the app.Window that mvu's event loop pumps: seen invalidates it
+// to drive frames.
 func NewField(window *app.Window, width, height unit.Dp) *Field {
 	f := newField(window, width, height)
 	f.start()
@@ -86,9 +84,8 @@ func newField(window *app.Window, width, height unit.Dp) *Field {
 		}
 	})
 
-	// Transform isolation: the identity Offset push/pop discards anything
-	// `seengio.Widget` adds to the op list, so the background can never
-	// disturb the layers drawn above it.
+	// The identity Offset push/pop discards anything `seengio.Widget` adds to
+	// the op list, so the background can never disturb the layers drawn above it.
 	f.view = func(gtx layout.Context) layout.Dimensions {
 		defer op.Offset(image.Point{}).Push(gtx.Ops).Pop()
 		return view(gtx)
@@ -111,20 +108,17 @@ func (f *Field) start() {
 	}).Start()
 }
 
-// Widget returns the field as a plain background layout.Widget.
 func (f *Field) Widget() layout.Widget { return f.view }
 
-// SetColors re-keys the one stroke colour to new theme tokens. Safe from
-// any goroutine; the animation tick applies it on the events thread.
+// Safe from any goroutine; the animation tick applies the colour on the
+// events thread.
 func (f *Field) SetColors(c tokens.PlatformColors) {
 	col := faintStroke(c)
 	f.pending.Store(&col)
 }
 
-// faintStroke is the one colour every face is stroked in: the platform's
-// separator, the neutral hairline it rules with, laid on the window's plane
-// the field is drawn over. Seen's stroke path drops alpha (Hex is #RRGGBB),
-// so the coverage is composited here rather than handed to the rasterizer.
+// Seen's stroke path drops alpha (Hex is #RRGGBB), so the coverage is
+// composited here rather than handed to the rasterizer.
 func faintStroke(c tokens.PlatformColors) color.NRGBA {
 	return vgcolor.Flatten(c.Separator, c.WindowBackground)
 }
@@ -136,9 +130,6 @@ func (f *Field) applyPending() {
 	}
 }
 
-// fit (re)builds the patch to cover w×h (plus margin and a growStep of
-// slack) at a constant triangle size, then makes it the scene's only
-// object with a fresh layer.
 func (f *Field) fit(w, h float64) {
 	pw := w*coverMarginX + growStep
 	ph := h*coverMarginY + growStep

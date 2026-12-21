@@ -17,13 +17,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestThePagesRowsStopShortOfAStandingBarsLane lays the page out shorter
-// than its sections, once per setting, with each section painting the
-// whole width it is given, in a window narrower than the page's measure and
-// in one wider. At Always the bar takes a lane of its own and the sections
-// stop short of it: in the narrow window they end before the lane, and in
-// the wide one the column is centred in the width less the lane. At When
-// scrolling the bar lies over the trailing edge and takes no lane.
 func TestThePagesRowsStopShortOfAStandingBarsLane(t *testing.T) {
 	// An opaque fill no part of the bar draws, so a section pixel reads as
 	// itself.

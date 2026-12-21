@@ -10,10 +10,6 @@ import (
 	"github.com/vibrantgio/theme/theme"
 )
 
-// buildLayers returns the layer-builder the theme window renders, back
-// to front: the Background pin, the wireframe triangle field, and the
-// marketing page. The field is full-bleed, including under the title-bar
-// strip; only the page is inset.
 func buildLayers(win *app.Window, modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return []rx.Observable[layout.Widget]{
@@ -24,21 +20,14 @@ func buildLayers(win *app.Window, modelObs rx.Observable[Model], bars desktop.Sc
 	}
 }
 
-// ContentLayer is the window's only consumer of the model stream; the
-// backdrop and field layers are theme-only. The page is inset by
-// desktop.TopInset() so the Hero sits below the traffic lights; that inset is
-// 0 off macOS and in goldens.
+// The page is inset by desktop.TopInset() so the Hero sits below the
+// traffic lights.
 func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	return underTitleBar(pageLayer(th, modelObs, bars))
 }
 
-// underTitleBar pads the page down by the native title-bar strip's measured
-// height on a full-size-content window. desktop.TopInset is read at frame
-// time: it reports 0 until the window's first frame, in headless tests, and on
-// every platform but macOS.
-//
-// desktop.CapTop also claims the strip for the window's own drag — without
-// that claim the window could not be moved by its top edge.
+// desktop.TopInset is read at frame time: it reports 0 until the window's
+// first frame.
 func underTitleBar(pageObs rx.Observable[layout.Widget]) rx.Observable[layout.Widget] {
 	return rx.Map(pageObs, func(w layout.Widget) layout.Widget {
 		return desktop.CapTop(desktop.TopInset, w)

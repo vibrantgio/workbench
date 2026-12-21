@@ -1,6 +1,5 @@
-// The fictional SimpleApps copy the marketing page renders. The product story
-// is provenance, authenticity and custody of sources — not a second notes app,
-// and not another company's catalogue.
+// The product story is provenance, authenticity and custody of sources: not a
+// second notes app, and not another company's catalogue.
 
 package main
 
@@ -13,8 +12,6 @@ import (
 	"github.com/vibrantgio/patterns/testimonial"
 )
 
-// heroContent returns Hero props. The primary CTA may scroll to pricing;
-// the secondary CTA stays visual.
 func heroContent(seePlans func(gtx layout.Context)) hero.Props {
 	return hero.Props{
 		Title:        "SimpleApps",
