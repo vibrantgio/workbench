@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image"
+	"slices"
 	"testing"
 
 	"gioui.org/unit"
@@ -12,9 +13,9 @@ import (
 )
 
 // settingsTrigger is the settings dialog's default-model trigger in this
-// window: x 514-771, y 457-480 in window-settings-light.png, the box
+// window: x 514-771, y 487-510 in window-settings-light.png, the box
 // defaultPickerCentre is the centre of.
-var settingsTrigger = image.Rect(514, 457, 772, 481)
+var settingsTrigger = image.Rect(514, 487, 772, 511)
 
 // TestTheSettingsPickersMenuIsBoundedByTheWindow holds the settings dialog's
 // default-model picker to the attachment, with two catalogues.
@@ -66,14 +67,15 @@ func TestTheSettingsPickersMenuIsBoundedByTheWindow(t *testing.T) {
 func openMenuRows(t *testing.T, n, above int) (top, bottom, left int) {
 	t.Helper()
 	settings, _ := Update(demoModel(), OpenSettings{})
-	if len(settings.Settings.Draft) == 0 {
+	if len(settings.Providers) == 0 {
 		t.Fatal("the demo model has no provider to give a catalogue to")
 	}
 	models := make([]string, n)
 	for i := range models {
 		models[i] = fmt.Sprintf("model-%02d", i)
 	}
-	settings.Settings.Draft[0].Models = models
+	settings.Providers = slices.Clone(settings.Providers)
+	settings.Providers[0].Models = models
 
 	c := tokens.PlatformLight
 	closed := golden.Capture(t, windowSize, withWindowControls(frame(t, c, settings)))

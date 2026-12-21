@@ -8,8 +8,8 @@
 // right-aligned column, as the platform's own save sheet lays its rows out.
 // It follows the rename-dialog recipe (patterns/dialog + epoch-rebuilt
 // uncontrolled components fields + cell hand-offs into the dialog's static
-// slots); all edits reduce into Model.Settings.Draft per keystroke and apply
-// on Save.
+// slots). Each edit applies to the model when the user makes it, so the
+// dialog is a dismissible one with no Save and no Cancel.
 package main
 
 import (
@@ -89,11 +89,9 @@ type settingsThemed struct {
 	verdictBad layout.Widget
 }
 
-// settingsTarget keys the rebuild of the three uncontrolled provider
-// fields: a new epoch (open, add/remove, selection change) means fresh
-// fields seeded from the now-selected draft provider. Comparison is on
-// epoch ONLY — keystrokes change the seeds via the draft but must never
-// rebuild the field being typed in.
+// settingsTarget compares on the epoch only: a keystroke changes the
+// provider that seeds the fields, and a rebuild would reseed the field
+// under the cursor.
 type settingsTarget struct {
 	epoch          int
 	name, url, key string
@@ -105,16 +103,13 @@ type settingsFields struct {
 	name, url, key layout.Widget
 }
 
-// SettingsDialog builds the settings dialog stream. Open state, the draft
-// being edited, and fetch errors all live in Model.Settings; the dialog is
-// pure view over them.
 func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], dialogArb *dialog.Arbiter, bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	openObs := rx.Map(modelObs, func(m Model) bool { return m.Settings.Open }).
 		Pipe(rx.DistinctUntilChanged(func(a, b bool) bool { return a == b }))
 
 	targetObs := rx.Map(modelObs, func(m Model) settingsTarget {
 		t := settingsTarget{epoch: m.Settings.Epoch}
-		if p, ok := m.Settings.SelectedProvider(); ok {
+		if p, ok := m.SelectedProvider(); ok {
 			t.name, t.url, t.key, t.hasProvider = p.Name, p.BaseURL, p.APIKey, true
 		}
 		return t
@@ -191,7 +186,7 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 	for i := range tplClicks {
 		tplClicks[i] = new(widget.Clickable)
 	}
-	var addClick, removeClick, refreshClick, webClick, cancelClick, saveClick widget.Clickable
+	var addClick, removeClick, refreshClick, webClick widget.Clickable
 	provList := list.NewState()
 
 	// The global default-model picker is the form variant — a
@@ -234,47 +229,19 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 
 	var fieldCells struct{ name, url, key atomic.Value }
 	bodyObs := rx.Map(rx.CombineLatest3(themedObs, modelObs, defaultPickerObs), func(next rx.Tuple3[settingsThemed, Model, layout.Widget]) layout.Widget {
-		t, s, defaultPicker := next.First, next.Second.Settings, next.Third
-		return settingsBody(t, s, defaultPicker,
+		t, m, defaultPicker := next.First, next.Second, next.Third
+		return settingsBody(t, m, defaultPicker,
 			provClicks, tplClicks, &addClick, &removeClick, &refreshClick, &webClick,
 			provList, &fieldCells.name, &fieldCells.url, &fieldCells.key)
 	})
 
-	// The two answers this dialog accepts. Each is both a footer button's
-	// OnClick and one half of dialog.Decision, because the footer and the
-	// keyboard must answer identically — Escape is Cancel, Return is Save.
-	cancel := func(gtx layout.Context) {
+	closeSettings := func(gtx layout.Context) {
 		mvu.MessageOp{Message: CloseSettings{}}.Add(gtx.Ops)
 	}
-	save := func(gtx layout.Context) {
-		mvu.MessageOp{Message: SaveSettings{}}.Add(gtx.Ops)
-	}
-	// Both actions sit in the dialog's footer, which stands on the window's
-	// own plane — the fill a floating surface takes on this platform, and the
-	// zero value of the button's Surface, so neither action is told anything.
-	//
-	// One filled action per surface: Save is what this dialog is for, so it
-	// keeps the Filled emphasis and Cancel stands beside it as the ordinary
-	// push button the platform draws there. MEASURED,
-	// save-dialog-{light,dark}.png: the sheet's "Cancel" at x 359-432 carries
-	// the push button's own fill, #ececec light and #333a3f dark, under
-	// controlText — the Tonal emphasis — where the default "Save" beside it
-	// is filled with the accent. Nothing on that sheet is drawn borderless.
-	cancelObs := button.Button(th, button.Props{
-		Title:     "Cancel",
-		Emphasis:  button.Tonal,
-		Clickable: &cancelClick,
-		OnClick:   cancel,
-	})
-	saveObs := button.Button(th, button.Props{
-		Title:     "Save",
-		Clickable: &saveClick,
-		OnClick:   save,
-	})
 
-	// The dialog body and actions are static slots; the live streams reach
-	// them through cells (the observable-over-static-slot hand-off).
-	var bodyCell, cancelCell, saveCell atomic.Value
+	// The dialog's body is a static slot; the live streams reach it through
+	// cells (the observable-over-static-slot hand-off).
+	var bodyCell atomic.Value
 	slot := func(cell *atomic.Value) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			if w, ok := cell.Load().(layout.Widget); ok && w != nil {
@@ -289,17 +256,12 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 		slot(&bodyCell)(cg)
 		return layout.Dimensions{Size: cg.Constraints.Max}
 	}
-	// The footer states no size of its own: the dialog's footer owns the save
-	// dialog's measured push button width and lays every action out in it,
-	// and the button's height is the density's control height.
-	action := slot
-
 	dialogObs := dialog.Dialog(th, dialog.Props{
 		Open:    openObs,
 		Title:   "Settings",
 		Body:    body,
 		Arbiter: dialogArb,
-		Actions: []layout.Widget{action(&cancelCell), action(&saveCell)},
+		OnClose: closeSettings,
 		// The provider fields are the body's own focusables, in the order it
 		// lays them out, so the dialog opens with the keyboard on the first
 		// of them — the Name field. Their tags are dynamic: each epoch
@@ -313,36 +275,16 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 			}
 			return tags
 		},
-		ActionFocusTags: []event.Tag{&cancelClick, &saveClick},
-		// A DECISION, not a pane. The catalogue is edited as a draft and
-		// committed by Save, so the two footer buttons are the only two
-		// answers — declaring that removes the close X, makes the backdrop
-		// inert, binds Escape to Cancel and Return to Save.
-		//
-		// The inert backdrop is the one that matters here: a stray click on
-		// the scrim beside a 560 dp-wide form must not throw away a
-		// half-typed API key. There is no OnClose — with both answers named,
-		// no path into it remains.
-		//
-		// Save is NOT Destructive. It writes the draft the body is already
-		// showing, so it destroys nothing the user cannot see; the one
-		// genuinely lossy edit in here is Remove-provider, which is its own
-		// button and happens before Save is reached. Marking Save
-		// destructive would move Return to Cancel, and Return-discards-the-
-		// form is the accident the inert backdrop is here to prevent.
-		Decision: &dialog.Decision{Confirm: save, Cancel: cancel},
 	})
 
-	// Fold the live body/field/button streams onto the dialog stream so
+	// Fold the live body and field streams onto the dialog stream so
 	// their emissions repaint it.
-	return rx.Map(rx.CombineLatest5(dialogObs, fieldsObs, bodyObs, cancelObs, saveObs),
-		func(next rx.Tuple5[layout.Widget, settingsFields, layout.Widget, layout.Widget, layout.Widget]) layout.Widget {
+	return rx.Map(rx.CombineLatest3(dialogObs, fieldsObs, bodyObs),
+		func(next rx.Tuple3[layout.Widget, settingsFields, layout.Widget]) layout.Widget {
 			fieldCells.name.Store(next.Second.name)
 			fieldCells.url.Store(next.Second.url)
 			fieldCells.key.Store(next.Second.key)
 			bodyCell.Store(next.Third)
-			cancelCell.Store(next.Fourth)
-			saveCell.Store(next.Fifth)
 			return next.First
 		})
 }
@@ -354,14 +296,15 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 // spelling the check out — with the GLOBAL default-model row spanning the
 // bottom under both. The default-model picker is drawn LAST, over the body,
 // at the trailing edge of that row.
-func settingsBody(t settingsThemed, s SettingsState, defaultPicker layout.Widget,
+func settingsBody(t settingsThemed, m Model, defaultPicker layout.Widget,
 	provClicks map[int]*widget.Clickable, tplClicks []*widget.Clickable,
 	addClick, removeClick, refreshClick, webClick *widget.Clickable,
 	provList *list.State,
 	nameCell, urlCell, keyCell *atomic.Value,
 ) layout.Widget {
-	selected, hasProvider := s.SelectedProvider()
-	for i := range s.Draft {
+	s := m.Settings
+	selected, hasProvider := m.SelectedProvider()
+	for i := range m.Providers {
 		if _, ok := provClicks[i]; !ok {
 			provClicks[i] = new(widget.Clickable)
 		}
@@ -390,7 +333,7 @@ func settingsBody(t settingsThemed, s SettingsState, defaultPicker layout.Widget
 		layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints = layout.Exact(image.Pt(wellW, gtx.Constraints.Max.Y))
-				return providerColumn(gtx, t, s, provClicks, addClick, removeClick, provList)
+				return providerColumn(gtx, t, m, provClicks, addClick, removeClick, provList)
 			}),
 			layout.Rigid(layout.Spacer{Width: SettingsWellGap}.Layout),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -535,7 +478,7 @@ func blankRow(gtx layout.Context) layout.Dimensions {
 // Name and Base URL.
 //
 // It is one control and not four push buttons: four detached pills carrying
-// the fill "Cancel" carries say four things are about to happen, where a
+// the push button's fill say four things are about to happen, where a
 // segmented control says one of four is in force. The chosen segment has
 // the patch the platform fills it with, measured off Finder's view control.
 func providerSegments(gtx layout.Context, t settingsThemed, prov Provider, tplClicks []*widget.Clickable) layout.Dimensions {
@@ -711,16 +654,15 @@ type defaultPickerKey struct {
 	selected int
 }
 
-// defaultPickerKeyOf flattens the draft's cached models into the field's
+// defaultPickerKeyOf flattens the providers' cached models into the field's
 // options. Each row carries its provider's name, because the option list is
 // flat and which provider a model belongs to is part of what the row says.
 func defaultPickerKeyOf(m Model) defaultPickerKey {
-	s := m.Settings
 	var entries []menuEntry
 	selected := -1
-	for _, prov := range s.Draft {
+	for _, prov := range m.Providers {
 		for _, id := range prov.Models {
-			if s.DefaultProvider == prov.Name && s.DefaultModel == id {
+			if m.DefaultProvider == prov.Name && m.DefaultModel == id {
 				selected = len(entries)
 			}
 			entries = append(entries, menuEntry{
@@ -731,7 +673,7 @@ func defaultPickerKeyOf(m Model) defaultPickerKey {
 		}
 	}
 	return defaultPickerKey{
-		id:       strconv.Itoa(s.Epoch) + "\x00" + identityOf(entries, selected),
+		id:       strconv.Itoa(m.Settings.Epoch) + "\x00" + identityOf(entries, selected),
 		entries:  entries,
 		selected: selected,
 	}
@@ -742,7 +684,7 @@ func defaultPickerKeyOf(m Model) defaultPickerKey {
 // last row — on its own shaded pane so the catalogue reads as a distinct
 // surface from the form beside it. It runs the body's whole height, so the
 // form's own foot is the only thing under it.
-func providerColumn(gtx layout.Context, t settingsThemed, s SettingsState,
+func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 	provClicks map[int]*widget.Clickable, addClick, removeClick *widget.Clickable, rows *list.State,
 ) layout.Dimensions {
 	p := t.palette
@@ -757,7 +699,7 @@ func providerColumn(gtx layout.Context, t settingsThemed, s SettingsState,
 	gtx = typeset.WithFill(gtx, p.Pane)
 	defer op.Offset(image.Pt(gtx.Dp(SettingsPaneInset), gtx.Dp(SettingsPaneInset))).Push(gtx.Ops).Pop()
 	gtx.Constraints = layout.Exact(image.Pt(size.X-2*gtx.Dp(SettingsPaneInset), size.Y-2*gtx.Dp(SettingsPaneInset)))
-	indices := make([]int, len(s.Draft))
+	indices := make([]int, len(m.Providers))
 	for i := range indices {
 		indices[i] = i
 	}
@@ -773,7 +715,7 @@ func providerColumn(gtx layout.Context, t settingsThemed, s SettingsState,
 			}
 			return list.LayoutScrollbar(gtx, rows, t.bar, list.AnchorFor(t.bar), indices,
 				func(gtx layout.Context, i int) layout.Dimensions {
-					return providerRow(gtx, t, s.Draft[i], i == s.Selected, i, provClicks[i])
+					return providerRow(gtx, t, m.Providers[i], i == m.Settings.Selected, i, provClicks[i])
 				})
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {

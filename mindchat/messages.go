@@ -177,25 +177,18 @@ type RenameChat struct {
 	To string
 }
 
-// OpenSettings opens the settings dialog seeded with a draft copy of the
-// live provider configuration, and kicks off a /models fetch per keyed
-// provider so the model lists are fresh.
+// OpenSettings opens the settings dialog and fetches each keyed provider's
+// models, so that the pickers show a fresh list.
 type OpenSettings struct{}
 
-// CloseSettings dismisses the settings dialog, discarding the draft.
+// CloseSettings closes the settings dialog. Every change has applied
+// already, so closing keeps it.
 type CloseSettings struct{}
 
-// SaveSettings applies the draft to the live configuration, persists it,
-// and closes the dialog.
-type SaveSettings struct{}
-
-// AddProvider appends a blank provider to the draft and selects it.
 type AddProvider struct{}
 
-// RemoveProvider deletes the draft's selected provider.
 type RemoveProvider struct{}
 
-// SelectProvider makes the indexed draft provider the one the fields edit.
 type SelectProvider struct {
 	Index int
 }
@@ -210,43 +203,46 @@ const (
 	FieldAPIKey
 )
 
-// EditProvider mirrors one settings text field into the draft's selected
-// provider on every keystroke (the fields are uncontrolled; the draft is
-// the source of truth on Save).
+// EditProvider carries one keystroke of a settings text field. The fields
+// keep their own text, so the update receives each change and the model
+// holds the provider as typed.
 type EditProvider struct {
 	Field ProviderField
 	Text  string
 }
 
-// ToggleWebSearch flips the draft's selected provider's web_search tool.
 type ToggleWebSearch struct{}
 
-// ApplyTemplate prefills the draft's selected provider from the template
-// bar entry (Name + BaseURL; the API key stays as typed).
+// ApplyTemplate sets the selected provider's Name and Base URL from a
+// template. The API key stays as typed.
 type ApplyTemplate struct {
 	Index int
 }
 
-// SetDefaultModel picks the draft's default (provider, model) pair.
 type SetDefaultModel struct {
 	Provider string
 	Model    string
 }
 
-// RefreshModels re-fetches /models for the draft's selected provider.
 type RefreshModels struct{}
 
-// ProviderEditSettled fires a debounce interval after a key/URL keystroke:
-// when Gen still matches the draft's EditGen (no later keystroke), the
-// named provider's key is checked with a /models fetch.
+// ProviderEditSettled arrives a delay after a key or address keystroke.
+// Only the one that carries the latest EditGen checks the key, so a check
+// runs once the typing stops.
 type ProviderEditSettled struct {
 	Gen      int
 	Provider string
 }
 
+// SettingsWriteSettled arrives a delay after a keystroke in a settings
+// field. Only the one that carries the latest WriteGen writes the config
+// file, so the file is written once the typing stops.
+type SettingsWriteSettled struct {
+	Gen int
+}
+
 // ModelsFetched reports a /models call for the named provider: the model
-// ids on success, or Err. It updates the live cache (persisted) and, while
-// the settings dialog is open, the draft and its error line.
+// ids on success, or Err.
 type ModelsFetched struct {
 	Provider string
 	Models   []string

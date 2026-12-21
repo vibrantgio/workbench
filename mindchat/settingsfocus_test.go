@@ -3,7 +3,7 @@ package main
 // The keyboard's landing place when a dialog opens, read off the rendered
 // frame. The Dialog entry binds: the first field holds the keyboard focus
 // when a dialog opens, as the platform's sheet shows — its "Save As:" field
-// is the focused one, drawn with the ring, and neither answer in the footer is.
+// is the focused one, drawn with the ring, and no button is.
 // So this reads the ring rather than the focus tag: what a reader is told is
 // the band, and a tag that holds focus without drawing one tells nobody.
 
@@ -83,10 +83,10 @@ func sameRGBA(got color.RGBA, want color.NRGBA) bool {
 // TestTheSettingsDialogOpensWithTheRingOnItsFirstField reads the opening
 // ring off the window the settings dialog stands in, in both schemes. Three
 // frames are taken of the same dialog: as it opens, one Tab on, and one
-// Shift+Tab on. The keyboard's cycle here is the three provider fields and
-// then the two footer answers, so the opening ring has to stand above the
-// one a Tab moves it to (the second field) and above the one a Shift+Tab
-// wraps it to (the last answer, in the footer).
+// Shift+Tab on. The keyboard's cycle here is the close in the header and
+// then the three provider fields, so the opening ring has to stand above the
+// one a Tab moves it to (the second field) and below the one a Shift+Tab
+// moves it back to (the close, in the header).
 func TestTheSettingsDialogOpensWithTheRingOnItsFirstField(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -114,13 +114,13 @@ func TestTheSettingsDialogOpensWithTheRingOnItsFirstField(t *testing.T) {
 				t.Errorf("the opening ring stands at y %d and Tab moves it to y %d: the dialog did not open on the FIRST field",
 					opened.Min.Y, next.Min.Y)
 			}
-			footer := box(shiftTab)
-			if footer.Empty() {
+			header := box(shiftTab)
+			if header.Empty() {
 				t.Fatal("Shift+Tab left no ring in the window")
 			}
-			if opened.Max.Y >= footer.Min.Y {
-				t.Errorf("the opening ring runs to y %d and the footer's answer has one from y %d: the dialog opened on an answer rather than on its first field",
-					opened.Max.Y, footer.Min.Y)
+			if header.Max.Y > opened.Min.Y {
+				t.Errorf("the opening ring starts at y %d and the close's ring runs to y %d: the dialog opened on the close rather than on its first field",
+					opened.Min.Y, header.Max.Y)
 			}
 		})
 	}

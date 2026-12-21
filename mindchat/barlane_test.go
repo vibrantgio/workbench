@@ -106,9 +106,9 @@ func TestTheProviderWellsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 			standing := fading
 			standing.bar = scrollBarStyle(fading.bar, desktop.ScrollBarsAlways)
 			// More providers than the well shows, so the well's bar is drawn.
-			s := SettingsState{Selected: 0}
+			var s Model
 			for i := range 40 {
-				s.Draft = append(s.Draft, Provider{Name: fmt.Sprintf("Provider %02d", i)})
+				s.Providers = append(s.Providers, Provider{Name: fmt.Sprintf("Provider %02d", i)})
 			}
 			fill := fading.palette.Pane
 			region := wellRowsRegion(t, fading)
@@ -120,7 +120,7 @@ func TestTheProviderWellsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 			// no need of.
 			scene := func(th settingsThemed) layout.Widget {
 				clicks := map[int]*widget.Clickable{}
-				for i := range s.Draft {
+				for i := range s.Providers {
 					clicks[i] = new(widget.Clickable)
 				}
 				var addClick, removeClick widget.Clickable

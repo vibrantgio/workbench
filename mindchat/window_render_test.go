@@ -166,10 +166,10 @@ const (
 // stands in this window: the dialog is 560 dp wide and centred, the trigger
 // runs from the form's field column to the body's trailing edge, and its row
 // is the last one in the form. Read off the rendered frame rather than
-// recomputed from the dialog's internals — x 514-771, y 457-480 in
+// recomputed from the dialog's internals — x 514-771, y 487-510 in
 // window-settings-light.png — and asserted by the open capture differing from
 // the closed one.
-var defaultPickerCentre = f32.Pt(642, 469)
+var defaultPickerCentre = f32.Pt(642, 499)
 
 var buttonHues = []color.NRGBA{
 	{R: 0xff, G: 0x5f, B: 0x57, A: 0xff},
@@ -289,9 +289,9 @@ func TestWholeWindowVerdictRender(t *testing.T) {
 // disc the key row draws.
 func settingsWithKey(failure string) Model {
 	m, _ := Update(demoModel(), OpenSettings{})
-	sel := m.Settings.Draft[m.Settings.Selected]
+	sel, _ := m.SelectedProvider()
 	sel.APIKey = "sk-demo-key"
-	m.Settings.Draft[m.Settings.Selected] = sel
+	m.Providers = withProvider(m.Providers, m.Settings.Selected, sel)
 	m.Settings.Errors = map[string]string{sel.Name: failure}
 	return m
 }

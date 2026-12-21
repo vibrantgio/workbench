@@ -16,15 +16,10 @@ type Model struct {
 	CurrentChat Chat
 	ChatList    ChatList
 
-	// Providers is the live API endpoint catalogue; DefaultProvider and
-	// DefaultModel name the model prompts use unless the chat overrides
-	// them. The settings dialog edits a DRAFT copy (Settings.Draft) that
-	// only replaces these on SaveSettings.
 	Providers       []Provider
 	DefaultProvider string
 	DefaultModel    string
 
-	// Settings drives the settings dialog; the zero value means closed.
 	Settings SettingsState
 
 	// ModelMenu is whether the chat header's model picker is open.
@@ -77,24 +72,19 @@ func (model Model) Config() Config {
 	}
 }
 
-// SettingsState drives the settings dialog. Draft is the provider catalogue
-// being edited (applied to the live config only on SaveSettings); Selected
-// indexes the provider the text fields show. Epoch keys the rebuild of the
-// uncontrolled fields — bumped on open and on provider add/remove/select/
-// template, NOT on keystrokes, so typing never reseeds the field under the
-// cursor. EditGen counts key/URL keystrokes; only the settle timer carrying the
-// latest generation may check the key with a /models fetch. Errors holds
-// the last fetch outcome per provider name — no entry means no result yet,
-// "" means the key checked out, anything else is the fetch error.
+// SettingsState is the settings dialog's view of the providers, which it
+// edits in place. Typing must never reseed the field under the cursor, so
+// a keystroke does not bump Epoch. Only the settle timer that carries the
+// latest EditGen checks the key, and only the one that carries the latest
+// WriteGen writes the config file. In Errors, no entry means no result yet
+// and "" means the key checked out.
 type SettingsState struct {
-	Open            bool
-	Epoch           int
-	Draft           []Provider
-	Selected        int
-	DefaultProvider string
-	DefaultModel    string
-	EditGen         int
-	Errors          map[string]string
+	Open     bool
+	Epoch    int
+	Selected int
+	EditGen  int
+	WriteGen int
+	Errors   map[string]string
 }
 
 // KeyStatus is the settings pane's verdict on one provider's API key,
@@ -109,7 +99,7 @@ const (
 )
 
 // KeyStatus classifies the provider's API key by the last /models outcome.
-// Keys are trimmed on entry, so an all-blank key never reaches the draft.
+// Keys are trimmed on entry, so an all-blank key never reaches the model.
 func (s SettingsState) KeyStatus(p Provider) KeyStatus {
 	err, checked := s.Errors[p.Name]
 	switch {
@@ -133,12 +123,12 @@ var ProviderTemplates = []Provider{
 	{Name: "Groq", BaseURL: "https://api.groq.com/openai/v1"},
 }
 
-// SelectedProvider returns the draft provider the fields edit.
-func (s SettingsState) SelectedProvider() (Provider, bool) {
-	if s.Selected < 0 || s.Selected >= len(s.Draft) {
+// SelectedProvider returns the provider the settings fields edit.
+func (model Model) SelectedProvider() (Provider, bool) {
+	if model.Settings.Selected < 0 || model.Settings.Selected >= len(model.Providers) {
 		return Provider{}, false
 	}
-	return s.Draft[s.Selected], true
+	return model.Providers[model.Settings.Selected], true
 }
 
 // ProviderNamed resolves a provider by name in the live catalogue.
@@ -264,10 +254,10 @@ func cloneStreams(streams map[int]StreamState) map[int]StreamState {
 }
 
 // FreshProviderName returns the first of Provider, Provider 2, Provider 3,
-// … not taken in the draft.
-func FreshProviderName(draft []Provider) string {
+// … that no provider has.
+func FreshProviderName(providers []Provider) string {
 	taken := func(name string) bool {
-		return slices.ContainsFunc(draft, func(p Provider) bool { return p.Name == name })
+		return slices.ContainsFunc(providers, func(p Provider) bool { return p.Name == name })
 	}
 	name := "Provider"
 	for i := 2; taken(name); i++ {

@@ -375,17 +375,16 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 				selected = i
 			}
 		}
+		// The generations carry over, so that a timer from an earlier
+		// opening never matches a later edit.
 		model.Settings = SettingsState{
-			Open:            true,
-			Epoch:           model.Settings.Epoch + 1,
-			Draft:           slices.Clone(model.Providers),
-			Selected:        selected,
-			DefaultProvider: model.DefaultProvider,
-			DefaultModel:    model.DefaultModel,
-			Errors:          map[string]string{},
+			Open:     true,
+			Epoch:    model.Settings.Epoch + 1,
+			Selected: selected,
+			EditGen:  model.Settings.EditGen,
+			WriteGen: model.Settings.WriteGen,
+			Errors:   map[string]string{},
 		}
-		// Refresh every keyed provider's model list so the pickers are
-		// current; cached lists keep the dialog usable until results land.
 		var commands []mvu.Command
 		for _, p := range model.Providers {
 			if p.APIKey != "" {
@@ -395,11 +394,17 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		return model, mvu.DoConcurrent(commands...)
 
 	case CloseSettings:
+		if !model.Settings.Open {
+			return model, mvu.DoNothing()
+		}
 		model.Settings.Open = false
-		return model, mvu.DoNothing()
+		// A write that waits for the typing to stop would come after the
+		// user has left; this write takes its place.
+		model.Settings.WriteGen++
+		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case SelectProvider:
-		if !model.Settings.Open || message.Index < 0 || message.Index >= len(model.Settings.Draft) || message.Index == model.Settings.Selected {
+		if !model.Settings.Open || message.Index < 0 || message.Index >= len(model.Providers) || message.Index == model.Settings.Selected {
 			return model, mvu.DoNothing()
 		}
 		model.Settings.Selected = message.Index
@@ -408,16 +413,16 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 
 	case ApplyTemplate:
 		s := model.Settings
-		p, ok := s.SelectedProvider()
+		p, ok := model.SelectedProvider()
 		if !s.Open || !ok || message.Index < 0 || message.Index >= len(ProviderTemplates) {
 			return model, mvu.DoNothing()
 		}
 		tpl := ProviderTemplates[message.Index]
-		// Names key everything (default pair, fetch results), so a
-		// template applied twice uniquifies against the OTHER entries.
+		// Names key the default pair and the fetch results, so a template
+		// applied twice takes a name that no OTHER provider has.
 		name := tpl.Name
 		taken := func(n string) bool {
-			for i, q := range s.Draft {
+			for i, q := range model.Providers {
 				if i != s.Selected && q.Name == n {
 					return true
 				}
@@ -427,61 +432,65 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		for i := 2; taken(name); i++ {
 			name = fmt.Sprintf("%s %d", tpl.Name, i)
 		}
-		if s.DefaultProvider == p.Name {
-			model.Settings.DefaultProvider = name
+		if model.DefaultProvider == p.Name {
+			model.DefaultProvider = name
 		}
-		// The endpoint changes, so the cached model list and the key-check
-		// result are both stale.
+		// The endpoint changes, so the cached model list and the key's
+		// check result no longer apply.
 		model.Settings = clearKeyCheck(model.Settings, p.Name)
 		p.Name, p.BaseURL, p.Models = name, tpl.BaseURL, nil
-		draft := slices.Clone(s.Draft)
-		draft[s.Selected] = p
-		model.Settings.Draft = draft
+		model.Providers = withProvider(model.Providers, s.Selected, p)
 		model.Settings.Epoch++
-		// A key already present is checked against the new endpoint right
-		// away — a template click is a settled edit.
-		command := mvu.DoNothing()
+		commands := []mvu.Command{SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")}
+		// A template click is a whole edit, so no delay waits for more.
 		if p.APIKey != "" {
-			command = FetchModels(p).Trace("Fetch Models")
+			commands = append(commands, FetchModels(p).Trace("Fetch Models"))
 		}
-		return model, command
+		return model, mvu.DoConcurrent(commands...)
 
 	case AddProvider:
 		if !model.Settings.Open {
 			return model, mvu.DoNothing()
 		}
-		model.Settings.Draft = append(slices.Clone(model.Settings.Draft), Provider{Name: FreshProviderName(model.Settings.Draft)})
-		model.Settings.Selected = len(model.Settings.Draft) - 1
+		model.Providers = append(slices.Clone(model.Providers), Provider{Name: FreshProviderName(model.Providers)})
+		model.Settings.Selected = len(model.Providers) - 1
 		model.Settings.Epoch++
-		return model, mvu.DoNothing()
+		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case RemoveProvider:
 		s := model.Settings
-		removed, ok := s.SelectedProvider()
+		removed, ok := model.SelectedProvider()
 		if !s.Open || !ok {
 			return model, mvu.DoNothing()
 		}
-		model.Settings.Draft = slices.Delete(slices.Clone(s.Draft), s.Selected, s.Selected+1)
-		model.Settings.Selected = min(s.Selected, len(model.Settings.Draft)-1)
-		if s.DefaultProvider == removed.Name {
-			model.Settings.DefaultProvider, model.Settings.DefaultModel = "", ""
+		model.Providers = slices.Delete(slices.Clone(model.Providers), s.Selected, s.Selected+1)
+		model.Settings.Selected = min(s.Selected, len(model.Providers)-1)
+		model.Settings = clearKeyCheck(model.Settings, removed.Name)
+		if model.DefaultProvider == removed.Name {
+			model.DefaultProvider, model.DefaultModel = "", ""
+			if len(model.Providers) > 0 {
+				model.DefaultProvider = model.Providers[0].Name
+				if len(model.Providers[0].Models) > 0 {
+					model.DefaultModel = model.Providers[0].Models[0]
+				}
+			}
 		}
 		model.Settings.Epoch++
-		return model, mvu.DoNothing()
+		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case EditProvider:
 		s := model.Settings
-		p, ok := s.SelectedProvider()
+		p, ok := model.SelectedProvider()
 		if !s.Open || !ok {
 			return model, mvu.DoNothing()
 		}
-		command := mvu.DoNothing()
+		var commands []mvu.Command
 		switch message.Field {
 		case FieldName:
-			// The draft default and the key-check result follow the provider
-			// they name through the rename.
-			if s.DefaultProvider == p.Name {
-				model.Settings.DefaultProvider = message.Text
+			// The default and the key's check result name the provider, so
+			// they follow it through the rename.
+			if model.DefaultProvider == p.Name {
+				model.DefaultProvider = message.Text
 			}
 			if err, checked := s.Errors[p.Name]; checked {
 				errors := maps.Clone(s.Errors)
@@ -496,67 +505,68 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 			p.APIKey = strings.TrimSpace(message.Text)
 		}
 		if message.Field == FieldBaseURL || message.Field == FieldAPIKey {
-			// The endpoint or key changed, so the previous check no longer
-			// applies: back to "checking", with a debounce timer that
-			// re-checks by fetching /models once the typing settles.
+			// The previous check no longer applies to this key and address.
 			model.Settings = clearKeyCheck(model.Settings, p.Name)
 			model.Settings.EditGen++
-			command = SettleProviderEdit(model.Settings.EditGen, p.Name, EditSettleDelay)
+			commands = append(commands, SettleProviderEdit(model.Settings.EditGen, p.Name, EditSettleDelay))
 		}
-		draft := slices.Clone(s.Draft)
-		draft[s.Selected] = p
-		model.Settings.Draft = draft
-		return model, command
+		model.Providers = withProvider(model.Providers, s.Selected, p)
+		// A write per keystroke would rewrite the whole file many times a
+		// second while the user types.
+		model.Settings.WriteGen++
+		commands = append(commands, SettleSettingsWrite(model.Settings.WriteGen, EditSettleDelay))
+		return model, mvu.DoConcurrent(commands...)
 
 	case ProviderEditSettled:
-		s := model.Settings
-		if !s.Open || message.Gen != s.EditGen {
+		if message.Gen != model.Settings.EditGen {
 			return model, mvu.DoNothing()
 		}
-		// The provider may have been renamed or removed since the timer was
-		// armed; the check is simply dropped then (a later edit re-arms it).
-		i := slices.IndexFunc(s.Draft, func(p Provider) bool { return p.Name == message.Provider })
-		if i < 0 || s.Draft[i].APIKey == "" {
+		// A provider renamed or removed since the timer started gets no
+		// check; its next edit starts a new timer.
+		p, ok := model.ProviderNamed(message.Provider)
+		if !ok || p.APIKey == "" {
 			return model, mvu.DoNothing()
 		}
-		return model, FetchModels(s.Draft[i]).Trace("Fetch Models")
+		return model, FetchModels(p).Trace("Fetch Models")
+
+	case SettingsWriteSettled:
+		if message.Gen != model.Settings.WriteGen {
+			return model, mvu.DoNothing()
+		}
+		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case ToggleWebSearch:
 		s := model.Settings
-		p, ok := s.SelectedProvider()
+		p, ok := model.SelectedProvider()
 		if !s.Open || !ok {
 			return model, mvu.DoNothing()
 		}
 		p.WebSearch = !p.WebSearch
-		draft := slices.Clone(s.Draft)
-		draft[s.Selected] = p
-		model.Settings.Draft = draft
-		return model, mvu.DoNothing()
+		model.Providers = withProvider(model.Providers, s.Selected, p)
+		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case SetDefaultModel:
 		if !model.Settings.Open {
 			return model, mvu.DoNothing()
 		}
-		model.Settings.DefaultProvider = message.Provider
-		model.Settings.DefaultModel = message.Model
-		return model, mvu.DoNothing()
+		model.DefaultProvider = message.Provider
+		model.DefaultModel = message.Model
+		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case RefreshModels:
-		p, ok := model.Settings.SelectedProvider()
+		p, ok := model.SelectedProvider()
 		if !model.Settings.Open || !ok || p.APIKey == "" {
 			return model, mvu.DoNothing()
 		}
-		// Back to "checking" while the manual re-fetch is in flight.
 		model.Settings = clearKeyCheck(model.Settings, p.Name)
 		return model, FetchModels(p).Trace("Fetch Models")
 
 	case ModelsFetched:
 		command := mvu.DoNothing()
 		if message.Err == "" {
-			// Cache into the LIVE catalogue (persisted) so pickers have
-			// entries offline; the draft updates too while the dialog is
-			// open. Matching is by name; a renamed provider drops the
-			// stale result.
+			// The cache is kept in the file, so the pickers have entries
+			// offline. A provider renamed since the fetch started gets no
+			// result.
 			if i := slices.IndexFunc(model.Providers, func(p Provider) bool { return p.Name == message.Provider }); i >= 0 {
 				providers := slices.Clone(model.Providers)
 				providers[i].Models = message.Models
@@ -564,47 +574,12 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 				command = SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 			}
 		}
-		if model.Settings.Open {
-			if i := slices.IndexFunc(model.Settings.Draft, func(p Provider) bool { return p.Name == message.Provider }); i >= 0 {
-				if message.Err == "" {
-					draft := slices.Clone(model.Settings.Draft)
-					draft[i].Models = message.Models
-					model.Settings.Draft = draft
-				}
-				errors := maps.Clone(model.Settings.Errors)
-				errors[message.Provider] = message.Err
-				model.Settings.Errors = errors
-			}
+		if model.Settings.Open && slices.ContainsFunc(model.Providers, func(p Provider) bool { return p.Name == message.Provider }) {
+			errors := maps.Clone(model.Settings.Errors)
+			errors[message.Provider] = message.Err
+			model.Settings.Errors = errors
 		}
 		return model, command
-
-	case SaveSettings:
-		s := model.Settings
-		if !s.Open {
-			return model, mvu.DoNothing()
-		}
-		model.Providers = s.Draft
-		model.DefaultProvider, model.DefaultModel = s.DefaultProvider, s.DefaultModel
-		// A default that no longer names a draft provider falls back to
-		// the first provider (or nothing).
-		if _, ok := model.ProviderNamed(model.DefaultProvider); !ok {
-			model.DefaultProvider, model.DefaultModel = "", ""
-			if len(model.Providers) > 0 {
-				model.DefaultProvider = model.Providers[0].Name
-				if len(model.Providers[0].Models) > 0 {
-					model.DefaultModel = model.Providers[0].Models[0]
-				}
-			}
-		}
-		model.Settings.Open = false
-		commands := []mvu.Command{SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")}
-		// Refresh caches for the saved catalogue (new keys/urls included).
-		for _, p := range model.Providers {
-			if p.APIKey != "" {
-				commands = append(commands, FetchModels(p).Trace("Fetch Models"))
-			}
-		}
-		return model, mvu.DoConcurrent(commands...)
 
 	case OpenModelMenu:
 		model.ModelMenu = true
@@ -674,8 +649,12 @@ func storeStreamHist(model Model, id int, s StreamState, hist []Message) Model {
 	return model
 }
 
-// clearKeyCheck drops the provider's recorded /models outcome, returning
-// its key status to "checking" until a fresh result lands.
+func withProvider(providers []Provider, i int, p Provider) []Provider {
+	providers = slices.Clone(providers)
+	providers[i] = p
+	return providers
+}
+
 func clearKeyCheck(s SettingsState, name string) SettingsState {
 	if _, checked := s.Errors[name]; checked {
 		errors := maps.Clone(s.Errors)

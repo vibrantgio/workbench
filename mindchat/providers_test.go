@@ -35,19 +35,13 @@ func TestConfigKeepsPersistedProviders(t *testing.T) {
 	}
 }
 
-func TestOpenSettingsSeedsDraft(t *testing.T) {
+func TestOpenSettingsSelectsTheDefaultProvider(t *testing.T) {
 	m := providersModel()
 	m.DefaultProvider = "xAI"
 	next, _ := Update(m, OpenSettings{})
 	s := next.Settings
-	if !s.Open || len(s.Draft) != 2 || s.Draft[0].Name != "OpenAI" {
-		t.Fatalf("Settings = %+v, want open with the catalogue as draft", s)
-	}
-	if s.Selected != 1 {
-		t.Fatalf("Selected = %d, want the default provider's index 1", s.Selected)
-	}
-	if s.DefaultProvider != "xAI" {
-		t.Fatalf("draft default = %q, want xAI", s.DefaultProvider)
+	if !s.Open || s.Selected != 1 {
+		t.Fatalf("Settings = %+v, want open on the default provider's index 1", s)
 	}
 }
 
@@ -55,60 +49,57 @@ func TestAddProviderSelectsFreshEntry(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	epoch := m.Settings.Epoch
 	next, _ := Update(m, AddProvider{})
-	s := next.Settings
-	if len(s.Draft) != 3 || s.Draft[2].Name != "Provider" {
-		t.Fatalf("Draft = %+v, want a fresh 'Provider' appended", s.Draft)
+	if len(next.Providers) != 3 || next.Providers[2].Name != "Provider" {
+		t.Fatalf("Providers = %+v, want a fresh 'Provider' appended", next.Providers)
 	}
+	s := next.Settings
 	if s.Selected != 2 || s.Epoch != epoch+1 {
 		t.Fatalf("Selected/Epoch = %d/%d, want the new entry selected under a new epoch", s.Selected, s.Epoch)
 	}
 }
 
-func TestRemoveProviderClearsItsDefault(t *testing.T) {
+func TestRemovingTheDefaultsProviderFallsBackToTheFirstProvider(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	next, _ := Update(m, RemoveProvider{}) // selected = OpenAI, the default
-	s := next.Settings
-	if len(s.Draft) != 1 || s.Draft[0].Name != "xAI" {
-		t.Fatalf("Draft = %+v, want only xAI left", s.Draft)
+	if len(next.Providers) != 1 || next.Providers[0].Name != "xAI" {
+		t.Fatalf("Providers = %+v, want only xAI left", next.Providers)
 	}
-	if s.DefaultProvider != "" || s.DefaultModel != "" {
-		t.Fatalf("default = %q/%q, want cleared with its provider", s.DefaultProvider, s.DefaultModel)
+	if next.DefaultProvider != "xAI" || next.DefaultModel != "grok-4" {
+		t.Fatalf("default = %q/%q, want the first provider and its first model", next.DefaultProvider, next.DefaultModel)
 	}
 }
 
 func TestEditProviderRenameFollowsDefault(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	next, _ := Update(m, EditProvider{Field: FieldName, Text: "OpenRouter"})
-	s := next.Settings
-	if s.Draft[0].Name != "OpenRouter" {
-		t.Fatalf("Draft[0].Name = %q, want OpenRouter", s.Draft[0].Name)
+	if next.Providers[0].Name != "OpenRouter" {
+		t.Fatalf("Providers[0].Name = %q, want OpenRouter", next.Providers[0].Name)
 	}
-	if s.DefaultProvider != "OpenRouter" {
-		t.Fatalf("draft default = %q, want to follow the rename", s.DefaultProvider)
-	}
-	if next.Providers[0].Name != "OpenAI" {
-		t.Fatalf("live catalogue changed before Save: %+v", next.Providers)
+	if next.DefaultProvider != "OpenRouter" {
+		t.Fatalf("default = %q, want to follow the rename", next.DefaultProvider)
 	}
 }
 
-func TestSaveSettingsAppliesDraftAndDefault(t *testing.T) {
+func TestSetDefaultModelAppliesWhileTheDialogIsOpen(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
-	m, _ = Update(m, SetDefaultModel{Provider: "xAI", Model: "grok-4"})
-	next, _ := Update(m, SaveSettings{})
-	if next.Settings.Open {
-		t.Fatalf("settings still open after Save")
+	next, _ := Update(m, SetDefaultModel{Provider: "xAI", Model: "grok-4"})
+	if !next.Settings.Open {
+		t.Fatalf("the pick closed the settings")
 	}
 	if next.DefaultProvider != "xAI" || next.DefaultModel != "grok-4" {
 		t.Fatalf("default = %q/%q, want xAI/grok-4", next.DefaultProvider, next.DefaultModel)
 	}
 }
 
-func TestSaveSettingsFallsBackWhenDefaultGone(t *testing.T) {
+func TestAnEditFollowedByTheCloseKeepsTheChange(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
-	m, _ = Update(m, RemoveProvider{}) // removes OpenAI, the default
-	next, _ := Update(m, SaveSettings{})
-	if next.DefaultProvider != "xAI" || next.DefaultModel != "grok-4" {
-		t.Fatalf("default = %q/%q, want fallback to the first provider", next.DefaultProvider, next.DefaultModel)
+	m, _ = Update(m, EditProvider{Field: FieldBaseURL, Text: "https://eu.api.openai.com/v1"})
+	next, _ := Update(m, CloseSettings{})
+	if next.Settings.Open {
+		t.Fatalf("settings still open after the close")
+	}
+	if next.Providers[0].BaseURL != "https://eu.api.openai.com/v1" {
+		t.Fatalf("Providers[0] = %+v, want the typed address kept after the close", next.Providers[0])
 	}
 }
 
@@ -133,7 +124,7 @@ func TestKeyStatusClassification(t *testing.T) {
 func TestEditKeyResetsCheckAndArmsDebounce(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	m, _ = Update(m, ModelsFetched{Provider: "OpenAI", Models: []string{"gpt-5.5"}})
-	if got := m.Settings.KeyStatus(m.Settings.Draft[0]); got != KeyOK {
+	if got := m.Settings.KeyStatus(m.Providers[0]); got != KeyOK {
 		t.Fatalf("status = %v, want KeyOK after a successful fetch", got)
 	}
 	gen := m.Settings.EditGen
@@ -141,7 +132,10 @@ func TestEditKeyResetsCheckAndArmsDebounce(t *testing.T) {
 	if next.Settings.EditGen != gen+1 {
 		t.Fatalf("EditGen = %d, want a bump arming the settle timer", next.Settings.EditGen)
 	}
-	if got := next.Settings.KeyStatus(next.Settings.Draft[0]); got != KeyChecking {
+	if next.Providers[0].APIKey != "sk-new" {
+		t.Fatalf("Providers[0] = %+v, want the typed key in the model", next.Providers[0])
+	}
+	if got := next.Settings.KeyStatus(next.Providers[0]); got != KeyChecking {
 		t.Fatalf("status = %v, want KeyChecking after the key changed", got)
 	}
 }
@@ -166,19 +160,16 @@ func TestApplyTemplateResetsKeyCheck(t *testing.T) {
 	if _, present := s.Errors["OpenAI"]; present {
 		t.Fatalf("Errors = %+v, want the old endpoint's check dropped", s.Errors)
 	}
-	if got := s.KeyStatus(s.Draft[0]); got != KeyChecking {
+	if got := s.KeyStatus(next.Providers[0]); got != KeyChecking {
 		t.Fatalf("status = %v, want KeyChecking while the new endpoint is fetched", got)
 	}
 }
 
-func TestModelsFetchedCachesLiveAndDraft(t *testing.T) {
+func TestModelsFetchedCachesTheModels(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	next, _ := Update(m, ModelsFetched{Provider: "xAI", Models: []string{"grok-4", "grok-5"}})
 	if len(next.Providers[1].Models) != 2 {
-		t.Fatalf("live cache = %+v, want the fetched ids", next.Providers[1].Models)
-	}
-	if len(next.Settings.Draft[1].Models) != 2 {
-		t.Fatalf("draft cache = %+v, want the fetched ids", next.Settings.Draft[1].Models)
+		t.Fatalf("cache = %+v, want the fetched ids", next.Providers[1].Models)
 	}
 	if next.Settings.Errors["xAI"] != "" {
 		t.Fatalf("error = %q, want cleared on success", next.Settings.Errors["xAI"])
@@ -251,7 +242,7 @@ func TestApplyTemplatePrefillsSelectedProvider(t *testing.T) {
 	epoch := m.Settings.Epoch
 	next, _ := Update(m, ApplyTemplate{Index: 2}) // OpenRouter
 	s := next.Settings
-	p := s.Draft[s.Selected]
+	p := next.Providers[s.Selected]
 	if p.Name != "OpenRouter" || p.BaseURL != "https://openrouter.ai/api/v1" {
 		t.Fatalf("provider = %+v, want the OpenRouter template applied", p)
 	}
@@ -263,26 +254,23 @@ func TestApplyTemplatePrefillsSelectedProvider(t *testing.T) {
 func TestApplyTemplateUniquifiesTakenName(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	m, _ = Update(m, AddProvider{})
-	next, _ := Update(m, ApplyTemplate{Index: 1}) // xAI, already in the draft
-	s := next.Settings
-	if got := s.Draft[s.Selected].Name; got != "xAI 2" {
+	next, _ := Update(m, ApplyTemplate{Index: 1}) // xAI, already a provider
+	if got := next.Providers[next.Settings.Selected].Name; got != "xAI 2" {
 		t.Fatalf("Name = %q, want uniquified against the existing xAI", got)
 	}
 }
 
 // The default-model picker holds its own open state (it is a components/picker
-// field), so the Model carries the CHOICE and nothing about the menu. What the
-// reducer still owes is that the choice lands in the draft and survives until
-// Save.
-func TestSetDefaultModelPicksTheDraftPair(t *testing.T) {
+// field), so the Model carries the CHOICE and nothing about the menu.
+func TestSetDefaultModelPicksThePair(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	m, _ = Update(m, SetDefaultModel{Provider: "OpenAI", Model: "gpt-4o"})
-	if m.Settings.DefaultProvider != "OpenAI" || m.Settings.DefaultModel != "gpt-4o" {
-		t.Fatalf("default = %q/%q, want OpenAI/gpt-4o", m.Settings.DefaultProvider, m.Settings.DefaultModel)
+	if m.DefaultProvider != "OpenAI" || m.DefaultModel != "gpt-4o" {
+		t.Fatalf("default = %q/%q, want OpenAI/gpt-4o", m.DefaultProvider, m.DefaultModel)
 	}
 	m, _ = Update(m, SelectProvider{Index: 1})
-	if m.Settings.DefaultProvider != "OpenAI" || m.Settings.DefaultModel != "gpt-4o" {
-		t.Fatalf("default = %q/%q after switching provider, want the pick to stand", m.Settings.DefaultProvider, m.Settings.DefaultModel)
+	if m.DefaultProvider != "OpenAI" || m.DefaultModel != "gpt-4o" {
+		t.Fatalf("default = %q/%q after switching provider, want the pick to stand", m.DefaultProvider, m.DefaultModel)
 	}
 }
 
@@ -354,17 +342,14 @@ func TestParseChatFileAllFormats(t *testing.T) {
 	}
 }
 
-func TestToggleWebSearchFlipsDraftProvider(t *testing.T) {
+func TestToggleWebSearchFlipsTheSelectedProvider(t *testing.T) {
 	m, _ := Update(providersModel(), OpenSettings{})
 	next, _ := Update(m, ToggleWebSearch{})
-	if !next.Settings.Draft[0].WebSearch {
+	if !next.Providers[0].WebSearch {
 		t.Fatalf("WebSearch = false, want enabled after toggle")
 	}
-	if next.Providers[0].WebSearch {
-		t.Fatalf("live catalogue changed before Save")
-	}
 	again, _ := Update(next, ToggleWebSearch{})
-	if again.Settings.Draft[0].WebSearch {
+	if again.Providers[0].WebSearch {
 		t.Fatalf("second toggle must disable")
 	}
 }

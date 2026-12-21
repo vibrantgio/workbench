@@ -63,7 +63,7 @@ func TestTheEmptyProviderWellCentresItsLineInTheRowsFrame(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			th := wellThemed(tc.c)
 			fill := th.palette.Pane
-			img := golden.Capture(t, wellSize, wellScene(th, SettingsState{}, tc.c))
+			img := golden.Capture(t, wellSize, wellScene(th, Model{}, tc.c))
 			region := wellRowsRegion(t, th)
 			if region.Empty() {
 				t.Fatal("the well laid out no row region")
@@ -123,7 +123,7 @@ func TestTheEmptyProviderWellTakesNoLane(t *testing.T) {
 			fill := fading.palette.Pane
 			region := wellRowsRegion(t, fading)
 			box := func(th settingsThemed) image.Rectangle {
-				img := golden.Capture(t, wellSize, wellScene(th, SettingsState{}, tc.c))
+				img := golden.Capture(t, wellSize, wellScene(th, Model{}, tc.c))
 				b := wellGlyphBox(img, region, fill)
 				if b.Empty() {
 					t.Fatal("the well is bare, want the line the empty state draws")
@@ -155,7 +155,7 @@ func TestTheEmptyProviderWellNamesNoControl(t *testing.T) {
 
 // wellScene draws the providers well alone on the plane the dialog stands
 // on, at the frame the body gives it.
-func wellScene(th settingsThemed, s SettingsState, c tokens.PlatformColors) layout.Widget {
+func wellScene(th settingsThemed, s Model, c tokens.PlatformColors) layout.Widget {
 	clicks := map[int]*widget.Clickable{}
 	var addClick, removeClick widget.Clickable
 	rows := list.NewState()

@@ -38,17 +38,26 @@ func LoadConfig(filename string, initial Config) mvu.Command {
 	return mvu.Command{Observable: loader}
 }
 
+// SaveConfig writes a temporary file and renames it over the config file.
+// The runtime runs commands at the same time, and two writes into one open
+// file can leave a mix of both.
 func SaveConfig(filename string, config Config) mvu.Command {
 	return mvu.Command{Observable: rx.Create(func(index int) (Next any, Err error, Done bool) {
-		file, err := os.Create(filename)
+		file, err := os.CreateTemp(filepath.Dir(filename), filepath.Base(filename)+".*")
 		if err != nil {
 			return nil, err, true
 		}
-		defer file.Close()
 		encoder := json.NewEncoder(file)
 		encoder.SetIndent("", "  ")
 		err = encoder.Encode(config)
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+		if err == nil {
+			err = os.Rename(file.Name(), filename)
+		}
 		if err != nil {
+			os.Remove(file.Name())
 			return nil, err, true
 		}
 		return nil, nil, true
@@ -549,18 +558,21 @@ func ExpireDelete(gen int, after time.Duration) mvu.Command {
 	})}
 }
 
-// EditSettleDelay is the idle period after a key/URL keystroke before the
-// key is checked with a /models fetch — long enough not to fire while
-// typing, short enough to feel immediate after a paste.
+// EditSettleDelay is long enough not to fire while the user types, and short
+// enough to feel immediate after a paste.
 const EditSettleDelay = 600 * time.Millisecond
 
-// SettleProviderEdit emits ProviderEditSettled after the debounce delay.
-// Every keystroke arms a new timer under a fresh generation; the reducer
-// ignores all but the latest. rx.Timer (not time.Sleep) keeps the command
-// cancellable on app teardown.
+// SettleProviderEdit uses rx.Timer and not time.Sleep, so the runtime can
+// cancel the command when the application stops.
 func SettleProviderEdit(gen int, provider string, after time.Duration) mvu.Command {
 	return mvu.Command{Observable: rx.Map(rx.Timer[int](after), func(int) any {
 		return ProviderEditSettled{Gen: gen, Provider: provider}
+	})}
+}
+
+func SettleSettingsWrite(gen int, after time.Duration) mvu.Command {
+	return mvu.Command{Observable: rx.Map(rx.Timer[int](after), func(int) any {
+		return SettingsWriteSettled{Gen: gen}
 	})}
 }
 
