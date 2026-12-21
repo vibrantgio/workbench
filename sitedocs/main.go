@@ -88,8 +88,7 @@ func run() {
 
 // The 5 s poll interval is the intended low-CPU default, not a workaround:
 // each darwin Appearance read is a `defaults` fork+exec (~5.5 ms), so 5 s
-// polling costs ~0.1% CPU at idle while keeping dark-mode response well under
-// a second of a toggle.
+// polling costs ~0.1% CPU at idle.
 func themeObservable(b brand.Brand) rx.Observable[theme.Theme] {
 	return specsystem.LiveTheme(5*time.Second, b.Options()...)
 }

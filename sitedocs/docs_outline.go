@@ -113,9 +113,7 @@ func ensureClick(m map[int]*widget.Clickable, key int) *widget.Clickable {
 }
 
 // The column is an outline rail, which on this platform is a sidebar, so it
-// is drawn in the chrome material. In the light appearance that chrome
-// material is the content's own white exactly, so the seam along the rail's
-// trailing edge is the whole of what parts the rail from the document there.
+// is drawn in the chrome material.
 func (v *outlineView) layout(gtx layout.Context, st outlineState, tok themeTokens) layout.Dimensions {
 	w := gtx.Dp(unit.Dp(docsOutlineWidthDp))
 	if w > gtx.Constraints.Max.X {
