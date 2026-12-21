@@ -1,11 +1,5 @@
 package main
 
-// The window's own scroll bars, read at the two settings the platform
-// answers with. The bar a reader sees is built from the colours alone and
-// then spent against the setting the window read when it was composed; what
-// that spending comes to is a bar that stands on a resting frame or one that
-// is not there at all, which is what these pixels are.
-
 import (
 	"image"
 	"testing"
@@ -23,19 +17,14 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheWindowSpendsTheScrollBarSetting lays the window's bar out on a
-// frame nothing has scrolled and nothing is pointing at, once per setting.
-//
-// With the reader's "always" setting the thumb is there: the bar stands for
-// as long as the content overflows. With either of the other two it is the
+// With the reader's "always" setting the bar stands for as long as the
+// content overflows. With either of the other two settings the bar is the
 // platform's overlay bar, which a resting frame holds nothing of.
 func TestTheWindowSpendsTheScrollBarSetting(t *testing.T) {
 	c := tokens.PlatformLight
 	// The Docs column is drawn on the content's fill.
 	rides := c.ControlBackground
 	size := image.Pt(24, 400)
-	// The pixels the bar leaves on the fill it rides, on a frame with no
-	// scroll and no pointer behind it.
 	restingPixels := func(bars desktop.ScrollBarSetting) int {
 		style := scrollBarStyle(scrollbar.FromTokens(c, rides), bars)
 		state := scrollbar.NewState()
@@ -67,21 +56,9 @@ func TestTheWindowSpendsTheScrollBarSetting(t *testing.T) {
 	}
 }
 
-// TestTheDocsColumnStandsABar renders the page's document column at
-// the two settings and reads the bar off the pixels, in both schemes. The
-// guide is the longest content this window holds, so the column that shows
-// it overflows and has a bar to draw.
-//
-// The region that scrolls is the whole column. With the reader's "always"
-// setting the thumb is on a resting frame in the lane at the column's
-// trailing edge, and the text stops short of the lane: the document's blocks are centred in the column less
-// the lane. With "when scrolling" the frame is the frame the Docs golden
-// holds: nothing of the bar is on it, and the blocks are centred in the
-// whole column.
-//
-// The document's blocks are capped at the reading measure: the fenced
-// block, the widest thing on the page, is the measure wide and starts half
-// the room left beside it in, each within a pixel.
+// The guide is the longest content this window holds, so the column that
+// shows it overflows and has a bar to draw. The fenced block is the widest
+// thing on the page.
 func TestTheDocsColumnStandsABar(t *testing.T) {
 	typo := tokens.DefaultTypography
 	shaper := typo.DeterministicShaper()
@@ -112,8 +89,8 @@ func TestTheDocsColumnStandsABar(t *testing.T) {
 				p := img.RGBAAt(x, y)
 				return p.R != bg.R || p.G != bg.G || p.B != bg.B
 			}
-			// widest is the widest run of drawn pixels left of the lane,
-			// which is the fenced block's fill.
+			// The widest run of drawn pixels left of the lane is the fenced block's
+			// fill.
 			widest := func(img *image.RGBA) (lead, width int) {
 				for y := range docsFrameH {
 					l, r := -1, -1

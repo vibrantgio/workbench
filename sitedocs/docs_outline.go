@@ -1,13 +1,3 @@
-// docs_outline.go is the Docs shell's left tree: the outline of the one
-// guide document. Each ## of llms.txt is a top-level row with a
-// disclosure triangle when it has ### children; disclosed children are
-// the ### rows and nothing deeper is shown. Clicking a row scrolls the
-// markdown document to that heading's block and marks the row selected;
-// clicking a triangle toggles its section's disclosure. Disclosure and
-// selection state live in the MVU model (ToggleOutline / SelectHeading) —
-// the state here is only Gio's interaction state (clickables, list
-// scroll).
-
 package main
 
 import (
@@ -39,31 +29,28 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Outline layout constants. The tree column is wide because the guide's
-// ## titles are full sentences; a one-line row truncates what still does
-// not fit.
+// The tree column is wide because the guide's ## titles are full sentences;
+// a one-line row truncates what still does not fit.
 const (
-	docsOutlineWidthDp   = 300               // the tree column's width; the guide's ## titles are sentences
-	docsOutlineRowHDp    = sidebar.RowHeight // the platform's sidebar and tree row, measured
-	docsOutlineInsetDp   = 8                 // shared horizontal inset: row fills sit on it
-	docsOutlineMarkDp    = 12                // the disclosure mark's own square
-	docsOutlineMarkColDp = 20                // fixed column holding it, so titles align
+	docsOutlineWidthDp   = 300
+	docsOutlineRowHDp    = sidebar.RowHeight
+	docsOutlineInsetDp   = 8  // shared horizontal inset: row fills sit on it
+	docsOutlineMarkDp    = 12 // the disclosure mark's own square
+	docsOutlineMarkColDp = 20 // fixed column holding it, so titles align
 	// MEASURED, preview-toc-{light,dark}.png, the reference's table of
 	// contents, "the nesting": the chevron covers x 23–30 and the title
 	// starts at x=35, so the chevron's centre stands 8 before the title.
-	docsOutlineMarkLeadDp = 8  // the mark's centre stands this far before the title
+	docsOutlineMarkLeadDp = 8
 	docsOutlineIndentDp   = 14 // additional inset for ### children
-	docsOutlineTopPadDp   = 8  // breathing room above the first row
+	docsOutlineTopPadDp   = 8
 )
 
-// outlineState is the model snapshot the tree renders from: which ##
-// sections are disclosed and which heading block is selected (-1 none).
+// selected is -1 when no heading block is selected.
 type outlineState struct {
 	open     map[int]bool
 	selected int
 }
 
-// outlineRow is one visible row of the flattened tree.
 type outlineRow struct {
 	Title       string
 	Block       int  // heading block index in the parsed document
@@ -73,9 +60,6 @@ type outlineRow struct {
 	Open        bool // ## rows only: the fold is open
 }
 
-// outlineRows flattens the outline and the disclosure state into the
-// tree's visible rows: every ## in document order — childless ones
-// included — and, under each open ##, its ### children.
 func outlineRows(entries []outlineEntry, open map[int]bool) []outlineRow {
 	var out []outlineRow
 	for i, e := range entries {
@@ -97,11 +81,10 @@ func outlineRows(entries []outlineEntry, open map[int]bool) []outlineRow {
 	return out
 }
 
-// outlineView holds the tree's Gio interaction state, allocated once at
-// subscription scope so clicks and scroll survive re-emissions. Rows come
-// and go with disclosure, so clickables are keyed by identity — the
-// heading's block index for row activation, the ## entry index for the
-// triangles — never by visible position.
+// Allocated once at subscription scope so clicks and scroll survive
+// re-emissions. Rows come and go with disclosure, so clickables are keyed by
+// identity (the heading's block index for row activation, the ## entry index
+// for the triangles), never by visible position.
 type outlineView struct {
 	entries    []outlineEntry
 	scrollTo   func(int)
@@ -129,14 +112,10 @@ func ensureClick(m map[int]*widget.Clickable, key int) *widget.Clickable {
 	return c
 }
 
-// layout draws the tree column: the rail's own fill the fixed width of the
-// rail, the visible rows as a scrolling list under a little top padding.
-//
 // The column is an outline rail, which on this platform is a sidebar, so it
-// is drawn in the chrome material — the fill the platform gives a sidebar, a
-// toolbar and an inspector. In the light appearance that chrome material is the
-// content's own white exactly, so the seam along the rail's trailing edge is
-// the whole of what parts the rail from the document there.
+// is drawn in the chrome material. In the light appearance that chrome
+// material is the content's own white exactly, so the seam along the rail's
+// trailing edge is the whole of what parts the rail from the document there.
 func (v *outlineView) layout(gtx layout.Context, st outlineState, tok themeTokens) layout.Dimensions {
 	w := gtx.Dp(unit.Dp(docsOutlineWidthDp))
 	if w > gtx.Constraints.Max.X {
@@ -156,8 +135,6 @@ func (v *outlineView) layout(gtx layout.Context, st outlineState, tok themeToken
 	return layout.Dimensions{Size: size}
 }
 
-// paintOutlineRail paints the tree column's fill across size and the seam
-// along its trailing edge.
 func paintOutlineRail(gtx layout.Context, size image.Point, col tokens.PlatformColors) {
 	paint.FillShape(gtx.Ops, col.SidebarMaterial, clip.Rect{Max: size}.Op())
 	// Two flush regions, so the one drawn first says where it ends: the
@@ -168,17 +145,10 @@ func paintOutlineRail(gtx layout.Context, size image.Point, col tokens.PlatformC
 	}.Op())
 }
 
-// outlineEmptyLine is the tree column's own line when there is no
-// guide to take headings from.
 const outlineEmptyLine = "No Headings"
 
-// drawOutlineUnavailable draws the tree column when the guide could not be
-// loaded: the column is kept at its width with its fill and its seam, and
-// its own line is drawn centred in the column's whole frame.
-//
 // The line is set in the style of the column's top-level rows, because it
-// is drawn in place of those rows. The column's list draws no scroll bar,
-// so no bar's lane is taken off the frame.
+// is drawn in place of those rows.
 func drawOutlineUnavailable(gtx layout.Context, tok themeTokens) layout.Dimensions {
 	w := min(gtx.Dp(unit.Dp(docsOutlineWidthDp)), gtx.Constraints.Max.X)
 	size := image.Pt(w, gtx.Constraints.Max.Y)
@@ -191,16 +161,11 @@ func drawOutlineUnavailable(gtx layout.Context, tok themeTokens) layout.Dimensio
 	return layout.Dimensions{Size: size}
 }
 
-// outlineRowStyle is the text style of an outline row. A ## row and a ###
-// row are both a sidebar's row text.
+// A ## row and a ### row are both a sidebar's row text.
 func outlineRowStyle(typ tokens.Typography) tokens.TextStyle {
 	return typ.SystemFont
 }
 
-// row draws one outline row: the selection pill when this row's heading
-// is the selected one, the disclosure triangle for a ## with children,
-// and the clickable title. The triangle and the title are separate hit
-// areas — the triangle only discloses, the title scrolls the document.
 func (v *outlineView) row(gtx layout.Context, row outlineRow, st outlineState, tok themeTokens) layout.Dimensions {
 	rowH := gtx.Dp(docsOutlineRowHDp)
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, rowH))
@@ -231,9 +196,6 @@ func (v *outlineView) row(gtx layout.Context, row outlineRow, st outlineState, t
 	}
 	style := outlineRowStyle(tok.typ)
 
-	// A row's text and its mark are the platform's label at two strengths,
-	// each composited onto the fill it lands on. On the selected row's pill
-	// both take the pill's own foreground.
 	title := tok.col.Label
 	discloseMark := tok.col.SecondaryLabel
 	if st.selected == row.Block {
@@ -288,16 +250,12 @@ func (v *outlineView) row(gtx layout.Context, row outlineRow, st outlineState, t
 	return layout.Dimensions{Size: size}
 }
 
-// hSpacer is a fixed horizontal blank.
 func hSpacer(dp float32) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: image.Pt(gtx.Dp(unit.Dp(dp)), 0)}
 	}
 }
 
-// drawOutlineDisclosure draws a row's disclosure: the shared set's
-// chevron-right when the row is closed and its chevron-down when the row is
-// open.
 func drawOutlineDisclosure(gtx layout.Context, open bool, sizeDp unit.Dp, c color.NRGBA) layout.Dimensions {
 	px := gtx.Dp(sizeDp)
 	name := icons.ChevronRight
@@ -310,11 +268,9 @@ func drawOutlineDisclosure(gtx layout.Context, open bool, sizeDp unit.Dp, c colo
 	return layout.Dimensions{Size: image.Pt(px, px)}
 }
 
-// docsOutline returns the live outline tree observable. The state stream
-// carries the model's disclosure map and selection; combining it with the
-// token streams keeps the returned layer re-emitting on both model and
-// theme changes, which is what drives theme/window's Invalidate and the
-// same-frame repaint after a click.
+// Combining the state stream with the token streams keeps the returned layer
+// re-emitting on both model and theme changes, which is what drives
+// theme/window's Invalidate and the same-frame repaint after a click.
 func docsOutline(
 	th rx.Observable[theme.Theme],
 	entries []outlineEntry,
@@ -336,16 +292,12 @@ func docsOutline(
 	})
 }
 
-// renderDocsPage is the static counterpart of the page used by goldens and
-// review captures: the outline tree in the leading column and a fresh
-// top-scrolled document filling the rest, laid out once from pre-resolved
-// tokens with no event processing. The scroll bar setting is stated here as
-// the overlay bar, which a resting frame holds nothing of, so the same
-// bytes come out on any machine whatever its reader asked for.
+// Goldens and review captures use this static counterpart of the page. The
+// scroll bar setting is stated here as the overlay bar, which a resting frame
+// holds nothing of, so the same bytes come out on any machine whatever its
+// reader asked for.
 //
-// query is the search field's text. A query marks every match in the guide
-// and in the scroll bar's track, as the live page does, with the first
-// match current. An empty query marks nothing.
+// query is the search field's text. An empty query marks nothing.
 func renderDocsPage(
 	shaper *text.Shaper,
 	source []byte,

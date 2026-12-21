@@ -14,12 +14,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheToolbarClaimsTheWindowDrag guards the window's top-edge drag: a
-// press in the toolbar's strip resolves to the window move, except on the
-// search field, and a press in the page below the strip does not.
-//
-// A go test binary has no live macOS window, so desktop.LeadingInset reports
-// 0 and the strip over the rail claims its whole width here. The live
+// A test binary has no live macOS window, so desktop.LeadingInset reports 0
+// and the strip over the rail claims its whole width here. The live
 // exclusion of the control buttons' run is mvu/desktop's contract.
 func TestTheToolbarClaimsTheWindowDrag(t *testing.T) {
 	const width, height = windowW, 300

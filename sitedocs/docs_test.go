@@ -18,43 +18,24 @@ import (
 )
 
 const (
-	// docsFrameW/H is the deterministic frame the docs-layer unit tests
-	// draw one frame at.
 	docsFrameW = 1000
 	docsFrameH = 700
 )
 
 var docsFrameSize = image.Pt(docsFrameW, docsFrameH)
 
-// monoProofSource is a minimal guide-shaped document whose Go fence gives
-// the mono-face proof below real code pixels to move.
+// The Go fence gives the mono-face proof real code pixels to move.
 const monoProofSource = "# Mono proof\n\nProse before the fence.\n\n```go\nfunc main() {\n\twiiim := \"{mono[0] != prose}\"\n\t_ = wiiim\n}\n```\n"
 
-// TestDocsCodeShapesInMonoFace is the headless confirmation that the page
-// renders code in the mono face. It exercises the exact pieces the
-// runtime path (guideDocObservable) composes for the default theme:
-// docsMarkdownStyle over the theme-emitted set, and the theme's cached
-// Typography shaper that doc.Layout shapes with.
-//
-// Three layers of proof:
-//  1. the style the app builds names the theme Code role's "Roboto Mono"
-//     typeface at the Code role's size;
-//  2. that typeface resolves in the app's shaper to a real distinct face:
-//     the shaper holds no system fonts, so glyphs coming back proves
-//     resolution; the advance differs
-//     from proportional Roboto ('w', 'i', 'm', '.' collapse to one width
-//     only under a mono face); and the glyph IDs differ (a Gio GlyphID
-//     packs the face index, so this is face identity, not just metrics);
-//  3. a document with a Go code fence, drawn through the app's own
-//     drawGuideDoc with the app's style and shaper, renders different
-//     pixels than the same document with Mono forced back to Roboto —
-//     the mono face visibly reaches the composed page.
+// The app's shaper holds no system fonts, so glyphs coming back proves that
+// the typeface resolves. 'w', 'i', 'm' and '.' collapse to one width only
+// under a mono face. A Gio GlyphID packs the face index, so differing glyph
+// IDs prove face identity, not just metrics.
 func TestDocsCodeShapesInMonoFace(t *testing.T) {
 	typ := tokens.DefaultTypography
 	style := docsMarkdownStyle(tokens.PlatformLight, typ)
 	shaper := typ.DeterministicShaper()
 
-	// 1. The style resolves the theme's Code role.
 	if got, want := string(style.Mono), typ.Code.Typeface; got != want {
 		t.Fatalf("Style.Mono = %q, want the theme Code role's %q", got, want)
 	}
@@ -62,7 +43,6 @@ func TestDocsCodeShapesInMonoFace(t *testing.T) {
 		t.Errorf("Style.CodeSize = %v, want the Code role's %v", got, want)
 	}
 
-	// 2. The mono face resolves and is a distinct face from Roboto.
 	shapeRun := func(f font.Font) (fixed.Int26_6, []text.GlyphID) {
 		shaper.LayoutString(text.Parameters{
 			Font:     f,
@@ -89,7 +69,6 @@ func TestDocsCodeShapesInMonoFace(t *testing.T) {
 		t.Errorf("mono and Roboto shaped to identical glyph IDs; the two requests collapsed onto one face")
 	}
 
-	// 3. The mono face changes the rendered pixels of the composed page.
 	propStyle := style
 	propStyle.Mono = "Roboto"
 	monoDoc := markdown.NewDocument(markdown.Parse([]byte(monoProofSource)))

@@ -1,10 +1,3 @@
-// docs.go styles and lays out the page's one document: the
-// application guide rendered by vibrantgio/markdown — type-scale
-// headings, paragraph prose with links, chroma-highlighted code blocks,
-// lists, blockquotes, and tables. The live entry point is
-// guideDocObservable; drawGuideDoc is the shared frame path the static
-// review/golden renders reuse.
-
 package main
 
 import (
@@ -31,35 +24,25 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// Page layout constants.
 const (
-	// docsOuterInsetDp is the blank the document keeps above its first
-	// block and below its last, the padding it keeps on both sides of its
-	// text, and the blank the empty state keeps from the pane edges
-	// (S6 = 24 dp).
+	// The blank the document keeps above its first block and below its last,
+	// the padding on both sides of its text, and the blank the empty state keeps
+	// from the pane edges (S6 = 24 dp).
 	docsOuterInsetDp = 24
-	// docsMeasureDp caps the guide document's line length to a readable
-	// column; the window is wider than a comfortable measure, and the
-	// capped blocks are centred in the column.
+	// The window is wider than a comfortable measure, so the guide's line
+	// length is capped; the capped blocks are centred in the column.
 	docsMeasureDp = 720
 )
 
-// Chroma styles for the two appearance modes; built once, shared by every
-// emission. FromTokens leaves Highlight nil, so assigning these is the
-// app's opt-in to syntax highlighting.
+// FromTokens leaves Highlight nil, so assigning these is the app's opt-in to
+// syntax highlighting.
 var (
 	docsHighlightLight = highlight.New("github")
 	docsHighlightDark  = highlight.New("github-dark")
 )
 
-// docsMarkdownStyle derives the markdown document style for the current
-// colour set and typography: the platform-themed defaults plus the app's
-// two opt-ins — chroma highlighting matched to the appearance, and links
-// opening in the system browser.
-//
-// The document is read on the content plane, which is the page's fill and
-// what this column therefore stands on. Every
-// coverage the style carries is composited onto it there.
+// Every coverage the style carries is composited onto the content plane,
+// the page's fill, which is what this column stands on.
 //
 // Mono and CodeSize are re-resolved from the theme's Code role: FromTokens
 // defaults them from the Typography it is handed, and setting them here keeps
@@ -77,15 +60,12 @@ func docsMarkdownStyle(p tokens.PlatformColors, typ tokens.Typography) markdown.
 	return st
 }
 
-// isDarkColor reports whether c reads as a dark fill (Rec. 601 luma
-// below mid-grey), selecting the dark chroma style.
 func isDarkColor(c color.NRGBA) bool {
 	luma := 0.299*float32(c.R) + 0.587*float32(c.G) + 0.114*float32(c.B)
 	return luma < 128
 }
 
-// openURL opens an absolute web URL in the system browser. Non-http(s)
-// destinations are ignored — the guide only carries web links.
+// Non-http(s) destinations are ignored: the guide only carries web links.
 func openURL(url string) {
 	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
 		return
@@ -102,29 +82,18 @@ func openURL(url string) {
 	_ = cmd.Start()
 }
 
-// drawGuideDoc lays out the one guide document as the page's main
-// column: the column's whole frame is the document's scrolling viewport,
-// and the document's blocks are capped at the reading measure and centred
-// in it by markdown's own Style.Measure. The region that scrolls is the
-// whole column, so the bar is at the column's trailing edge, which is the
-// window's edge. The document is long-lived —
-// scroll position and interaction state belong to it, so ScrollToBlock
-// from an outline row moves the same reader rather than rebuilding the
-// page.
+// The document is long-lived: scroll position and interaction state belong
+// to it, so ScrollToBlock from an outline row moves the same reader rather
+// than rebuilding the page.
 //
-// The blank above the first block and below the last is the document's
-// own StartSpace and EndSpace, so it scrolls with the content instead of
-// cutting a still strip out of the viewport. Gutter is the padding: the
-// same blank is kept on both sides of the text when the column is narrower
-// than the measure and the padding on both sides, and the measure is capped
-// at the width that remains.
+// The blank above the first block and below the last is the document's own
+// StartSpace and EndSpace, so it scrolls with the content instead of cutting
+// a still strip out of the viewport.
 //
 // The bar is passed in rather than built here because it is the window's
-// bar, spent against the setting read once where the window was composed;
-// see columnBar. Its anchor is what [list.AnchorFor] returns: a standing
-// bar takes a lane of its own and the text stops short of it, and a fading bar lies over the column's trailing edge and takes no
-// lane. It is the document's own scrollbar entry point that draws it,
-// because the viewport being scrolled is the document's own list.
+// bar, which follows the setting read once where the window was composed.
+// The document's own scrollbar entry point draws it, because the viewport
+// being scrolled is the document's own list.
 func drawGuideDoc(
 	gtx layout.Context,
 	doc *markdown.Document,
@@ -139,19 +108,13 @@ func drawGuideDoc(
 	return doc.LayoutScrollbar(gtx, shaper, style, bar, list.AnchorFor(bar))
 }
 
-// drawGuideUnavailable draws the Docs column with no guide in it: this
-// app's own sentence saying the guide cannot be loaded, and under it the
-// location it was looked for at. The system's own text is not here — it
-// went to the log where the read failed.
+// The system's own text is not here: it went to the log where the read
+// failed.
 //
-// It is handed the column's whole frame, which is what the group centres
-// in, and it is held off the pane's edges by docsOuterInsetDp so a long
-// location does not run into them; that inset is even on
-// every side, so the centre it centres on is the column's own. The
-// document's reading measure is not applied: an empty state is not
-// content and stands on no measure.
-//
-// A column with no document draws no bar, so the frame takes no lane.
+// The group is held off the pane's edges by docsOuterInsetDp so a long
+// location does not run into them; that inset is even on every side, so the
+// centre it centres on is the column's own. The document's reading measure
+// is not applied: an empty state is not content and stands on no measure.
 func drawGuideUnavailable(
 	gtx layout.Context,
 	shaper *text.Shaper,
@@ -171,9 +134,6 @@ func drawGuideUnavailable(
 	return layout.Dimensions{Size: frame}
 }
 
-// drawDocsUnavailable draws the Docs page when there is no guide: the
-// outline column is kept at its width with its own line, and the content
-// column beside it draws the guide's line and location in the rest.
 func drawDocsUnavailable(gtx layout.Context, tok themeTokens, bar scrollbar.Style, fail *guideFailure) layout.Dimensions {
 	return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -185,9 +145,7 @@ func drawDocsUnavailable(gtx layout.Context, tok themeTokens, bar scrollbar.Styl
 	)
 }
 
-// guideUnavailableObservable is the Docs page when there is no guide to
-// render: both columns' empty states, restyled per theme change. The
-// failure is read once at startup and does not change while the window
+// The failure is read once at startup and does not change while the window
 // is open, so nothing but the theme drives this stream.
 func guideUnavailableObservable(th rx.Observable[theme.Theme], fail *guideFailure, bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	colObs := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[tokens.PlatformColors] { return t.Platform })
@@ -202,10 +160,8 @@ func guideUnavailableObservable(th rx.Observable[theme.Theme], fail *guideFailur
 	})
 }
 
-// guideDocObservable is the live main-column stream for the one guide
-// document: the same Document on every emission, restyled per theme
-// change. The shaper is the theme's cached Typography shaper. current is
-// asked on each frame which match is current, for the scroll bar's track.
+// current is asked on each frame which match is current, for the scroll
+// bar's track.
 func guideDocObservable(
 	th rx.Observable[theme.Theme],
 	doc *markdown.Document,
@@ -218,9 +174,6 @@ func guideDocObservable(
 	return rx.Map(tokensObs, func(t rx.Tuple2[tokens.PlatformColors, tokens.Typography]) layout.Widget {
 		typ := t.Second
 		style := docsMarkdownStyle(t.First, typ)
-		// The bar inside an overflowing fence or a wide table follows the
-		// reader's "Show scroll bars" setting, as every column in this
-		// window does.
 		style.CodeScrollbar = scrollBarStyle(style.CodeScrollbar, bars)
 		style.TableScrollbar = scrollBarStyle(style.TableScrollbar, bars)
 		bar := columnBar(t.First, bars)

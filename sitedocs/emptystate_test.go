@@ -1,8 +1,5 @@
 package main
 
-// What the page says when the guide cannot be loaded, and where the
-// system's own text goes instead.
-
 import (
 	"image"
 	"image/color"
@@ -23,15 +20,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// docsColumnSize is the frame these tests draw the page's document column
-// in, alone.
 var docsColumnSize = image.Pt(1180, 700)
 
-// TestAGuideThatCannotBeLoadedSaysSoInItsOwnWords drives a real load at a
-// path no guide stands at, with the network leg skipped, and holds both
-// halves of the state: the column draws this app's own sentence and the
-// location it looked at, and the system's own text — which the column
-// does not carry — reaches the log with that same location.
 func TestAGuideThatCannotBeLoadedSaysSoInItsOwnWords(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "llms.txt")
 
@@ -66,12 +56,9 @@ func TestAGuideThatCannotBeLoadedSaysSoInItsOwnWords(t *testing.T) {
 	}
 }
 
-// TestTheDocsColumnDrawsTheLineAndThePath holds what the column puts in
-// place of the guide: the pattern's group — the one sentence with the
-// location under it — centred in the column's own frame, and nothing
-// else. The drawing is held against a probe built from the two strings
-// alone, so a column that also painted the system's text, or that left
-// the location out, draws different pixels.
+// The drawing is held against a probe built from the two strings alone, so
+// a column that also painted the system's text, or that left the location
+// out, draws different pixels.
 func TestTheDocsColumnDrawsTheLineAndThePath(t *testing.T) {
 	fail := &guideFailure{Path: "/vaults/workbench/llms.txt", Err: "open ../llms.txt: no such file or directory"}
 	typ := tokens.DefaultTypography
@@ -107,9 +94,6 @@ func TestTheDocsColumnDrawsTheLineAndThePath(t *testing.T) {
 					got.Dy(), lineBox.Dy())
 			}
 
-			// The line spends the platform's tertiary label over the
-			// column it stands in, and the path under it the secondary
-			// label: two strengths, read off the two bands of the group.
 			bands := []struct {
 				what   string
 				region image.Rectangle
@@ -128,7 +112,6 @@ func TestTheDocsColumnDrawsTheLineAndThePath(t *testing.T) {
 				}
 			}
 
-			// And the group centres in the column's own frame.
 			if c, want := got.Min.X+got.Max.X, docsColumnSize.X; absInt(c-want) > 4 {
 				t.Errorf("the column centres its group at %.1f across, want the frame's %.1f",
 					float64(c)/2, float64(want)/2)
@@ -141,10 +124,6 @@ func TestTheDocsColumnDrawsTheLineAndThePath(t *testing.T) {
 	}
 }
 
-// TestTheDocsColumnsEmptyStateTakesNoLane holds the frame the column's
-// group centres in against the reader's setting: a column with no document
-// draws no bar, so the group stands where it stands when the bar fades, even
-// where the column's bar would stand.
 func TestTheDocsColumnsEmptyStateTakesNoLane(t *testing.T) {
 	fail := &guideFailure{Path: "/vaults/workbench/llms.txt", Err: "open ../llms.txt: no such file or directory"}
 	typ := tokens.DefaultTypography
@@ -170,13 +149,8 @@ func TestTheDocsColumnsEmptyStateTakesNoLane(t *testing.T) {
 	}
 }
 
-// TestAFailedLoadKeepsTheOutlineColumnWithItsOwnLine holds the Docs page
-// when the guide cannot be loaded: the outline column is kept at its
-// width with its fill, and draws "No Headings" centred in its own frame
-// at the size of its top-level rows in the tertiary label, while the
-// content column beside it draws the guide's line and location centred in
-// the rest. Each column's drawing is held against that column's empty
-// state drawn alone in that column's frame.
+// Each column's drawing is held against that column's empty state drawn
+// alone in that column's frame.
 func TestAFailedLoadKeepsTheOutlineColumnWithItsOwnLine(t *testing.T) {
 	fail := &guideFailure{Path: "/vaults/workbench/llms.txt", Err: "open ../llms.txt: no such file or directory"}
 	typ := tokens.DefaultTypography
@@ -193,8 +167,6 @@ func TestAFailedLoadKeepsTheOutlineColumnWithItsOwnLine(t *testing.T) {
 				return drawDocsUnavailable(gtx, tok, bar, fail)
 			}, fill))
 
-			// The column is kept at its width: its fill reaches the last
-			// pixel before the seam, and the seam is the column's last.
 			for _, y := range []int{0, docsColumnSize.Y / 2, docsColumnSize.Y - 1} {
 				if c := img.RGBAAt(outlineW-2, y); c.R != rail.R || c.G != rail.G || c.B != rail.B {
 					t.Errorf("at x %d, y %d the page is #%02x%02x%02x, want the outline column's fill #%02x%02x%02x",
@@ -207,8 +179,6 @@ func TestAFailedLoadKeepsTheOutlineColumnWithItsOwnLine(t *testing.T) {
 					outlineW-1, c.R, c.G, c.B, seam.R, seam.G, seam.B)
 			}
 
-			// The outline column's line, against the pattern drawn alone in
-			// the column's frame at the rows' style.
 			outlineFrame := image.Pt(outlineW, docsColumnSize.Y)
 			region := image.Rect(0, 0, outlineW-1, docsColumnSize.Y)
 			got := emptyStateBox(img, region, rail)
@@ -242,8 +212,6 @@ func TestAFailedLoadKeepsTheOutlineColumnWithItsOwnLine(t *testing.T) {
 					pl.R, pl.G, pl.B, want.R, want.G, want.B)
 			}
 
-			// The content column's line and location beside it, against
-			// that column drawn alone in the rest of the page.
 			content := image.Rect(outlineW, 0, docsColumnSize.X, docsColumnSize.Y)
 			gotContent := emptyStateBox(img, content, fill)
 			ref := golden.Capture(t, content.Size(), scene(func(gtx layout.Context) layout.Dimensions {
@@ -257,8 +225,6 @@ func TestAFailedLoadKeepsTheOutlineColumnWithItsOwnLine(t *testing.T) {
 	}
 }
 
-// emptyStateSchemes is the appearance pair every reading above is taken
-// twice against.
 var emptyStateSchemes = []struct {
 	name   string
 	colors tokens.PlatformColors
@@ -267,8 +233,6 @@ var emptyStateSchemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// emptyStateProbe draws the pattern alone in the column's frame on the
-// column's own fill, from the props it is handed.
 func emptyStateProbe(t *testing.T, shaper *text.Shaper, c tokens.PlatformColors,
 	typ tokens.Typography, fill color.NRGBA, p shell.EmptyStateProps) *image.RGBA {
 	t.Helper()
@@ -279,9 +243,8 @@ func emptyStateProbe(t *testing.T, shaper *text.Shaper, c tokens.PlatformColors,
 	}, fill))
 }
 
-// emptyStateBox is the box the painted group occupies: every pixel
-// standing at least a fifth of the way from the column's fill to the
-// colour the line's glyphs plateau at.
+// A pixel counts as painted when it stands at least a fifth of the way from
+// the column's fill to the colour the line's glyphs plateau at.
 func emptyStateBox(img *image.RGBA, region image.Rectangle, fill color.NRGBA) image.Rectangle {
 	least := fromFill(plateau(img, fill, region), fill) / 5
 	box := image.Rectangle{}
@@ -301,14 +264,12 @@ func emptyStateBox(img *image.RGBA, region image.Rectangle, fill color.NRGBA) im
 	return box
 }
 
-// fromFill is how far a painted pixel stands from the fill it was painted
-// over, summed across the three channels.
 func fromFill(c color.RGBA, fill color.NRGBA) int {
 	return absInt(int(c.R)-int(fill.R)) + absInt(int(c.G)-int(fill.G)) + absInt(int(c.B)-int(fill.B))
 }
 
-// plateau is the painted colour furthest from the fill inside a region,
-// which is the colour of the pixels the glyphs cover wholly.
+// The painted colour furthest from the fill is the colour of the pixels the
+// glyphs cover wholly.
 func plateau(img *image.RGBA, fill color.NRGBA, region image.Rectangle) color.RGBA {
 	var found color.RGBA
 	far := -1
@@ -330,8 +291,7 @@ func absInt(v int) int {
 	return v
 }
 
-// captureStderr diverts the stream the application writes its diagnostics
-// to and answers the reader that restores it and returns what was written.
+// The returned function restores the stream and returns what was written.
 func captureStderr(t *testing.T) func() string {
 	t.Helper()
 	r, w, err := os.Pipe()

@@ -1,19 +1,9 @@
 package main
 
-// A whole-window render, headless, plus the surface-grammar assertions that
-// read off it. The app is a native window binary with no offscreen mode of
-// its own, but every layer it stacks is a plain layout.Widget over
-// pre-resolved tokens, so composing the same three paints into a headless
-// image at the size the window opens at produces the frame the window would
-// show.
-//
-// Run it with -window.dump=<dir> to write the frames out for a pair of eyes:
-//
-//	go test ./ -run TestWholeWindowRender -window.dump=/tmp/sitedocs
-//
-// Without the flag it still renders both schemes every run, which makes it a
-// smoke test of the whole stack: a panic anywhere in the backdrop, the
-// toolbar, the outline rail or the document fails it.
+// The app is a native window binary with no offscreen mode of its own, but
+// every layer it stacks is a plain layout.Widget over pre-resolved tokens, so
+// composing the same three paints into a headless image at the size the
+// window opens at produces the frame the window would show.
 //
 // The assertions sample the rendered frame rather than a struct of colours,
 // because this app holds none: each region paints its own fill at the point
@@ -48,24 +38,19 @@ import (
 
 var windowDump = flag.String("window.dump", "", "directory to write whole-window renders into")
 
-// windowSize is the size the Site Docs window opens at (main.go), and the
-// only size these frames are drawn at: a composition is worth looking at
-// where somebody actually looks at it.
+// The only size these frames are drawn at is the size the window opens at:
+// a composition is worth looking at where somebody actually looks at it.
 var windowSize = image.Pt(windowW, windowH)
 
-// toolbarDp is the depth of the toolbar's strip in pixels at 1x: the
-// platform's toolbar. A go test binary has no live window, so
-// desktop.TopInset reports 0 and the strip is the toolbar's own depth.
+// In pixels at 1x. A test binary has no live window, so desktop.TopInset
+// reports 0 and the strip is the toolbar's own depth.
 const toolbarDp = int(shell.ToolbarDepth)
 
-// windowFrame composes the window for one scheme exactly as docsWindow
-// stacks it: the backdrop first, then the toolbar's strip with the page on
-// its fill below it. The page is the static twin the goldens draw
-// (renderDocsPage), so the frame is the app's composition minus the streams.
+// The page is the static twin the goldens draw (renderDocsPage), so the
+// frame is the app's composition minus the streams.
 //
 // field is the search field's state; nil draws the field empty and without
-// the keyboard. A field with text marks the guide and counts the matches,
-// as the live window does.
+// the keyboard.
 func windowFrame(
 	shaper *text.Shaper,
 	guide []byte,
@@ -90,15 +75,13 @@ func windowFrame(
 	}
 }
 
-// guideMatchCount is the number of matches of query in the guide source.
 func guideMatchCount(source []byte, query string) int {
 	doc := markdown.NewDocument(markdown.Parse(source))
 	doc.Find(query, 0)
 	return len(doc.Matches())
 }
 
-// renderToolbarField is the static twin of the toolbar's search field: the
-// chrome variant in a toolbar, on the page's fill, in the state given.
+// The static twin of the toolbar's search field.
 func renderToolbarField(shaper *text.Shaper, c tokens.PlatformColors, typo tokens.Typography, state input.RenderState) layout.Widget {
 	state.Variant = input.Chrome
 	state.Region = input.Toolbar
@@ -106,9 +89,8 @@ func renderToolbarField(shaper *text.Shaper, c tokens.PlatformColors, typo token
 	return input.RenderSearch(shaper, toolbarSearchPrompt, c, tokens.Spacing, tokens.Radius, typo.SystemFont, tokens.Comfortable, state)
 }
 
-// renderWindow draws the settled window — its first section disclosed and
-// selected, which is the state a reader leaves this window in — at the app's
-// own size.
+// The first section is disclosed and selected: the state a reader leaves
+// this window in.
 func renderWindow(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	shaper := tokens.DefaultTypography.DeterministicShaper()
@@ -120,15 +102,12 @@ func renderWindow(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	return golden.Capture(t, windowSize, w)
 }
 
-// at reads one pixel as an opaque NRGBA, which is what every token in the
-// set is.
+// Opaque, which is what every token in the set is.
 func pixelAt(img *image.RGBA, p image.Point) color.NRGBA {
 	r, g, b, _ := img.At(p.X, p.Y).RGBA()
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 0xff}
 }
 
-// windowSchemes is the pair every rule below is stated once and checked
-// twice against.
 var windowSchemes = []struct {
 	name string
 	c    tokens.PlatformColors
@@ -137,12 +116,8 @@ var windowSchemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// Sample points in the rendered window, in the pixels the frame is drawn at
-// (PxPerDp is 1, so a dp is a pixel). Each names a resting expanse and is
-// chosen clear of paint: the toolbar's strip over the rail and over the
-// guide column before the search field, the rail under its last row, the
-// document plane out past the reading measure the guide is capped to, and
-// the first row under the strip on both sides of the rail's seam.
+// In the pixels the frame is drawn at (PxPerDp is 1, so a dp is a pixel).
+// Each point names a resting expanse and is chosen clear of paint.
 var (
 	atBandOverRail     = image.Pt(150, toolbarDp/2)
 	atBandOverDocument = image.Pt(600, toolbarDp/2)
@@ -152,8 +127,6 @@ var (
 	atDocumentTop      = image.Pt(600, toolbarDp)
 )
 
-// TestWholeWindowRender draws the composed window in both schemes, and
-// writes the frames out when -window.dump names a directory.
 func TestWholeWindowRender(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -181,16 +154,10 @@ func TestWholeWindowRender(t *testing.T) {
 	}
 }
 
-// TestWindowRegionsAreDrawnInThePlatformsFills reads the assignment off the frame:
-// the guide document — the thing this window exists to show — on the
-// platform's content plane, the outline rail indexing it in the fill a
-// sidebar is drawn in, and the toolbar's strip over each of them in that
-// region's own fill.
-//
-// It is read off the rendered frame rather than off the set, because those
-// regions are painted by different pieces of code (this app and backdrop)
-// and the only place they can be seen agreeing is a frame that has all of
-// them in it.
+// The assignment is read off the rendered frame rather than off the set,
+// because those regions are painted by different pieces of code (this app
+// and backdrop) and the only place they can be seen agreeing is a frame that
+// has all of them in it.
 func TestWindowRegionsAreDrawnInThePlatformsFills(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -213,10 +180,9 @@ func TestWindowRegionsAreDrawnInThePlatformsFills(t *testing.T) {
 	}
 }
 
-// TestTheBandAgreesWithTheColumnsItCaps states the agreement directly: the
-// strip's fill over each column is read off one frame and compared to the
-// column's first row under the strip, so the rule holds wherever the fills
-// under it move to. The rail's seam runs through the strip as well.
+// The strip's fill over each column is read off one frame and compared to
+// the column's first row under the strip, so the rule holds wherever the
+// fills under it move to.
 func TestTheBandAgreesWithTheColumnsItCaps(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -238,13 +204,12 @@ func TestTheBandAgreesWithTheColumnsItCaps(t *testing.T) {
 	}
 }
 
-// TestTheGuideStartsBelowTheToolbar finds the guide's first heading directly
-// below the toolbar. The heading's rows are compared with a render of a
-// document that holds that heading alone, in the same column, within the
-// rasterizer's own spread: a tab strip or any other band between the toolbar
-// and the page moves the heading down and the rows no longer agree. The
-// rail's seam reaching the window's top row says that the rail's fill
-// reaches the window's top edge.
+// The heading's rows are compared with a render of a document that holds
+// that heading alone, in the same column, within the rasterizer's own
+// spread: a tab strip or any other band between the toolbar and the page
+// moves the heading down and the rows no longer agree. The rail's seam
+// reaching the window's top row says that the rail's fill reaches the
+// window's top edge.
 func TestTheGuideStartsBelowTheToolbar(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	typo := tokens.DefaultTypography
@@ -296,15 +261,13 @@ func TestTheGuideStartsBelowTheToolbar(t *testing.T) {
 	}
 }
 
-// nearColor reports whether two pixels agree within the rasterizer's own
-// spread: one glyph's edge, drawn twice, may land a level or two apart. A
-// heading moved by even one row differs by far more at its edges.
+// One glyph's edge, drawn twice, may land a level or two apart. A heading
+// moved by even one row differs by far more at its edges.
 func nearColor(a, b color.NRGBA) bool {
 	d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
 	return d(a.R, b.R) <= 4 && d(a.G, b.G) <= 4 && d(a.B, b.B) <= 4
 }
 
-// TestAFencedBlockHasAStepToStandOn checks the fence has a fill to stand on.
 // The markdown style gives a fenced block the one step a document takes off
 // its page, which says nothing at all if the page it lies on is that step
 // itself. The frame is asked for the pixels rather than the intention.
@@ -319,8 +282,6 @@ func TestAFencedBlockHasAStepToStandOn(t *testing.T) {
 			if fence == page {
 				t.Fatalf("a fenced block fills %v on a page of %v; a code fence with no step has nothing to stand on", fence, page)
 			}
-			// And it is actually drawn: the document column between the rail
-			// and the reading measure carries fence pixels.
 			found := 0
 			for y := toolbarDp; y < windowSize.Y; y++ {
 				for x := docsOutlineWidthDp; x < windowSize.X; x++ {
@@ -343,9 +304,8 @@ func TestAFencedBlockHasAStepToStandOn(t *testing.T) {
 	}
 }
 
-// TestTheToolbarHoldsTheSearchFieldAtItsTrailingEnd reads the toolbar off the
-// window in both schemes against the reference rows. MEASURED at 1x: the
-// toolbar's strip is 52 deep, 8 rows above a 36-row control and 8 below it.
+// MEASURED at 1x: the toolbar's strip is 52 deep, 8 rows above a 36-row
+// control and 8 below it.
 // mail-window.png, 1200 wide as this window is, has its search recess at
 // x 867–1191, 325 wide and 8 from the window's trailing edge.
 // voicememos-window.png measures the recess's fill and rim: #e8e8e8 with no
@@ -359,8 +319,8 @@ func TestTheToolbarHoldsTheSearchFieldAtItsTrailingEnd(t *testing.T) {
 		fieldX0  = 867
 		fieldX1  = 1191
 		trailing = 8
-		// shadowLevels is how deep the field's shadow darkens the strip's
-		// fill beside the field, in levels of 255.
+		// How deep the field's shadow darkens the strip's fill beside the field, in
+		// levels of 255.
 		shadowLevels = 12
 	)
 	if toolbarDp != depth {
@@ -428,12 +388,6 @@ func TestTheToolbarHoldsTheSearchFieldAtItsTrailingEnd(t *testing.T) {
 	}
 }
 
-// TestTheSelectedRowsDisclosureTakesThePillsForeground reads the disclosure
-// on the selected outline row off the frame. The mark is drawn in the pill's
-// own foreground, as the row's title is: every pixel it covers is a blend of
-// the pill's fill and that foreground. Every column it covers is inside the
-// pill, and its centre stands docsOutlineMarkLeadDp before the title's
-// first column, within one column.
 func TestTheSelectedRowsDisclosureTakesThePillsForeground(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -494,8 +448,7 @@ func TestTheSelectedRowsDisclosureTakesThePillsForeground(t *testing.T) {
 	}
 }
 
-// offBlend is how far p stands from the nearest blend of fill and fg, in
-// linear-light channel units out of 255. Gio blends coverage in linear
+// In linear-light channel units out of 255. Gio blends coverage in linear
 // light, so a mark's edge pixels lie on that line and not on the sRGB one.
 func offBlend(p, fill, fg color.NRGBA) float64 {
 	lin := func(c uint8) float64 {

@@ -12,12 +12,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestWriteReviewCaptures is not a test: it is the offscreen camera for
-// review captures. Set SITEDOCS_CAPTURE_DIR to a directory and run this test
-// to write window-sized captures of the window — toolbar included, the
-// page over the real checkout guide — in both schemes; unset (the normal test
-// run) it skips, so no ordinary run depends on the checkout file. It renders
-// offscreen and touches nothing on the owner's screen.
+// This is not a test but the offscreen camera for review captures. Set
+// SITEDOCS_CAPTURE_DIR to a directory to write the captures; unset, it skips,
+// so no ordinary run depends on the checkout file. It renders offscreen and
+// touches nothing on the owner's screen.
 func TestWriteReviewCaptures(t *testing.T) {
 	dir := os.Getenv("SITEDOCS_CAPTURE_DIR")
 	if dir == "" {
@@ -31,12 +29,8 @@ func TestWriteReviewCaptures(t *testing.T) {
 	typo := tokens.DefaultTypography
 	st := outlineState{open: map[int]bool{0: true}, selected: guideOutline(markdown.Parse(src))[0].Block}
 	for _, tc := range windowSchemes {
-		// windowFrame is the whole composition — the backdrop, the
-		// toolbar, and the page on its fill — so the camera
-		// photographs the window rather than one layer of it.
-		// The second capture is the window with a query typed in the
-		// toolbar's search field: the guide marks every match, the first
-		// one current, and the field counts them.
+		// windowFrame is the whole composition, so the camera photographs the
+		// window rather than one layer of it.
 		for _, shot := range []struct {
 			name string
 			find *input.RenderState

@@ -1,7 +1,5 @@
 package main
 
-// Shared headless test helpers.
-
 import (
 	"image"
 	"image/color"
@@ -16,9 +14,8 @@ import (
 	"github.com/vibrantgio/components/golden"
 )
 
-// scene fills the frame with a background colour and lays the
-// layout.Widget over it, so captures have a deterministic fill. Its text is
-// told that fill.
+// The background colour gives captures a deterministic fill, and the text
+// of w is told that fill.
 func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bgColor, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -26,8 +23,7 @@ func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	}
 }
 
-// drawOnce lays a layout.Widget out for one frame at the given size and
-// returns its dimensions; one that fails to compose panics or reports zero.
+// A layout.Widget that fails to compose panics or reports zero dimensions.
 func drawOnce(t *testing.T, size image.Point, w layout.Widget) layout.Dimensions {
 	t.Helper()
 	var ops op.Ops

@@ -15,11 +15,8 @@ import (
 	"github.com/vibrantgio/theme/theme"
 )
 
-// TestBuildLayersConstructsWithoutPanic verifies that buildLayers returns two
-// observable layers and that each emits at least one layout.Widget without
-// error. The model observable is seeded with the initial model and never
-// receives further messages, so the test is deterministic and free of OS
-// timing.
+// The model observable is seeded with the initial model and never receives
+// further messages, so the test is deterministic and free of OS timing.
 func TestBuildLayersConstructsWithoutPanic(t *testing.T) {
 	start := initialModel()
 	modelObs := rx.Of(start)
@@ -39,9 +36,6 @@ func TestBuildLayersConstructsWithoutPanic(t *testing.T) {
 	}
 }
 
-// TestInitialModelOpensOnDocs verifies that initialModel() produces a model
-// with the first ## section of the docs outline disclosed (so the page opens
-// with children showing), and no selected heading.
 func TestInitialModelOpensOnDocs(t *testing.T) {
 	m := initialModel()
 	if !m.outlineOpen[0] {
@@ -52,17 +46,12 @@ func TestInitialModelOpensOnDocs(t *testing.T) {
 	}
 }
 
-// TestUpdateToggleOutlineIsIndependent verifies the outline reducer:
-// sections disclose independently (opening one leaves others open),
-// toggling an open section closes just it, and the reducer never mutates
-// the map a previous model holds.
 func TestUpdateToggleOutlineIsIndependent(t *testing.T) {
 	m := initialModel() // section 0 is open
 	if !m.outlineOpen[0] {
 		t.Fatal("precondition: section 0 must start open")
 	}
 	before := m
-	// Open section 1 — section 0 must stay open (independent disclosure).
 	m, _ = Update(m, ToggleOutline{Idx: 1})
 	if !m.outlineOpen[1] {
 		t.Error("after ToggleOutline(1): section 1 should be open")
@@ -73,7 +62,6 @@ func TestUpdateToggleOutlineIsIndependent(t *testing.T) {
 	if before.outlineOpen[1] {
 		t.Error("Update mutated the previous model's outlineOpen map; the reducer must copy")
 	}
-	// Toggle the open section 1 again — it closes, section 0 unaffected.
 	m, _ = Update(m, ToggleOutline{Idx: 1})
 	if m.outlineOpen[1] {
 		t.Error("after second ToggleOutline(1): section 1 should be closed")
@@ -83,8 +71,6 @@ func TestUpdateToggleOutlineIsIndependent(t *testing.T) {
 	}
 }
 
-// TestUpdateSelectHeading verifies SelectHeading lands the block index in
-// the model.
 func TestUpdateSelectHeading(t *testing.T) {
 	m := initialModel()
 	m, _ = Update(m, SelectHeading{Block: 42})
@@ -93,15 +79,10 @@ func TestUpdateSelectHeading(t *testing.T) {
 	}
 }
 
-// TestDocsPageReEmitsOnModelChange guards the same-frame repaint: the docs
-// layer observable must re-emit when the model changes, or a click never
-// reaches theme/window's Invalidate() and the window only repaints on the
-// next unrelated input event.
-//
-// Driving the same modelObs the app uses and asserting docsWindow's
-// returned observable emits a fresh layout.Widget on each ToggleOutline /
-// SelectHeading is the seam; a reducer-only test passes without proving the
-// layer re-emits. The unit test proves the necessary re-emission, not the OS
+// The docs layer observable must re-emit when the model changes, or a click
+// never reaches theme/window's Invalidate() and the window only repaints on
+// the next unrelated input event. A reducer-only test passes without proving
+// the layer re-emits. This test proves the necessary re-emission, not the OS
 // frame timing.
 func TestDocsPageReEmitsOnModelChange(t *testing.T) {
 	send, modelObs := rx.Subject[Model](0, 1)
@@ -138,7 +119,6 @@ func TestDocsPageReEmitsOnModelChange(t *testing.T) {
 	}
 	drainEmissions(emissions)
 
-	// A ToggleOutline-derived model must produce a fresh layer emission.
 	m, _ := Update(initialModel(), ToggleOutline{Idx: 1})
 	send.Next(m)
 	if w := await("ToggleOutline"); w != nil {
@@ -146,7 +126,6 @@ func TestDocsPageReEmitsOnModelChange(t *testing.T) {
 	}
 	drainEmissions(emissions)
 
-	// A SelectHeading-derived model (a row click) must also re-emit the layer.
 	m, _ = Update(m, SelectHeading{Block: 2})
 	send.Next(m)
 	if w := await("SelectHeading"); w != nil {

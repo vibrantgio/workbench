@@ -28,8 +28,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// The menu bar holds Edit ▸ Find… on Command-F, posting FocusSearch: the
-// platform's title, with its ellipsis, and the platform's chord.
+// Find… on Command-F is the platform's title, with its ellipsis, and the
+// platform's chord.
 func TestTheMenuBarHoldsFind(t *testing.T) {
 	items := MenuItems()
 	if len(items) != 1 {
@@ -41,11 +41,9 @@ func TestTheMenuBarHoldsFind(t *testing.T) {
 	}
 }
 
-// pageFrameSize is the size the tests below lay the live window out at, at
-// one pixel per dp.
+// At one pixel per dp.
 var pageFrameSize = image.Pt(1000, 600)
 
-// driveFrame lays one frame of w out through r.
 func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Point) {
 	ops.Reset()
 	w(layout.Context{
@@ -57,8 +55,6 @@ func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Poi
 	r.Frame(ops)
 }
 
-// Each menu item's key equivalent posts the item's message from the window's
-// own key area too. The bare key posts nothing.
 func TestTheChordPostsTheItemsMessage(t *testing.T) {
 	for _, item := range MenuItems() {
 		name := key.Name(strings.ToUpper(item.Key))
@@ -86,7 +82,6 @@ func TestTheChordPostsTheItemsMessage(t *testing.T) {
 	}
 }
 
-// FocusSearch counts one request each time.
 func TestUpdateCountsSearchRequests(t *testing.T) {
 	m := initialModel()
 	if m.searchRequests != 0 {
@@ -100,8 +95,6 @@ func TestUpdateCountsSearchRequests(t *testing.T) {
 	}
 }
 
-// livePage is the live window under test, the toolbar included: its model
-// input, the latest layout it emitted, and what its chords posted.
 type livePage struct {
 	t      *testing.T
 	send   rx.Observer[Model]
@@ -121,7 +114,6 @@ func newLivePage(t *testing.T) *livePage {
 	return newLivePageFrom(t, guideFixture(t))
 }
 
-// newLivePageFrom is newLivePage over the guide source.
 func newLivePageFrom(t *testing.T, source []byte) *livePage {
 	t.Helper()
 	p := &livePage{t: t, r: new(gioinput.Router), ops: new(op.Ops)}
@@ -144,8 +136,6 @@ func newLivePageFrom(t *testing.T, source []byte) *livePage {
 	return p
 }
 
-// set hands the window model, waits for the window to emit for it, and lays
-// out two frames.
 func (p *livePage) set(m Model) {
 	p.t.Helper()
 	p.mu.Lock()
@@ -188,8 +178,6 @@ func (p *livePage) frames(n int) {
 	}
 }
 
-// apply reduces every posted message into the model and hands the window
-// the result.
 func (p *livePage) apply() {
 	p.t.Helper()
 	m := p.model
@@ -203,7 +191,6 @@ func (p *livePage) apply() {
 func (p *livePage) inField() bool { return p.find.field != nil && p.r.Source().Focused(p.find.field) }
 func (p *livePage) inGuide() bool { return p.r.Source().Focused(p.doc.Focus()) }
 
-// focus gives the keyboard to tag on the next frame.
 func (p *livePage) focus(tag any) {
 	p.mu.Lock()
 	page := p.latest
@@ -216,7 +203,6 @@ func (p *livePage) focus(tag any) {
 	p.frames(2)
 }
 
-// press clicks the pointer at (x, y) in the window.
 func (p *livePage) press(x, y int) {
 	at := f32.Pt(float32(x), float32(y))
 	p.r.Queue(
@@ -226,7 +212,6 @@ func (p *livePage) press(x, y int) {
 	p.frames(4)
 }
 
-// key presses name, with Shift when shift is true.
 func (p *livePage) key(name key.Name, shift bool) {
 	var mods key.Modifiers
 	if shift {
@@ -236,7 +221,6 @@ func (p *livePage) key(name key.Name, shift bool) {
 	p.frames(4)
 }
 
-// findCommand presses ⌘F and reduces what it posts.
 func (p *livePage) findCommand() {
 	p.t.Helper()
 	p.r.Queue(key.Event{Name: "F", Modifiers: key.ModShortcut, State: key.Press})
@@ -247,8 +231,6 @@ func (p *livePage) findCommand() {
 	p.apply()
 }
 
-// ⌘F gives the keyboard to the toolbar's search field, from the guide too.
-// Escape in the empty field posts nothing and leaves the keyboard in it.
 func TestFindGivesTheKeyboardToTheToolbarsField(t *testing.T) {
 	p := newLivePage(t)
 	p.findCommand()
@@ -273,16 +255,12 @@ func TestFindGivesTheKeyboardToTheToolbarsField(t *testing.T) {
 	}
 }
 
-// findQuery is the word the long guide holds six times: twice in its second
-// section, which the first screen shows, and once each in four sections far
-// below it.
+// The long guide holds the word six times: twice in its second section,
+// which the first screen shows, and once each in four sections far below it.
 const findQuery = "needle"
 
-// findMatchCount is how many times the long guide holds findQuery.
 const findMatchCount = 6
 
-// longGuide is a guide much taller than the page, with findQuery in the
-// sections findMatchCount counts.
 func longGuide() []byte {
 	var b strings.Builder
 	b.WriteString("# Long guide\n\n")
@@ -302,12 +280,8 @@ func longGuide() []byte {
 	return []byte(b.String())
 }
 
-// findColumn is the guide column's frame in the live window: right of the
-// rail and under the toolbar, to the window's trailing edge.
 var findColumn = image.Rect(docsOutlineWidthDp, toolbarDp, pageFrameSize.X, pageFrameSize.Y)
 
-// queryPage is the live window over the long guide with the query typed
-// into the toolbar's search field.
 func queryPage(t *testing.T) *livePage {
 	t.Helper()
 	p := newLivePageFrom(t, longGuide())
@@ -320,7 +294,6 @@ func queryPage(t *testing.T) *livePage {
 	return p
 }
 
-// capture lays one frame of the live window out and renders it offscreen.
 func (p *livePage) capture() *image.RGBA {
 	p.t.Helper()
 	w, err := headless.NewWindow(pageFrameSize.X, pageFrameSize.Y)
@@ -344,8 +317,7 @@ func (p *livePage) capture() *image.RGBA {
 	return img
 }
 
-// inView reports whether the current match lies wholly inside the guide's
-// viewport, of height h.
+// h is the height of the guide's viewport.
 func (p *livePage) inView(h int) (image.Rectangle, bool) {
 	matches := p.doc.Matches()
 	if p.find.current < 0 || p.find.current >= len(matches) {
@@ -365,7 +337,6 @@ func near(a, b color.NRGBA, tol int) bool {
 	return d(a.R, b.R) <= tol && d(a.G, b.G) <= tol && d(a.B, b.B) <= tol
 }
 
-// countIn counts the pixels of img inside r that are c to within one level.
 func countIn(img *image.RGBA, r image.Rectangle, c color.NRGBA) int {
 	n := 0
 	r = r.Intersect(img.Bounds())
@@ -379,8 +350,6 @@ func countIn(img *image.RGBA, r image.Rectangle, c color.NRGBA) int {
 	return n
 }
 
-// findFills are the four fills the find puts on the light page: the guide's
-// marks and the scroll bar's marks, each plain and current.
 type findFills struct {
 	match, current, trackMatch, trackCurrent color.NRGBA
 }
@@ -391,8 +360,8 @@ func lightFindFills() findFills {
 	return findFills{st.MatchFill, st.CurrentMatchFill, bar.MatchFill, bar.CurrentMatchFill}
 }
 
-// trackStrip is the strip at the guide column's trailing edge that the
-// scroll bar draws in. The guide's text stops a padding short of it.
+// The guide's text stops a padding short of the strip that the scroll bar
+// draws in.
 func trackStrip() image.Rectangle {
 	bar := columnBar(tokens.PlatformLight, desktop.ScrollBarsWhenScrolling)
 	r := findColumn
@@ -400,9 +369,6 @@ func trackStrip() image.Rectangle {
 	return r
 }
 
-// marked checks that the guide and the track show the find: the first two
-// matches on the first screen marked, the first one current when
-// firstCurrent is true, and both track fills present.
 func (p *livePage) marked(what string, firstCurrent bool) {
 	p.t.Helper()
 	matches := p.doc.Matches()
@@ -433,8 +399,6 @@ func (p *livePage) marked(what string, firstCurrent bool) {
 	}
 }
 
-// unmarked checks that the find is gone: no query, no matches, no count, and
-// no mark in the guide column or the track.
 func (p *livePage) unmarked(what string) {
 	p.t.Helper()
 	if p.find.query != "" {
@@ -460,10 +424,6 @@ func (p *livePage) unmarked(what string) {
 	}
 }
 
-// As the user types in the toolbar's field, every match in the guide is
-// marked in the match fill and the current one in the current match's fill.
-// The scroll bar's track shows where the matches are in the same two fills,
-// and the field counts them all.
 func TestTypingMarksEveryMatchInTheGuideAndTheTrack(t *testing.T) {
 	p := queryPage(t)
 	if got := p.find.count(); got != fmt.Sprint(findMatchCount) {
@@ -475,8 +435,6 @@ func TestTypingMarksEveryMatchInTheGuideAndTheTrack(t *testing.T) {
 	p.marked("after typing", true)
 }
 
-// The field draws its count inside it: the field's box with the query and
-// its count differs from the same box with the count taken away.
 func TestTheFieldDrawsTheCount(t *testing.T) {
 	p := queryPage(t)
 	box := image.Rect(pageFrameSize.X-8-toolbarSearchWDp, 0, pageFrameSize.X-8, toolbarDp)
@@ -498,10 +456,6 @@ func TestTheFieldDrawsTheCount(t *testing.T) {
 	}
 }
 
-// Enter goes to the next match and Shift+Enter to the previous one, from the
-// last to the first and from the first to the last. The current match
-// scrolls into view and is drawn in the current match's fill. The keyboard
-// stays in the field, and the editor does not take the keys.
 func TestEnterAndShiftEnterStepTheCurrentMatchIntoView(t *testing.T) {
 	p := queryPage(t)
 	h := findColumn.Dy()
@@ -536,9 +490,6 @@ func TestEnterAndShiftEnterStepTheCurrentMatchIntoView(t *testing.T) {
 	}
 }
 
-// The marks and the count stay while the query is in the field, wherever
-// the keyboard is: the user clicks and scrolls the guide with the marks
-// shown.
 func TestTheMarksStayWhenTheKeyboardMovesToTheGuide(t *testing.T) {
 	p := queryPage(t)
 	p.focus(p.doc.Focus())
@@ -550,7 +501,6 @@ func TestTheMarksStayWhenTheKeyboardMovesToTheGuide(t *testing.T) {
 	}
 	p.marked("with the keyboard in the guide", true)
 
-	// A click in the guide's text keeps the marks too.
 	p.press(findColumn.Min.X+200, findColumn.Min.Y+300)
 	if p.inField() {
 		t.Error("the keyboard is in the field after a click in the guide")
@@ -561,8 +511,6 @@ func TestTheMarksStayWhenTheKeyboardMovesToTheGuide(t *testing.T) {
 	p.marked("after a click in the guide", true)
 }
 
-// Escape in the field with text empties it and keeps the keyboard there,
-// and the marks and the count leave with the query.
 func TestEscapeEmptiesTheFieldAndKeepsTheKeyboard(t *testing.T) {
 	p := queryPage(t)
 	p.key(key.NameEscape, false)
@@ -575,10 +523,9 @@ func TestEscapeEmptiesTheFieldAndKeepsTheKeyboard(t *testing.T) {
 	p.unmarked("after Escape")
 }
 
-// The clear mark empties the field, and the marks and the count go with the
-// query. The field ends 8 columns before the window's trailing edge; its
-// clear mark is a 13 px disc that ends 15 columns inside the field's edge,
-// on the toolbar's middle row.
+// The field ends 8 columns before the window's trailing edge; its clear
+// mark is a 13 px disc that ends 15 columns inside the field's edge, on the
+// toolbar's middle row.
 func TestTheClearMarkEmptiesTheField(t *testing.T) {
 	p := queryPage(t)
 	p.focus(p.doc.Focus())
@@ -586,8 +533,6 @@ func TestTheClearMarkEmptiesTheField(t *testing.T) {
 	p.unmarked("after the clear mark")
 }
 
-// Deleting the query's text takes the marks and the count off: ⌘A selects
-// the text in the field and Delete removes it.
 func TestDeletingTheTextRemovesTheMarks(t *testing.T) {
 	p := queryPage(t)
 	p.r.Queue(key.Event{Name: "A", Modifiers: key.ModShortcut, State: key.Press})

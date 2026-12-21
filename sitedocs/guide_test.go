@@ -21,9 +21,6 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// guideFixture reads the test guide document. Tests never load the
-// checkout's llms.txt and never the network — the fixture is the one
-// document they parse.
 func guideFixture(t *testing.T) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("testdata", "guide_fixture.md"))
@@ -33,11 +30,8 @@ func guideFixture(t *testing.T) []byte {
 	return b
 }
 
-// TestGuideOutlineFixture pins the outline extraction: the lone # is
-// skipped, each ## is a top-level entry in document order, ### headings
-// are its children, a #### never appears, and a childless ## still has
-// its entry. Every entry's Block must point at the heading block with
-// that entry's title, which is what ScrollToBlock seats the reader at.
+// Every entry's Block must point at the heading block with that entry's
+// title, which is what ScrollToBlock seats the reader at.
 func TestGuideOutlineFixture(t *testing.T) {
 	blocks := markdown.Parse(guideFixture(t))
 	entries := guideOutline(blocks)
@@ -80,9 +74,6 @@ func TestGuideOutlineFixture(t *testing.T) {
 	}
 }
 
-// TestGuideOutlineDropsOrphanChild pins the degenerate shape: a ###
-// before any ## has no row to disclose under and is dropped rather than
-// crashing or becoming a root.
 func TestGuideOutlineDropsOrphanChild(t *testing.T) {
 	src := []byte("# Title\n\n### Orphan\n\ntext\n\n## Real\n\ntext\n")
 	entries := guideOutline(markdown.Parse(src))
@@ -94,10 +85,6 @@ func TestGuideOutlineDropsOrphanChild(t *testing.T) {
 	}
 }
 
-// TestOutlineRowsFlattening pins the tree's visible-row policy: every ##
-// appears whether or not it is open, children appear only under an open
-// ##, and the disclosure flag is set only on a ## that has something to
-// disclose.
 func TestOutlineRowsFlattening(t *testing.T) {
 	entries := guideOutline(markdown.Parse(guideFixture(t)))
 
@@ -138,9 +125,7 @@ func TestOutlineRowsFlattening(t *testing.T) {
 	}
 }
 
-// TestLoadGuidePrefersCheckoutFile pins the loading order's first leg: a
-// readable file on the candidate paths wins, and the network leg is never
-// consulted — the fetch stub fails the test if called.
+// The fetch stub fails the test if called.
 func TestLoadGuidePrefersCheckoutFile(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.Join(dir, "llms.txt")
@@ -159,9 +144,6 @@ func TestLoadGuidePrefersCheckoutFile(t *testing.T) {
 	}
 }
 
-// TestLoadGuideFallsBackToFetch pins the second leg: with no file on any
-// candidate path the fetch answers, and its bytes are what the app keeps
-// in memory.
 func TestLoadGuideFallsBackToFetch(t *testing.T) {
 	got, fail := loadGuideFrom([]string{filepath.Join(t.TempDir(), "missing.txt")}, func() ([]byte, error) {
 		return []byte("# Fetched\n"), nil
@@ -174,13 +156,6 @@ func TestLoadGuideFallsBackToFetch(t *testing.T) {
 	}
 }
 
-// TestOutlineClickScrollsTheDocument is the click-to-scroll pin. It lays
-// out the real outline tree over the fixture with the first ## open,
-// drives a pointer press/release through Gio's input router onto the
-// "Second child" row, and then lays the document out once: the document's
-// resolved position must lead with exactly that heading's block. This is
-// the whole seam an outline click crosses — clickable → scrollTo →
-// Document.ScrollToBlock → the next layout seating the block.
 func TestOutlineClickScrollsTheDocument(t *testing.T) {
 	blocks := markdown.Parse(guideFixture(t))
 	doc := markdown.NewDocument(blocks)
@@ -205,9 +180,8 @@ func TestOutlineClickScrollsTheDocument(t *testing.T) {
 		pointer.Event{Kind: pointer.Release, Position: hit, Source: pointer.Touch},
 	)
 
-	// One document layout resolves the recorded scroll. The viewport is
-	// shorter than the fixture's text below the target heading, so the
-	// document can seat that heading at its top edge.
+	// The viewport is shorter than the fixture's text below the target heading,
+	// so the document can seat that heading at its top edge.
 	style := docsMarkdownStyle(tokens.PlatformLight, typ)
 	var ops op.Ops
 	gtx := layout.Context{
@@ -223,10 +197,8 @@ func TestOutlineClickScrollsTheDocument(t *testing.T) {
 	}
 }
 
-// driveWidget frames the layout.Widget through an input router, queues the
-// events, and frames again so tags register, events deliver, and the
-// resulting state draws — the same cadence the markdown package's own
-// pointer tests use.
+// It frames again after it queues the events, so tags register, events
+// deliver, and the resulting state draws.
 func driveWidget(w layout.Widget, size image.Point, evs ...event.Event) {
 	r := new(gioinput.Router)
 	var ops op.Ops
@@ -248,13 +220,10 @@ func driveWidget(w layout.Widget, size image.Point, evs ...event.Event) {
 	frame()
 }
 
-// TestWindowGolden records or diffs the whole window — the toolbar, the
-// outline tree in the leading column, the one document filling the rest — in
-// light and dark, with the first ## open so the children show and its heading
-// selected so the selection pill is pinned too. The fixture document
-// keeps the pixels stable: the real llms.txt is prose that moves with
-// every guide edit, and a golden must only move when the composition
-// does.
+// The first ## is open so the children show, and its heading is selected so
+// the selection pill is pinned too. The fixture document keeps the pixels
+// stable: the real llms.txt is prose that moves with every guide edit, and a
+// golden must only move when the composition does.
 func TestWindowGolden(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	source := guideFixture(t)
@@ -269,8 +238,6 @@ func TestWindowGolden(t *testing.T) {
 	}
 }
 
-// TestDocsPageLightDarkDiffer confirms swapping the appearance's colour set
-// moves the rendered page's pixels.
 func TestDocsPageLightDarkDiffer(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	source := guideFixture(t)
@@ -285,13 +252,8 @@ func TestDocsPageLightDarkDiffer(t *testing.T) {
 	}
 }
 
-// TestRealGuideOutlineShape is the checkout-only smoke over the real
-// document: when ../llms.txt is present (it is, in a checkout), its
-// outline must come from the file's actual headings — a # that is not a
-// root, a working set of ## rows, and ### children under at least some of
-// them. No fixed list of titles is asserted: the tree follows the file.
-// Outside a checkout the file is absent and the test skips; it never
-// fetches.
+// No fixed list of titles is asserted: the tree follows the file. Outside a
+// checkout the file is absent and the test skips; it never fetches.
 func TestRealGuideOutlineShape(t *testing.T) {
 	src, err := os.ReadFile("../llms.txt")
 	if err != nil {
