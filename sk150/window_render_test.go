@@ -1,16 +1,12 @@
 package main
 
-// A whole-window render, headless, in both colour schemes. The app has no
-// offscreen mode of its own — it is a native window binary — but the layers
-// the window renders are plain observables of layout.Widget, so composing
-// them over a frozen theme and drawing them into a headless image produces
-// the frame the window would show, at the size the window opens at.
+// The app has no offscreen mode of its own, but the layers the window
+// renders are plain observables of layout.Widget, so composing them over a
+// frozen theme and drawing them into a headless image produces the frame the
+// window would show.
 //
 // The stored pair is what a reviewer is given: the composition itself, which
-// is the one thing about this window no pixel assertion states. Regenerate
-// with:
-//
-//	go test ./ -run TestTheWholeWindow -golden.update
+// is the one thing about this window no pixel assertion states.
 
 import (
 	"errors"
@@ -34,16 +30,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// windowSize is the size the window opens at (main.go), and the only size
-// these frames are drawn at.
 var windowSize = image.Pt(int(winW), int(winH))
 
-// sharpRadius keeps the renders comparable between machines: anti-aliased
-// rounded corners vary slightly between GPU contexts, which is enough to fail
-// a pixel-exact diff on a window of panes, pills and buttons.
+// Anti-aliased rounded corners vary slightly between GPU contexts, which is
+// enough to fail a pixel-exact diff on a window of panes, pills and buttons.
 var sharpRadius = tokens.RadiusScale{}
 
-// schemes is the pair every frame below is drawn in.
 var schemes = []struct {
 	name string
 	c    tokens.PlatformColors
@@ -57,8 +49,7 @@ func init() {
 	appShaper = func(t tokens.Typography) *text.Shaper { return t.DeterministicShaper() }
 }
 
-// staticTheme freezes one colour scheme into a Theme whose every field emits
-// once — the shape theme/window feeds the layers, minus the live OS poll.
+// The shape theme/window feeds the layers, minus the live OS poll.
 func staticTheme(c tokens.PlatformColors) theme.Theme {
 	return theme.Theme{
 		Platform:   rx.Of(c),
@@ -70,12 +61,11 @@ func staticTheme(c tokens.PlatformColors) theme.Theme {
 	}
 }
 
-// goldenReading is the device as the photograph in the plan's
-// reference/sk150-display.png shows it: 21 V out at 7 A, 147 W, regulating on
-// voltage with the output on — the state the readout pane is reviewed in.
-// The setpoints are not on the photograph: the output holds 21 V exactly, so
-// the voltage sits at its setpoint, and the current stands under its limit,
-// which is what regulating on voltage means.
+// The device as the photograph in the stored reference's sk150-display.png
+// shows it: 21 V out at 7 A, 147 W, regulating on voltage with the output
+// on. The setpoints are not on the photograph: the output holds 21 V
+// exactly, so the voltage sits at its setpoint, and the current stands
+// under its limit.
 var goldenReading = Reading{
 	VSet: 21, ISet: 7.1,
 	VOut: 21, IOut: 7, Power: 147,
@@ -87,9 +77,8 @@ var goldenReading = Reading{
 	On:     true,
 }
 
-// goldenHistory is a fixed chart window: a settling output, written down here
-// rather than sampled from a clock, so the two charts draw the same strokes on
-// every run.
+// Written down here rather than sampled from a clock, so the two charts draw
+// the same strokes on every run.
 func goldenHistory() []Sample {
 	base := time.Date(2026, 9, 17, 10, 0, 0, 0, time.UTC)
 	out := make([]Sample, 60)
@@ -104,8 +93,6 @@ func goldenHistory() []Sample {
 	return out
 }
 
-// goldenSettings is the live group behind that reading: the two setpoints
-// the output is regulating to, and the two protections that would cut it.
 // Each protection stands above the setpoint it guards, as the app's own
 // write path requires.
 var goldenSettings = Settings{
@@ -113,8 +100,6 @@ var goldenSettings = Settings{
 	LVP: 10.5, OVP: 24, OCP: 7.2, OPP: 150, OTP: 80,
 }
 
-// goldenModel is the window as the stored images show it: online against the
-// simulated device, on the Monitor tab, with the reading above.
 func goldenModel() Model {
 	return Model{
 		Screen:     "monitor",
@@ -131,24 +116,18 @@ func goldenModel() Model {
 	}
 }
 
-// windowFrame composes the window's layers for one scheme into a single
-// layout.Widget: the backdrop first, the content over it, exactly as
-// theme/window stacks them.
+// The backdrop first and the content over it, as theme/window stacks them.
 func windowFrame(t *testing.T, c tokens.PlatformColors, m Model) layout.Widget {
 	t.Helper()
 	return windowFramePosting(t, c, m, postMessage)
 }
 
-// windowFramePosting is windowFrame with the controls' messages handed to
-// post, so a test can drive a control the window lays out and read back
-// what it posted.
 func windowFramePosting(t *testing.T, c tokens.PlatformColors, m Model, post func(gtx layout.Context, msg mvu.Message)) layout.Widget {
 	t.Helper()
 	return windowFrameBars(t, c, m, post, desktop.ScrollBarsAutomatic)
 }
 
-// windowFrameBars is windowFramePosting under a stated "Show scroll bars"
-// setting; every other frame is drawn at Automatic, the fading bar.
+// Every other frame is drawn at Automatic.
 func windowFrameBars(t *testing.T, c tokens.PlatformColors, m Model, post func(gtx layout.Context, msg mvu.Message), bars desktop.ScrollBarSetting) layout.Widget {
 	t.Helper()
 	layers := buildLayers(rx.Of(m), post, bars)(rx.Of(staticTheme(c)))
@@ -168,7 +147,6 @@ func windowFrameBars(t *testing.T, c tokens.PlatformColors, m Model, post func(g
 	}
 }
 
-// collectOne subscribes an observable and returns its first layout.Widget.
 func collectOne(obs rx.Observable[layout.Widget]) (layout.Widget, error) {
 	got := make(chan layout.Widget, 1)
 	fail := make(chan error, 1)
@@ -203,9 +181,9 @@ func collectOne(obs rx.Observable[layout.Widget]) (layout.Widget, error) {
 	}
 }
 
-// renderWindow draws the settled window in one scheme. Two frames are drawn
-// and the second is kept: the first registers the pointer and click tags the
-// layout tree needs before any of them can report state.
+// Two frames are drawn and the second is kept: the first registers the
+// pointer and click tags the layout tree needs before any of them can
+// report state.
 func renderWindow(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	w := windowFrame(t, c, goldenModel())
@@ -213,15 +191,12 @@ func renderWindow(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	return golden.Capture(t, windowSize, w)
 }
 
-// at reads one pixel as an opaque NRGBA, which is what every colour this
-// window hands the rasterizer is.
+// Every colour this window hands the rasterizer is opaque.
 func at(img *image.RGBA, x, y int) color.NRGBA {
 	r, g, b, _ := img.At(x, y).RGBA()
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 0xff}
 }
 
-// TestTheWholeWindow stores the window as it opens on the Monitor tab, both
-// appearances, at the size it opens at.
 func TestTheWholeWindow(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -230,9 +205,6 @@ func TestTheWholeWindow(t *testing.T) {
 	}
 }
 
-// TestReadoutPaneIsTheMetersOwnDisplay reads the device's values off the
-// rendered frame: the pane's black behind the readouts, and the three lit
-// colours on it, the same in both schemes because the meter has one pane.
 func TestReadoutPaneIsTheMetersOwnDisplay(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -261,17 +233,14 @@ func TestReadoutPaneIsTheMetersOwnDisplay(t *testing.T) {
 	}
 }
 
-// goldenThemed is the palette and the typography the window draws with in one
-// scheme: what a layout.Widget rendered on its own, outside the window, needs
-// to land the same pixels.
+// What a layout.Widget rendered on its own, outside the window, needs to
+// land the same pixels.
 func goldenThemed(c tokens.PlatformColors) themed {
 	return themed{palette: PaletteFrom(c), typ: TypeFrom(tokens.DefaultTypography)}
 }
 
-// renderPatch draws one layout.Widget at its natural size on the readout
-// pane's black and returns the smallest image holding every pixel that is
-// not that black — the patch as it stands in the window, where the same
-// layout.Widget is placed at whole-pixel offsets on the same fill.
+// The window places the same layout.Widget at whole-pixel offsets on the
+// same fill, so the patch is as it stands in the window.
 func renderPatch(t *testing.T, th themed, w layout.Widget) *image.RGBA {
 	t.Helper()
 	size := image.Pt(640, 240)
@@ -295,12 +264,10 @@ func renderPatch(t *testing.T, th themed, w layout.Widget) *image.RGBA {
 	return img.SubImage(box).(*image.RGBA)
 }
 
-// patchTolerance is how far one channel of a matched pixel may stand from the
-// patch's: the same glyphs rasterised under a different clip round one or two
-// steps apart, which is not a difference in what the frame says.
+// The same glyphs rasterised under a different clip round one or two steps
+// apart, which is not a difference in what the frame says.
 const patchTolerance = 4
 
-// near reports whether two pixels are the same within that tolerance.
 func near(a, b color.NRGBA) bool {
 	d := func(x, y uint8) int { return int(x) - int(y) }
 	return abs(d(a.R, b.R)) <= patchTolerance && abs(d(a.G, b.G)) <= patchTolerance && abs(d(a.B, b.B)) <= patchTolerance
@@ -313,9 +280,8 @@ func abs(n int) int {
 	return n
 }
 
-// findPatch reports whether patch stands somewhere in img. The search is
-// anchored on the patch's first lit pixel, so only the handful of frame
-// pixels drawn in that colour are compared in full.
+// The search is anchored on the patch's first lit pixel, so only the
+// handful of frame pixels drawn in that colour are compared in full.
 func findPatch(img, patch *image.RGBA) bool {
 	pb, ib := patch.Bounds(), img.Bounds()
 	w, h := pb.Dx(), pb.Dy()
@@ -347,8 +313,8 @@ func findPatch(img, patch *image.RGBA) bool {
 	return false
 }
 
-// linePatch draws one line of the boxes' text at its natural size, which is
-// what the boxes draw inside them at whole-pixel offsets on the same black.
+// The boxes draw the same line inside them at whole-pixel offsets on the
+// same black.
 func linePatch(th themed, fill color.NRGBA, str string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		sz := textdraw.MeasureText(gtx, th.typ.Shaper, th.typ.Set, str)
@@ -357,12 +323,6 @@ func linePatch(th themed, fill color.NRGBA, str string) layout.Widget {
 	}
 }
 
-// TestTheSetAndLimitBoxesAreOnTheFrame reads the live group off the rendered
-// window: the two titles and the four values — the two setpoints and the two
-// protections — are drawn as the boxes at the pane's foot draw them, each in
-// its own colour, and each is found in the frame in both schemes. The pane
-// is the meter's own display and does not change with the window's
-// appearance.
 func TestTheSetAndLimitBoxesAreOnTheFrame(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -388,10 +348,6 @@ func TestTheSetAndLimitBoxesAreOnTheFrame(t *testing.T) {
 	}
 }
 
-// TestTheSetAndLimitBoxesStandSideBySide reads the block's own geometry: two
-// boxes of the same width with a gap between them, Set at the left and Limit
-// at the right, together spanning every pixel of the width the pane gives
-// the block.
 func TestTheSetAndLimitBoxesStandSideBySide(t *testing.T) {
 	th := goldenThemed(tokens.PlatformLight)
 	const room = 420
@@ -401,8 +357,6 @@ func TestTheSetAndLimitBoxesStandSideBySide(t *testing.T) {
 		gtx.Constraints = layout.Exact(image.Pt(room, 120))
 		return setLimitBoxes(th, setLimitLines(goldenModel()))(gtx)
 	})
-	// A row across the middle of the block cuts the four upright edges: the
-	// left and right edge of each box.
 	row := 0
 	for y := 0; y < size.Y; y++ {
 		if at(img, 0, y) == th.palette.DisplayRim {
@@ -438,9 +392,6 @@ func TestTheSetAndLimitBoxesStandSideBySide(t *testing.T) {
 	}
 }
 
-// TestTheSetAndLimitLinesDashWithoutTheLiveGroup: before the first read of
-// the live group there is nothing to show, so the lines stand at the width
-// the values will take with a dash per digit.
 func TestTheSetAndLimitLinesDashWithoutTheLiveGroup(t *testing.T) {
 	m := goldenModel()
 	m.S, m.HaveS = Settings{}, false

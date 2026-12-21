@@ -2,8 +2,6 @@ package main
 
 import "testing"
 
-// deviceOnGroup is a model whose device block names M3 as the group in
-// force, so EditActivePreset has a group to open.
 func deviceOnGroup(n int) Model {
 	m, _ := Init()
 	m.HaveD = true
@@ -12,16 +10,12 @@ func deviceOnGroup(n int) Model {
 	return m
 }
 
-// apply folds one message into the model, discarding the command: these
-// tests read state, not effects.
+// It discards the command: these tests read state, not effects.
 func apply(m Model, msg any) Model {
 	next, _ := Update(m, msg)
 	return next
 }
 
-// TestLeavingTheEditorShowsTheListOfMemorySlots pins the result the Presets
-// tab must give: whichever route opened the editor, moving to another screen
-// cancels the edit, so returning to Presets shows the list.
 func TestLeavingTheEditorShowsTheListOfMemorySlots(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -63,8 +57,6 @@ func TestLeavingTheEditorShowsTheListOfMemorySlots(t *testing.T) {
 	}
 }
 
-// TestSetOnTheMonitorOpensTheEditor keeps the one route from the Monitor: the
-// Set button opens the group in force on the Presets tab.
 func TestSetOnTheMonitorOpensTheEditor(t *testing.T) {
 	m := deviceOnGroup(5)
 	m.Screen = "monitor"

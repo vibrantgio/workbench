@@ -43,15 +43,14 @@ import (
 	fx "golang.org/x/image/math/fixed"
 )
 
-// tabScreens maps tab indexes to the Model.Screen names, in strip order.
+// In strip order.
 var tabScreens = []string{"monitor", "presets", "device"}
 
-// tabTitles is the text of each tab, in tabScreens order.
+// In tabScreens order.
 var tabTitles = []string{"Monitor", "Presets", "Device"}
 
-// themed pairs one theme emission with the palette, typography and stat
-// icons derived from it, and keeps the platform's colours and type set the
-// emission carried for the patterns that take them as they are.
+// The platform's colours and type set the emission carried stay beside the
+// palette for the patterns that take them as they are.
 type themed struct {
 	palette    Palette
 	typ        Type
@@ -59,16 +58,11 @@ type themed struct {
 	platform   tokens.PlatformColors
 	typography tokens.Typography
 	density    tokens.Density
-	// scrollBars is the platform's "Show scroll bars" setting, read once
-	// when the window is composed and passed here, so that no frame asks
-	// the platform and no still render depends on the machine it runs on.
+	// Read once when the window is composed and passed here, so that no frame
+	// asks the platform and no still render depends on the machine it runs on.
 	scrollBars desktop.ScrollBarSetting
 }
 
-// listBar is the bar a list-shaped tab draws at its trailing edge: the
-// fading overlay bar the colours alone give, over the window's own plane the
-// tab is drawn on, standing without fading where the reader asked for scroll
-// bars always.
 func (t themed) listBar() scrollbar.Style {
 	s := scrollbar.FromTokens(t.platform, pageFill(t.platform))
 	if t.scrollBars == desktop.ScrollBarsAlways {
@@ -77,8 +71,6 @@ func (t themed) listBar() scrollbar.Style {
 	return s
 }
 
-// statIcons are the dashboard's symbols, rasterised once per theme emission
-// in the colour they are drawn with.
 type statIcons struct {
 	Bolt     layout.Widget // input voltage
 	BoltOn   layout.Widget // the amp row's output bolt, lit
@@ -92,9 +84,7 @@ type statIcons struct {
 	PowerOff layout.Widget // the header's toggle symbol while it is off
 }
 
-// pointerFill is the overlay the platform lays over a toolbar button's own
-// fill while the pointer is on it and while it is held. The zero colour
-// means the button is at rest and nothing is painted.
+// The zero colour means the button is at rest and nothing is painted.
 func pointerFill(p Palette, click *widget.Clickable) color.NRGBA {
 	switch {
 	case click.Pressed():
@@ -105,7 +95,7 @@ func pointerFill(p Palette, click *widget.Clickable) color.NRGBA {
 	return color.NRGBA{}
 }
 
-// statIconDp is the drawn symbol size of a dashboard stat.
+// The drawn size of a dashboard stat's symbol.
 const statIconDp = 20
 
 func iconsFrom(p Palette) statIcons {
@@ -130,10 +120,8 @@ func iconsFrom(p Palette) statIcons {
 	}
 }
 
-// slotSet is the page's component slots by name. Every component is
-// constructed ONCE at subscription scope (llms.txt rule 2 — a TextField
-// rebuilt per model emission would drop the user's typing on every poll),
-// collected by one variadic CombineLatest, and addressed here by key.
+// Every component is constructed once at subscription scope: a TextField
+// rebuilt per model emission would drop the user's typing on every poll.
 type slotSet struct {
 	list  []layout.Widget
 	index map[string]int
@@ -146,7 +134,6 @@ func (slots slotSet) get(key string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions { return layout.Dimensions{} }
 }
 
-// registry collects the slot observables during construction.
 type registry struct {
 	obs   []rx.Observable[layout.Widget]
 	index map[string]int
@@ -157,12 +144,10 @@ func (r *registry) add(key string, o rx.Observable[layout.Widget]) {
 	r.obs = append(r.obs, o)
 }
 
-// pageState is the frame-time snapshot the static tab Content closures read.
 // patterns/tabs captures Content layout.Widgets at construction (a static
 // slice), so the closures cannot receive the model in-band; they read this
-// cell, which the combined map below stores synchronously BEFORE the
-// emitted layer can be laid out — a frame never renders a stale snapshot
-// (the feeds/detail.go recipe).
+// cell. The final combine stores it synchronously before the emitted layer
+// can be laid out, so a frame never renders a stale snapshot.
 type pageState struct {
 	t     themed
 	m     Model
@@ -170,9 +155,8 @@ type pageState struct {
 	hc    hintCells
 }
 
-// buildLayers returns the layer-builder the theme window renders: a backdrop
-// layer and the content layer. bars is the platform's "Show scroll bars"
-// setting, read once where the window is composed.
+// bars is the platform's "Show scroll bars" setting, read once where the
+// window is composed.
 func buildLayers(modelObs rx.Observable[Model], post func(gtx layout.Context, msg mvu.Message), bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return []rx.Observable[layout.Widget]{
@@ -182,24 +166,20 @@ func buildLayers(modelObs rx.Observable[Model], post func(gtx layout.Context, ms
 	}
 }
 
-// ContentLayer renders the page. It subscribes modelObs three times — the
-// CombineLatest4 below, the tab strip's Selected, and the override dialog's
-// Open — and each subscription reads the model in force when it attaches.
+// It subscribes modelObs three times (the CombineLatest4 below, the tab
+// strip's Selected and the override dialog's Open), and each subscription
+// reads the model in force when it attaches.
 //
-// post is where the controls that take it hand their message: the frame's
-// message op in the window, a recorder in a test that drives the control.
+// post receives the controls' messages: the frame's message op in the
+// window, a recorder in a test that drives the control.
 func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], post func(gtx layout.Context, msg mvu.Message), bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
-	// The frame-time snapshot (stored by the final combine below); declared
-	// up here because the hand-rolled controls read it.
 	var stateCell atomic.Value
 	loadState := func() (pageState, bool) {
 		st, ok := stateCell.Load().(pageState)
 		return st, ok
 	}
 
-	// One text cell per field: OnChange stores the latest text, the button
-	// that acts on it reads the cell. The field owns the editor state; the
-	// model never echoes it back.
+	// The field owns the editor state; the model never echoes it back.
 	cells := map[string]*atomic.Value{}
 	cell := func(key string) *atomic.Value {
 		if c, ok := cells[key]; ok {
@@ -217,14 +197,13 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 
 	hc := hintCells{}
 	reg := &registry{index: map[string]int{}}
-	// arb is the window's tooltip arbiter: the demo button's tooltip and
-	// every hint cell's are its members, so one shows at a time.
+	// The demo button's tooltip and every hint cell's are members of arb, so
+	// one shows at a time.
 	arb := tooltip.NewArbiter()
-	// Return in a field submits it through onSubmit (the field's own Set,
-	// or the editor's Save); the component clears the editor afterwards,
-	// so the cell is cleared with it.
-	// editors are the fields' editors by key, for clearing a whole form
-	// at once; the component hands them out through FocusTag.
+	// Return in a field submits it through onSubmit; the component clears the
+	// editor afterwards, so the cell is cleared with it. editors are kept by
+	// key for clearing a whole form at once; the component hands them out
+	// through FocusTag.
 	editors := map[string]*widget.Editor{}
 	field := func(key, placeholder string, onSubmit func(gtx layout.Context, s string)) {
 		c := cell(key)
@@ -247,8 +226,7 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			},
 		}))
 	}
-	// setClicks are the Set buttons' clickables by field key, the buttons'
-	// focus tags.
+	// The Set buttons' clickables are also their focus tags.
 	setClicks := map[string]*widget.Clickable{}
 	setButton := func(key string, mk func(string) any) {
 		click := new(widget.Clickable)
@@ -263,11 +241,9 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		}))
 	}
 
-	// The Monitor's Set button: opens the active preset in the editor.
 	reg.add("set.active", button.Button(th, button.Props{
 		Title: "Set", Emphasis: button.Tonal, Message: EditActivePreset{},
 	}))
-	// Device fields.
 	for _, f := range deviceFields {
 		f := f
 		field(f.spec().Key, f.spec().Unit, func(gtx layout.Context, s string) {
@@ -275,8 +251,8 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 		setButton(f.spec().Key, func(s string) any { return ApplyDevice{F: f, Text: s} })
 	}
-	// Preset editor fields: one Save reads them all — from the button or
-	// from Return in any of them, so every typed field lands together.
+	// One Save reads every preset editor field, from the button or from Return
+	// in any of them, so every typed field lands together.
 	savePreset := func(gtx layout.Context, stay bool) {
 		st, ok := loadState()
 		if !ok {
@@ -291,9 +267,8 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 	for _, f := range presetFields {
 		field("p."+f.spec().Key, f.spec().Unit, func(gtx layout.Context, _ string) { savePreset(gtx, true) })
 	}
-	// clearPresetFields empties every editor field — on the frame after
-	// the model counts a save accepted or the editor closed, so a rejected
-	// save keeps what was typed.
+	// The fields empty on the frame after the model counts a save accepted or
+	// the editor closed, so a rejected save keeps what was typed.
 	clearsSeen := 0
 	clearPresetFields := func(m Model) {
 		if m.EditClears == clearsSeen {
@@ -308,9 +283,9 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			cell(key).Store("")
 		}
 	}
-	// savesSeen is the Save count the button last answered. The button's
-	// frame reads and writes it, and nothing else does. The editor is open
-	// whenever the count changes, so the button is laid out on that frame.
+	// The Save button's frame reads and writes savesSeen, and nothing else
+	// does. The editor is open whenever the count changes, so the button is
+	// laid out on that frame.
 	savesSeen := 0
 	reg.add("p.save", rx.Map(button.Button(th, button.Props{
 		Title: "Save", OnClick: func(gtx layout.Context) { savePreset(gtx, false) },
@@ -332,9 +307,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		}))
 	}
 
-	// Hand-rolled controls: the header's power button and the toggle
-	// switches. Each owns one clickable at subscription scope and reads
-	// state and colours from the snapshot.
 	var powerClick widget.Clickable
 	reg.add("power", rx.Of(powerButton(loadState, &powerClick)))
 	switchClicks := make([]widget.Clickable, switchCount)
@@ -346,10 +318,8 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 	reg.add("clear", button.Button(th, button.Props{
 		Title: "Clear", Emphasis: button.Tonal, Message: ClearProtection{},
 	}))
-	// The demo button and the tooltip that says how long the demo runs, a
-	// member of the window's arbiter. The button's clickable is its focus
-	// tag, and the tooltip reads it to be shown while the button holds the
-	// focus.
+	// The demo button's clickable is its focus tag, and the tooltip reads it to
+	// be shown while the button holds the focus.
 	var demoClick widget.Clickable
 	reg.add("demo", rx.SwitchMap(
 		button.Button(th, button.Props{
@@ -369,9 +339,8 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		},
 	))
 
-	// The hint cells' tooltips: one per settings cell, saying what the
-	// setting is, members of the window's arbiter. Each is anchored to its
-	// cell, which holds the keyboard while one of its controls does.
+	// Each hint tooltip is anchored to its cell, which holds the keyboard while
+	// one of its controls does.
 	editorTag := func(key string) event.Tag {
 		if e, ok := editors[key]; ok {
 			return e
@@ -403,14 +372,10 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		}
 	}
 
-	// The override dialog's footer actions. Caller-owned clickables put
-	// them in the dialog's Tab cycle. Both stand on the dialog's own fill,
-	// which is the window's plane — the button's own default — so neither
-	// states a surface.
+	// Caller-owned clickables put the dialog's footer actions in its Tab cycle.
+	// Both stand on the dialog's own fill, which is the window's plane and the
+	// button's own default, so neither states a surface.
 	var lvpCancelClick, lvpConfirmClick widget.Clickable
-	// Cancel is the ordinary push button the platform draws in a sheet's
-	// footer — the push button's own fill under controlText, which is the
-	// Tonal emphasis — beside the accent-filled answer.
 	reg.add("lvp.cancel", button.Button(th, button.Props{
 		Title: "Cancel", Emphasis: button.Tonal,
 		Clickable: &lvpCancelClick, Message: DismissLVP{},
@@ -424,8 +389,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 
 	hov := &hoverState{}
 
-	// slotW hands a slot to a static component slot (the dialog's Actions),
-	// read from the frame-time snapshot.
 	slotW := func(key string) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			st, ok := loadState()
@@ -436,10 +399,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		}
 	}
 
-	// The LVP override decision (llms.txt dialog grammar): setting the
-	// input cutoff above the live input trips protection and cuts the
-	// output the moment it lands, so the write waits for this. Destructive
-	// puts Return on Cancel; Escape cancels; the backdrop is inert.
 	lvpBody := func(gtx layout.Context) layout.Dimensions {
 		st, ok := loadState()
 		if !ok {
@@ -459,10 +418,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		Open:  rx.Map(modelObs, func(m Model) bool { return m.LVPConfirmOpen }),
 		Title: "Input cutoff above live input",
 		Body:  lvpBody,
-		// Neither action states a width: the dialog's footer owns the save
-		// dialog's measured push button width and lays both out in it, and
-		// "Set anyway" — the one title in this window wider than that — takes
-		// the width its own title measures.
 		Actions: []layout.Widget{
 			slotW("lvp.cancel"),
 			slotW("lvp.confirm"),
@@ -479,7 +434,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		},
 	})
 
-	// Scroll state for the list-shaped tabs, one per tab.
 	presetsList := list.NewState()
 	deviceList := list.NewState()
 
@@ -506,8 +460,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			}
 			mvu.MessageOp{Message: SetScreen{Screen: tabScreens[idx]}}.Add(gtx.Ops)
 		},
-		// The strip has no fill of its own: it stands on the window's own
-		// plane, which the backdrop layer paints and the page is laid out on.
 		Fill: pageFill,
 	})
 
@@ -520,8 +472,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			})
 	})
 
-	// The two overlay layers: the tab strip (content) and the dialog above
-	// it. Same element type, so one variadic combine carries both.
 	overlays := rx.CombineLatest(tabsObs, lvpDialog)
 	chords := ChordAreas(post)
 
@@ -539,46 +489,29 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 				// tooltip below is placed in; each layer between here and
 				// a tooltip moves it by the offset it places its child at.
 				gtx = shell.WithAvailableRoom(gtx, image.Rectangle{Max: size})
-				// The page stands on the window's own plane, which
-				// BackdropLayer paints under it.
 				gtx = typeset.WithFill(gtx, pageFill(n.First.platform))
 				for _, c := range chords {
 					c(gtx)
 				}
 				content(gtx)
-				// The dialog and its scrim lie over the whole window,
-				// strip included — a scrim with a hole isolates nothing.
+				// The dialog and its scrim lie over the whole window, strip included: a
+				// scrim with a hole isolates nothing.
 				dialog(gtx)
 				return layout.Dimensions{Size: size}
 			}
 		})
 }
 
-// topInset is the height of the native title-bar strip the window caps off
-// the top of the page. A test replaces it to lay the window out under a strip,
-// because the strip measures 0 with no native window.
+// A test replaces it to lay the window out under a strip, because the strip
+// measures 0 with no native window.
 var topInset = desktop.TopInset
 
-// postMessage is the window's sink for a control's message: the message
-// reaches the loop as this frame's message op.
 func postMessage(gtx layout.Context, msg mvu.Message) {
 	mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 }
 
-// pageFill is the fill the page stands on, for the scheme being drawn: the
-// window's own plane, which [BackdropLayer] paints under everything.
 func pageFill(c tokens.PlatformColors) color.NRGBA { return PaletteFrom(c).Backdrop }
 
-// Page lays the whole window: the header band, the tab strip with its
-// content pane taking the remaining height, and the notice line under it.
-//
-// The header and the tab strip are inset by the page's Padding. The tab's
-// content runs to the window's bottom edge when no notice is shown, with
-// the page's bottom Padding inside it (see [pageFoot]); a notice line is
-// drawn below the content with the bottom Padding under it. A list-shaped
-// tab's column runs further, to the window's leading and trailing edges
-// (see [pageColumn]).
-//
 // The flex lays the header and the gap out before the tab strip and places
 // the strip under them, so the strip's offset is their depth, known by the
 // time the strip is laid out; the strip is given the available room moved
@@ -612,8 +545,7 @@ func Page(t themed, m Model, slots slotSet, tabsW layout.Widget) layout.Widget {
 	}
 }
 
-// pageFoot is the page's bottom Padding that is inside the tab's content:
-// the whole Padding when the content runs to the window's bottom edge, none
+// The whole Padding when the content runs to the window's bottom edge, none
 // when a notice line is drawn below the content with the Padding under it.
 func pageFoot(m Model) unit.Dp {
 	if m.Notice != "" {
@@ -622,10 +554,7 @@ func pageFoot(m Model) unit.Dp {
 	return Padding
 }
 
-// pageColumn lays w as the page's column: the tab's content frame widened by
-// the page's Padding on both sides, so that it runs to the window's leading
-// and trailing edges. w puts the Padding inside the column itself, and the
-// bar of a column that scrolls is drawn at the window's trailing edge.
+// w puts the page's Padding inside the column itself.
 func pageColumn(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -639,9 +568,6 @@ func pageColumn(w layout.Widget) layout.Widget {
 	}
 }
 
-// monitorContent is the Monitor tab: the readout block, centered in the tab's
-// content on the stat line's width, with the history charts spanning the full
-// width underneath.
 func monitorContent(load func() (pageState, bool), hov *hoverState) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		st, ok := load()
@@ -654,13 +580,10 @@ func monitorContent(load func() (pageState, bool), hov *hoverState) layout.Widge
 	}
 }
 
-// monitorPane is the Monitor tab inside the page's bottom Padding.
 func monitorPane(st pageState, hov *hoverState) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		t, m, slots := st.t, st.m, st.slots
 		if !m.HaveR {
-			// The empty state takes the tab's whole content frame, the
-			// frame the readouts would occupy, and centres in it.
 			return shell.EmptyState(gtx, t.typ.Shaper, t.platform, t.typography,
 				pageFill(t.platform), monitorEmptyState(m, slots))
 		}
@@ -675,33 +598,17 @@ func monitorPane(st pageState, hov *hoverState) layout.Widget {
 	}
 }
 
-// listContent adapts a row builder into a scrolling tab Content slot: the
-// rows flow through a list whose scroll state the caller keeps at
-// subscription scope, with the window's bar drawn at its trailing edge.
+// build returns a head and the rows. The head is drawn above the list at
+// the column's full width and does not scroll; only the rows scroll. foot
+// gives the padding below the last row.
 //
-// The list is laid out as the page's column ([pageColumn]), which runs to
-// the window's leading and trailing edges. The builder returns a head and
-// the rows. The head is drawn above the list at the column's full width and
-// does not scroll; the lane starts under it, and only the rows scroll. The
-// list is the region that scrolls and takes the rest of the column: the
-// page's Padding and the tab's 4 dp padding are inside it, around each row
-// at the sides, below the last row (foot answers how much) and above the
-// first row when there is no head, so the bar is drawn at the window's
-// trailing edge and never inset by the padding. The anchor is what
-// [list.AnchorFor] returns for the bar: at Always the bar has a lane of its
-// own and the rows stop short of it, otherwise it lies over the rows'
-// trailing edge.
-//
-// When build returns heights, heights[i] is the height row i is laid out at,
-// and the list reads the content's length from them before it lays a row
-// out. A build that returns nil heights leaves the list to record the rows'
-// heights as it lays them out.
+// When build returns heights, heights[i] is the height row i is laid out
+// at, and the list reads the content's length from them before it lays a
+// row out. A build that returns nil heights leaves the list to record the
+// rows' heights as it lays them out.
 //
 // While the tab's content is arriving, arriving returns the application's
-// own sentence for it. The tab draws the platform's indeterminate indicator
-// above the sentence, centred both ways as one group in the frame the list
-// would occupy, and never as a row of the list. A list with no rows draws
-// no bar, so the frame takes no lane. Both are removed when arriving returns "".
+// own sentence for it, and "" once it has arrived.
 func listContent(load func() (pageState, bool), state *list.State, foot func(Model) unit.Dp, arriving func(Model) string, build func(themed, Model, slotSet) (head, rows []layout.Widget, heights []unit.Dp)) layout.Widget {
 	return pageColumn(func(gtx layout.Context) layout.Dimensions {
 		st, ok := load()
@@ -775,12 +682,6 @@ func listContent(load func() (pageState, bool), state *list.State, foot func(Mod
 	})
 }
 
-// powerButton is the header's output toggle: the power symbol, lit in the
-// accent colour while the output is on, emitting ToggleOutput on click. The
-// clickable lives at subscription scope; state and colours arrive through
-// the frame-time snapshot. Affordance is the standard recipe: a pointer
-// cursor over the target, the platform's hover and press overlays in a
-// circle, and padding that grows the hit area past the symbol.
 func powerButton(load func() (pageState, bool), click *widget.Clickable) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		st, ok := load()
@@ -800,10 +701,9 @@ func powerButton(load func() (pageState, bool), click *widget.Clickable) layout.
 			if over := pointerFill(st.t.palette, click); over != (color.NRGBA{}) {
 				paint.FillShape(gtx.Ops, over, clip.UniformRRect(box, total/2).Op(gtx.Ops))
 			}
-			// The content is replayed inside the Clickable's own clip
-			// area, so a bare Add binds the cursor to exactly that area —
-			// the same mechanism the library buttons use. A second nested
-			// input area here would occlude the clickable underneath it.
+			// The content is replayed inside the Clickable's own clip area, so a bare
+			// Add binds the cursor to exactly that area. A second nested input area
+			// here would occlude the clickable underneath it.
 			pointershape.Over(gtx.Ops, box, pointer.CursorPointer)
 			tr := op.Offset(image.Pt(pad, pad)).Push(gtx.Ops)
 			icon := st.t.ic.PowerOff
@@ -819,10 +719,6 @@ func powerButton(load func() (pageState, bool), click *widget.Clickable) layout.
 	}
 }
 
-// switchWidget is a toggle switch for one boolean setting: a pill track
-// with a knob, the accent when on and the platform's separator when off,
-// emitting SetSwitch with the flipped value on click. Same affordance recipe
-// as the power button.
 func switchWidget(load func() (pageState, bool), click *widget.Clickable, s Switch) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		st, ok := load()
@@ -858,14 +754,10 @@ func switchWidget(load func() (pageState, bool), click *widget.Clickable, s Swit
 	}
 }
 
-// headerRow is the band both tabs share: the title with the connection
-// status right under it on the left, the output cluster — the mini
-// bolt+ON/OFF state block and the power toggle — on the right. While a
-// protection is tripped, the trip badge overlays the row centered on the
-// WINDOW (not the leftover space between the side blocks), and the way out
-// stands right under it, centered the same way: the recovery hint for LVP —
-// which heals itself and takes no Clear — or the Clear button for the trips
-// that latch.
+// While a protection is tripped, the trip badge is centred on the WINDOW,
+// not the space between the side blocks, and the way out stands under it:
+// the recovery hint for LVP, which heals itself and takes no Clear, or the
+// Clear button for the trips that latch.
 func headerRow(t themed, m Model, slots slotSet) layout.Widget {
 	statusCol := t.palette.SecondaryLabel
 	if !m.Online {
@@ -925,10 +817,6 @@ func headerRow(t themed, m Model, slots slotSet) layout.Widget {
 	}
 }
 
-// monitorEmptyState is the Monitor tab before the first reading. While no
-// device is reachable and the demo is not running, the line says so, the
-// connection status says why, and the demo is the action offered; once a
-// device or the demo answers, the tab waits for its first reading.
 func monitorEmptyState(m Model, slots slotSet) shell.EmptyStateProps {
 	if !m.Online && !m.Demo {
 		// No description: the header's status line already shows the
@@ -941,11 +829,6 @@ func monitorEmptyState(m Model, slots slotSet) shell.EmptyStateProps {
 	return shell.EmptyStateProps{Line: "Waiting for the first reading…"}
 }
 
-// monitorBlock is the live readout block: one column as wide as the stat
-// line (input, temperature, charge, energy, on-time), centered in the tab's
-// content. The active-preset badge and the Set button share the top line at
-// the column's edges, the three readouts stand on the device's own pane
-// beneath it at their natural width, and the stat line closes the block.
 func monitorBlock(t themed, m Model, slots slotSet) layout.Widget {
 	p, typ := t.palette, t.typ
 	r := m.R
@@ -979,8 +862,6 @@ func monitorBlock(t themed, m Model, slots slotSet) layout.Widget {
 	active := activeGroup(m)
 
 	return func(gtx layout.Context) layout.Dimensions {
-		// The stat line at its natural width sets the column; it is
-		// recorded once here and replayed in place below.
 		macro := op.Record(gtx.Ops)
 		sgtx := gtx
 		sgtx.Constraints.Min.X = 0
@@ -1016,18 +897,15 @@ func monitorBlock(t themed, m Model, slots slotSet) layout.Widget {
 				centered(voltRow(t, r)),
 				centered(ampRow(t, r)),
 				centered(wattRow(t, r)),
-				// The boxes stand exactly where the two-line table they
-				// replace stood: the hairline that fenced the table off and
-				// the two margins around it collapse into this one gap,
-				// because a box's own rim does the fencing. The pane keeps
-				// its height and nothing below it moves.
+				// A box's own rim does the fencing, so this one gap takes the place of a
+				// hairline and the two margins around it. The pane keeps its height and
+				// nothing below it moves.
 				vspace(47),
 				setLimitBoxes(t, setLimitLines(m)),
 				vspace(12))),
 			vgap(14),
 			layout.Rigid(statW),
 		}
-		// Centered in the pane at the column's width.
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		return layout.N.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = col
@@ -1037,9 +915,6 @@ func monitorBlock(t themed, m Model, slots slotSet) layout.Widget {
 	}
 }
 
-// presetsArriving is the Presets tab's sentence while the memory slots are
-// being read, and "" once they have arrived. The ellipsis is the
-// platform's mark of a task under way, as in the Monitor tab's waiting line.
 func presetsArriving(m Model) string {
 	if m.HavePresets {
 		return ""
@@ -1047,8 +922,6 @@ func presetsArriving(m Model) string {
 	return "Reading the memory slots…"
 }
 
-// deviceArriving is the Device tab's sentence while the device settings are
-// being read, and "" once they have arrived.
 func deviceArriving(m Model) string {
 	if m.HaveD {
 		return ""
@@ -1056,10 +929,6 @@ func deviceArriving(m Model) string {
 	return "Reading the device settings…"
 }
 
-// presetsRows is the memory screen: the nine stored profiles with Edit and
-// Recall, or — while one is open — its editor with every field. The list of
-// slots returns its heading, the line under it and the column heads as the
-// head, which is drawn above the region that scrolls; the slots are the rows.
 func presetsRows(t themed, m Model, slots slotSet, hc hintCells) (head, rows []layout.Widget, heights []unit.Dp) {
 	p, typ := t.palette, t.typ
 	if !m.HavePresets {
@@ -1073,10 +942,8 @@ func presetsRows(t themed, m Model, slots slotSet, hc hintCells) (head, rows []l
 			textLine(typ, typ.Small, p.SecondaryLabel, "Blank keeps the stored value. Return writes whole group, leaving the tab cancels, Save writes and returns."),
 			vspace(10),
 		}
-		// Two columns filled row by row — Tab follows layout order, so it
-		// walks the fields in reading order — with the input cutoff and
-		// the power-on switch on lines of their own: the setpoints, then
-		// LVP, then the output protections and budgets, then POn.
+		// Two columns filled row by row: Tab follows layout order, so it walks the
+		// fields in reading order.
 		cell := func(f Field) layout.Widget {
 			key := f.spec().Key
 			return hc.wrap("p."+key, slots,
@@ -1105,7 +972,6 @@ func presetsRows(t themed, m Model, slots slotSet, hc hintCells) (head, rows []l
 		rows = append(rows, gridRows(presetColWidth, left, right)...)
 		rows = append(rows,
 			vspace(10),
-			// Save is right-aligned to the grid, not the window.
 			fixed(2*presetColWidth+compactGap, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
 					layout.Flexed(1, spacer),
@@ -1125,8 +991,7 @@ func presetsRows(t themed, m Model, slots slotSet, hc hintCells) (head, rows []l
 		textLine(typ, typ.Table, p.SecondaryLabel, presetTableHeader),
 		vspace(3),
 	}
-	// Each slot row holds push buttons, so it is a content list row. Each
-	// row and each gap is laid out at its own height, so the heights the
+	// Each row and each gap is laid out at its own height, so the heights the
 	// list reads are the heights drawn.
 	add := func(h unit.Dp, w layout.Widget) {
 		rows = append(rows, exactHeight(h, w))
@@ -1137,7 +1002,7 @@ func presetsRows(t themed, m Model, slots slotSet, hc hintCells) (head, rows []l
 		txt := presetTableRow(n, m.Presets[n])
 		col := p.Label
 		if n == activeGroup(m) {
-			col = p.Accent // the active profile
+			col = p.Accent
 		}
 		edit, recall := slots.get(fmt.Sprintf("edit.%d", n)), slots.get(fmt.Sprintf("recall.%d", n))
 		add(slotH, func(gtx layout.Context) layout.Dimensions {
@@ -1154,8 +1019,6 @@ func presetsRows(t themed, m Model, slots slotSet, hc hintCells) (head, rows []l
 	return head, rows, heights
 }
 
-// presetTableHeader and presetTableRow lay one memory group out as a
-// table row: every field, fixed columns, the compact mono face.
 const presetTableHeader = "M    V      A   LVP   OVP   OCP   OPP  °C  h:mm    Ah     Wh  PWR"
 
 func presetTableRow(n int, p Preset) string {
@@ -1168,9 +1031,6 @@ func presetTableRow(n int, p Preset) string {
 		p.Value(FOAH), p.Value(FOWH), pwr)
 }
 
-// deviceRows is the Device tab: the device-wide settings as a two-column
-// grid in the pane's own names — input and charging on the left, pane
-// behaviour on the right — each numeric cell with its own Set.
 func deviceRows(t themed, m Model, slots slotSet, hc hintCells) []layout.Widget {
 	p, typ := t.palette, t.typ
 	if !m.HaveD {
@@ -1204,11 +1064,8 @@ func deviceRows(t themed, m Model, slots slotSet, hc hintCells) []layout.Widget 
 	return append(rows, vspace(8))
 }
 
-// hints are the explanations behind every settings cell, keyed by the
-// control's slot key — what the pane's terse name stands for and what
-// the value does.
+// Keyed by the control's slot key.
 var hints = map[string]string{
-	// Memory group fields.
 	"vset":    "Voltage setpoint — the output voltage held in CV mode",
 	"iset":    "Current limit — the output current held in CC mode",
 	"lvp":     "Low-voltage protection — output off when the input falls below this",
@@ -1222,7 +1079,6 @@ var hints = map[string]string{
 	"owh":     "Energy limit — output off once this many Wh have been delivered; 0 = off",
 	"sw.pini": "Power-on state — whether the output comes on by itself at power-up while this preset is active",
 	"sw.ini":  "Power-on state — whether the output comes on by itself at power-up",
-	// Device-wide settings.
 	"sw.mppt": "MPPT — solar tracking: holds the input at a share of the solar array's open-circuit voltage",
 	"mppt":    "MPPT set point — the share of open-circuit voltage to hold the input at",
 	"batcut":  "Battery-full cutoff — output off once charge current drops below this; 0 = off",
@@ -1235,21 +1091,14 @@ var hints = map[string]string{
 	"sleep":   "Screen sleep — blank the display after this many minutes; 0 = never",
 }
 
-// linkStatus is the Device footer's text: the link's status only.
 func linkStatus() string {
 	return fmt.Sprintf("Link: %d baud, Modbus address %d", baudRate, slaveAddr)
 }
 
-// deviceFooter is the Device tab's footer of status text: the link's status.
 func deviceFooter(t themed, m Model) layout.Widget {
 	return statusFooter(t.typ, t.palette.SecondaryLabel, linkStatus())
 }
 
-// statusFooter draws a footer of status text at the platform's status bar's
-// measures: StatusFooterHeight tall under the seam the region above draws,
-// the text centred on the column's middle, its baseline StatusFooterBaseline under
-// the footer's top, in the Status style and col. The page's own fill shows
-// through, as the status bar's fill is the content's fill.
 func statusFooter(typ Type, col color.NRGBA, txt string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		w := gtx.Constraints.Max.X
@@ -1264,8 +1113,8 @@ func statusFooter(typ Type, col color.NRGBA, txt string) layout.Widget {
 	}
 }
 
-// firstAscent is the ascent of txt's first line in style, in pixels rounded
-// up as textdraw.FillText places the first baseline under a rectangle's top.
+// In pixels, rounded up as textdraw.FillText places the first baseline
+// under a rectangle's top.
 func firstAscent(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, txt string) int {
 	shaper.LayoutString(text.Parameters{
 		Font:      style.Font,
@@ -1284,14 +1133,6 @@ func firstAscent(gtx layout.Context, shaper *text.Shaper, style textdraw.TextSty
 	return asc
 }
 
-// deviceContent is the Device tab: the scrolling settings grid with the
-// status footer pinned beneath it.
-//
-// The grid's foot against the footer is a seam: the grid is clipped at its
-// foot, and the grid draws the hairline in its last pixel row, the status
-// bar's measured seam across the page's column from the window's leading
-// edge to its trailing edge. The rows are clipped above the hairline, so a partly
-// scrolled row ends against the line. The footer draws none.
 func deviceContent(load func() (pageState, bool), state *list.State) layout.Widget {
 	// The footer is below the list and is the page's foot: its own height
 	// gives the room under its text, so the page's bottom Padding is not
@@ -1321,10 +1162,6 @@ func deviceContent(load func() (pageState, bool), state *list.State) layout.Widg
 	}
 }
 
-// seamAtFoot lays the page's column w out clipped at its foot and draws the
-// status footer's seam, [tokens.PlatformColors.StatusFooterSeam], in its
-// last pixel row, across the column from the window's leading edge to its
-// trailing edge. The rows are clipped above the hairline.
 func seamAtFoot(c tokens.PlatformColors, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -1339,8 +1176,7 @@ func seamAtFoot(c tokens.PlatformColors, w layout.Widget) layout.Widget {
 	}
 }
 
-// gridRows pairs two equal-length columns of cells into rows of the
-// compact grid.
+// left and right are of equal length.
 func gridRows(colW unit.Dp, left, right []layout.Widget) []layout.Widget {
 	rows := []layout.Widget{}
 	for i := range left {
@@ -1363,28 +1199,21 @@ func gridRows(colW unit.Dp, left, right []layout.Widget) []layout.Widget {
 	return rows
 }
 
-// The compact grid's cell geometry: label, field (with its Set on the
-// Device tab), and a fixed value column, so the grid's right edge is the
-// values' right edge and the Save button can align to it.
+// The value column is fixed, so the grid's right edge is the values' right
+// edge and the Save button can align to it.
 const (
 	compactLabelWidth unit.Dp = 64
 	compactValueWidth unit.Dp = 80
 	compactGap        unit.Dp = 16
-	// The preset editor's column: label + 120 field + 10 + value.
-	presetColWidth = compactLabelWidth + 120 + 10 + compactValueWidth
-	// The Device tab's column: label + 104 field + 6 + 56 Set + 10 + value.
-	deviceColWidth = compactLabelWidth + 104 + 6 + 56 + 10 + compactValueWidth
+	presetColWidth            = compactLabelWidth + 120 + 10 + compactValueWidth
+	deviceColWidth            = compactLabelWidth + 104 + 6 + 56 + 10 + compactValueWidth
 )
 
-// compactField is one cell of the preset editor grid: the device's own
-// name for the field, the text field, and the stored value beside it.
 func compactField(t themed, f Field, current float64, field layout.Widget) layout.Widget {
 	spec := f.spec()
 	return compactCell(t, textLine(t.typ, t.typ.Body, t.palette.Label, spec.Short), fmt.Sprintf(spec.Format, current), field, nil)
 }
 
-// compactCell is one grid cell: short label, text field, an optional Set
-// that applies it, and the current value.
 func compactCell(t themed, label layout.Widget, current string, field, apply layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{
@@ -1404,7 +1233,6 @@ func compactCell(t themed, label layout.Widget, current string, field, apply lay
 	}
 }
 
-// compactSwitch is the grid's switch cell, same columns as compactField.
 func compactSwitch(t themed, label layout.Widget, on bool, sw layout.Widget) layout.Widget {
 	state := "off"
 	if on {
@@ -1420,8 +1248,6 @@ func compactSwitch(t themed, label layout.Widget, on bool, sw layout.Widget) lay
 	}
 }
 
-// fieldRow is one labelled control line: caption, text field, an optional
-// Set button, and the device's current value.
 func fieldRow(t themed, label, current string, field, apply layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		children := []layout.FlexChild{
@@ -1437,7 +1263,6 @@ func fieldRow(t themed, label, current string, field, apply layout.Widget) layou
 	}
 }
 
-// switchRow is one labelled toggle line: caption, the switch, its state.
 func switchRow(t themed, label string, on bool, sw layout.Widget) layout.Widget {
 	state := "off"
 	if on {
@@ -1453,8 +1278,6 @@ func switchRow(t themed, label string, on bool, sw layout.Widget) layout.Widget 
 	}
 }
 
-// statItem is one dashboard stat: a symbol beside its value — the icon
-// carries the meaning, no caption.
 func statItem(typ Type, icon layout.Widget, value string, valCol color.NRGBA, gap unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
@@ -1465,7 +1288,6 @@ func statItem(typ Type, icon layout.Widget, value string, valCol color.NRGBA, ga
 	}
 }
 
-// textLine draws one line of text at its natural size.
 func textLine(typ Type, style textdraw.TextStyle, col color.NRGBA, txt string) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		sz := textdraw.MeasureText(gtx, typ.Shaper, style, txt)
@@ -1476,12 +1298,8 @@ func textLine(typ Type, style textdraw.TextStyle, col color.NRGBA, txt string) l
 	}
 }
 
-// demoTooltip is the demo button's tooltip text: the demo runs until the
-// application quits.
 const demoTooltip = "Shows demo readings until you quit"
 
-// fixed pins a child to a width in dp (clamped to the space available), so
-// fill-width components sit in columns.
 func fixed(dp unit.Dp, w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		width := min(gtx.Dp(dp), gtx.Constraints.Max.X)
@@ -1497,8 +1315,7 @@ func spacer(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, 0)}
 }
 
-// exactHeight lays w out exactly h tall, so the row's height is h whatever w
-// draws. A nil w is a gap h tall.
+// A nil w is a gap h tall.
 func exactHeight(h unit.Dp, w layout.Widget) layout.Widget {
 	if w == nil {
 		return vspace(h)
@@ -1512,7 +1329,6 @@ func exactHeight(h unit.Dp, w layout.Widget) layout.Widget {
 	}
 }
 
-// vspace is a vertical gap as a plain layout.Widget, for list rows.
 func vspace(dp unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{Size: image.Pt(0, gtx.Dp(dp))}

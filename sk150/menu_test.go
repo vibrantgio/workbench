@@ -16,11 +16,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// menuFrameSize is the size of the frame the chord tests lay out, at one
-// pixel per dp.
+// In pixels, at one pixel per dp.
 var menuFrameSize = image.Pt(400, 300)
 
-// driveFrame lays one frame of w out through r at size.
 func driveFrame(w layout.Widget, size image.Point, ops *op.Ops, r *gioinput.Router) {
 	ops.Reset()
 	w(layout.Context{
@@ -32,8 +30,6 @@ func driveFrame(w layout.Widget, size image.Point, ops *op.Ops, r *gioinput.Rout
 	r.Frame(ops)
 }
 
-// postedByChord drives the key areas ChordAreas builds and returns every
-// message they post for one press of name with the modifiers mods.
 func postedByChord(t *testing.T, name key.Name, mods key.Modifiers) []mvu.Message {
 	t.Helper()
 	var posted []mvu.Message
@@ -52,16 +48,11 @@ func postedByChord(t *testing.T, name key.Name, mods key.Modifiers) []mvu.Messag
 	return posted
 }
 
-// menuWant is one item the bar must hold.
 type menuWant struct {
 	menu, title, key string
 	msg              mvu.Message
 }
 
-// The bar holds, in this order: File with Save on Command-S and the header's
-// and the notices' acts; Edit with the Monitor's Set and each preset row's
-// Recall and Edit; View with the three tabs. Each item posts the message of
-// its control.
 func TestTheBarHoldsTheWindowsActions(t *testing.T) {
 	want := []menuWant{
 		{"File", "Save", "s", SavePreset{}},
@@ -94,8 +85,6 @@ func TestTheBarHoldsTheWindowsActions(t *testing.T) {
 	}
 }
 
-// Each item with a key equivalent posts the same message as the chord the
-// window lays out for that key. The bare key posts nothing.
 func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	chords := 0
 	for _, item := range MenuItems() {
@@ -117,7 +106,6 @@ func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	}
 }
 
-// SavePreset counts a request only while the editor is open.
 func TestSavePresetCountsOnlyWithTheEditorOpen(t *testing.T) {
 	m := goldenModel()
 	if got, _ := Update(m, SavePreset{}); got.Saves != 0 {
@@ -129,8 +117,6 @@ func TestSavePresetCountsOnlyWithTheEditorOpen(t *testing.T) {
 	}
 }
 
-// Edit on a preset opens the editor on the Presets tab from every tab, so
-// the item works where the row's button is not drawn.
 func TestEditPresetOpensTheEditorOnThePresetsTab(t *testing.T) {
 	m := goldenModel()
 	got, _ := Update(m, EditPreset{N: 4})
@@ -139,9 +125,6 @@ func TestEditPresetOpensTheEditorOnThePresetsTab(t *testing.T) {
 	}
 }
 
-// postedByEditor lays out the window with the editor open on preset 2 and
-// the Save count at saves, and returns the SavePresetEdit messages the frame
-// posts.
 func postedByEditor(t *testing.T, saves int) []SavePresetEdit {
 	t.Helper()
 	m := goldenModel()
@@ -161,8 +144,6 @@ func postedByEditor(t *testing.T, saves int) []SavePresetEdit {
 	return posted
 }
 
-// The editor's Save button saves the open preset on the first frame after
-// the Save count changes, as a press of the button does, and not before.
 func TestTheSaveButtonAnswersTheSaveCount(t *testing.T) {
 	if got := postedByEditor(t, 0); len(got) != 0 {
 		t.Errorf("with no Save request the frame posts %+v", got)

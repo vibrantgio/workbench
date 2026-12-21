@@ -15,17 +15,13 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// TestPresetsThumbTravelsByTheMeasuredRule scrolls the Presets tab at Always
-// by 10 px a step to its end, in both schemes, in a frame shorter than its
-// slots.
-//
 // The platform's thumb moves by the measured rule: its offset is the thumb's
 // length × the distance scrolled ÷ the visible height, and its length does
-// not change while the content scrolls. At the end of the content the
-// thumb's bottom is at the track's bottom. The slots and the spacers between
+// not change while the content scrolls. The slots and the spacers between
 // them differ in height, so a bar that sizes the content from the rows in
 // view breaks the rule.
 func TestPresetsThumbTravelsByTheMeasuredRule(t *testing.T) {
+	// The frame is shorter than the Presets tab's slots.
 	size := image.Pt(int(winW), 300)
 	const step = 10
 	for _, tc := range schemes {
@@ -59,10 +55,9 @@ func TestPresetsThumbTravelsByTheMeasuredRule(t *testing.T) {
 			pad := int(bar.TrackPadding)
 			x := size.X - int(bar.Width())/2
 			fill := pageFill(tc.c)
-			// thumb returns the thumb's top and bottom down the lane's
-			// middle column: the lines drawn at least half as far from the
-			// fill as the line drawn farthest from it. The track is drawn
-			// at a low coverage, so only the thumb passes.
+			// A line counts when it is drawn at least half as far from the fill as the
+			// line drawn farthest from it. The track is drawn at a low coverage, so
+			// only the thumb passes.
 			thumb := func(img *image.RGBA) (top, bot int) {
 				dist := make([]int, size.Y)
 				most := 0

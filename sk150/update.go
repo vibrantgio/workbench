@@ -13,53 +13,40 @@ import (
 const (
 	pollInterval = 400 * time.Millisecond
 
-	// The chart history window: samples older than historyKeep fall off,
-	// and the buffer never exceeds historyCap regardless of clock jumps.
+	// The buffer never exceeds historyCap regardless of clock jumps.
 	historyKeep = 15 * time.Minute
 	historyCap  = 2400
 )
 
-// startScreen is the tab the app opens on; startDemo starts against the
-// simulator instead of the hardware. Both may be set by main.go from the
-// command line.
+// main.go may set both from the command line.
 var (
 	startScreen     = "monitor"
 	startDemo       = false
 	startEditPreset = noEdit
 )
 
-// noEdit is the EditPreset value while no memory group is open.
 const noEdit = -1
 
-// isGroup reports whether n names one of the ten memory groups M0..M9.
 func isGroup(n int) bool { return n >= 0 && n <= 9 }
 
-// Init seeds the model and starts the connect attempt.
 func Init() (Model, mvu.Command) {
 	return Model{Screen: startScreen, Demo: startDemo, EditPreset: startEditPreset, Status: "connecting…"}, connectCmd(0)
 }
 
-// statusOnline is the header line for a healthy link.
 func statusOnline(m Model) string {
-	// Kept short: the header centers the trip badge in the space after the
-	// title block, and a long status line would push that centre off.
 	if m.Demo {
 		return "demo mode"
 	}
 	return "online"
 }
 
-// Update folds messages into the next model. The poll loop is a
-// self-scheduling command chain: Connected starts it, every Polled returns
-// the next poll. Writes run as their own commands; the device client's mutex
-// serialises them against the chain.
+// Writes run as their own commands; the device client's mutex serialises
+// them against the poll chain.
 func Update(m Model, message mvu.Message) (Model, mvu.Command) {
 	switch msg := message.(type) {
 	case SetScreen:
-		// Leaving the preset editor by any route cancels it, so the
-		// Presets tab always opens on the list of memory slots. The
-		// editor is reached only from Edit on a slot or Set on the
-		// Monitor.
+		// Leaving the preset editor by any route cancels it, so the Presets tab
+		// always opens on the list of memory slots.
 		if m.EditPreset != noEdit {
 			m.EditPreset = noEdit
 			m.EditClears++ // cancelled: drop what was typed
@@ -88,9 +75,8 @@ func Update(m Model, message mvu.Message) (Model, mvu.Command) {
 		m.Online = true
 		m.Status = statusOnline(m)
 		m.PollCount++
-		// Slow refresh of what the pane can change behind the app's back:
-		// the active profile and device block every ~4 s, all presets
-		// every ~16 s (ten reads — kept rare to leave the bus to polling).
+		// Slow refresh of what the pane can change behind the app's back. All
+		// presets are ten reads, kept rare to leave the bus to polling.
 		cmds := []mvu.Command{pollCmd(pollInterval)}
 		if m.PollCount%10 == 0 {
 			cmds = append(cmds, readSettingsCmd(), readDeviceSettingsCmd())
@@ -166,9 +152,8 @@ func Update(m Model, message mvu.Message) (Model, mvu.Command) {
 		if m.Demo {
 			return m, mvu.DoNothing()
 		}
-		// Swap the bus to the simulator in the command world; the pending
-		// connect retry (always armed while offline) then finds it within
-		// two seconds and starts the normal chains against it.
+		// The pending connect retry (always armed while offline) finds the
+		// simulator within two seconds and starts the normal chains against it.
 		m.Demo = true
 		m.Status = "starting demo…"
 		return m, mvu.Do(func() (mvu.Message, error) {
@@ -316,8 +301,7 @@ func Update(m Model, message mvu.Message) (Model, mvu.Command) {
 	}
 }
 
-// activeGroup is the data group the unit is running on — the live profile
-// — as last read from register 0x1D (group 0 until the device block lands).
+// As last read from register 0x1D; group 0 until the device block lands.
 func activeGroup(m Model) int {
 	if m.HaveD && isGroup(m.D.Group) {
 		return m.D.Group
@@ -325,8 +309,6 @@ func activeGroup(m Model) int {
 	return 0
 }
 
-// switchTarget maps a boolean setting to its register and the blocks a
-// write invalidates.
 func switchTarget(s Switch, m Model) (reg uint16, fl wflags, label string, ok bool) {
 	label = switchSpecs[s].Label
 	switch s {
@@ -370,9 +352,8 @@ func scaled(v, scale float64) uint16 {
 	return uint16(math.Round(v * scale))
 }
 
-// appendSample appends one point and trims the window, pure: it drops
-// samples older than historyKeep relative to the NEWEST sample (never the
-// wall clock) and caps the length.
+// Pure: it drops samples older than historyKeep relative to the NEWEST
+// sample, never the wall clock.
 func appendSample(hist []Sample, s Sample) []Sample {
 	next := make([]Sample, len(hist), len(hist)+1)
 	copy(next, hist)
@@ -388,7 +369,7 @@ func appendSample(hist []Sample, s Sample) []Sample {
 	return next[cut:]
 }
 
-// wflags says which blocks a write invalidates, so Written can re-read them.
+// Says which blocks a write invalidates, so Written can re-read them.
 type wflags struct {
 	settings, presets, device bool
 }

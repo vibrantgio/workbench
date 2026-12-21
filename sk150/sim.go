@@ -1,24 +1,13 @@
 package main
 
-// The demo-mode device: a simulated SK150 behind the same Bus surface as
-// the hardware. It keeps the memory groups and device settings as RAW
-// registers and decodes them like the real client does, so whatever the
-// app writes is read back exactly — including the fields it has just
-// learned. On top: enough physics to make every screen worth looking at (a
-// breathing load that crosses CV/CC on its own, temperature that follows
-// dissipation, accumulating counters) and the unit's own habits (LVP
-// re-trips while the condition persists and heals itself — output back on —
-// once it passes, V-SET above OVP trips instead of
-// clamping, a recall drops the output, the charge/energy/time/temperature
-// limits trip, a battery-full cutoff ends the charge, constant-power mode
-// caps the load).
-
 import (
 	"math"
 	"sync"
 	"time"
 )
 
+// The groups and the device settings are kept as raw registers and decoded
+// like the real client does, so whatever the app writes is read back exactly.
 type simDevice struct {
 	mu     sync.Mutex
 	last   time.Time
@@ -54,10 +43,8 @@ func newSimDevice() *simDevice {
 	return s
 }
 
-// active is the data group in force — the live profile, like the firmware.
 func (s *simDevice) active() int { return int(s.dev[regExtract-deviceBlockOff]) % 10 }
 
-// live is the active group's profile with the working setpoints in place.
 func (s *simDevice) live() Preset {
 	p := decodePreset(s.groups[s.active()][:])
 	p.VSet, p.ISet = float64(s.vset)/100, float64(s.iset)/1000
@@ -65,7 +52,7 @@ func (s *simDevice) live() Preset {
 }
 func (s *simDevice) devSettings() DeviceSettings { return decodeDeviceSettings(s.dev[:]) }
 
-// step advances the simulation to now; callers hold s.mu.
+// Callers hold s.mu.
 func (s *simDevice) step() {
 	now := time.Now()
 	dt := now.Sub(s.last).Seconds()
