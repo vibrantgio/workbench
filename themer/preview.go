@@ -1,9 +1,3 @@
-// The preview: one Go source file, drawn as a fenced Go block is drawn in a
-// document, in the chosen code face and the chosen syntax highlighter style.
-//
-// The file holds every kind of token a syntax highlighter style sets, and the
-// characters a code face keeps apart. One line is wider than the box, so the
-// code scrolls across as well as down.
 package main
 
 import (
@@ -28,37 +22,36 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// PreviewSource is the Go file the preview shows. The file's extension keeps
-// the Go tool from compiling it.
+// The file's extension keeps the Go tool from compiling it. The file holds
+// every kind of token a syntax highlighter style sets and the characters a
+// code face keeps apart. One line is wider than the box, so the code scrolls
+// across as well as down.
 //
 //go:embed preview.go.txt
 var PreviewSource string
 
-// PreviewLabel heads the preview group and PreviewHint says what it shows.
 const (
 	PreviewLabel = "Preview"
 	PreviewHint  = "A Go file in the chosen code face and syntax highlighter style."
 )
 
-// CodePad is the space between the code and the block's edges, the padding a
-// fence has in a document.
+// It is the padding a fence has in a document.
 var CodePad = unit.Dp(tokens.Spacing.S3)
 
-// codeInf is the size the code is measured at on both axes: no line wraps and
-// no line is cut.
+// The code is measured at this size on both axes, so no line wraps and no line
+// is cut.
 const codeInf = 1e6
 
-// codeView is the preview's scroll position. The scroll area moves the code
-// across, and the view itself moves it down.
+// The scroll area moves the code across, and the view itself moves it down.
 type codeView struct {
 	across    scrollarea.State
 	down      gesture.Scroll
 	acrossBar scrollbar.State
 	downBar   scrollbar.State
-	// y is how far the viewport's top edge is into the code, in pixels,
-	// always within [0, maxY].
+	// y is how far the viewport's top edge is into the code, in pixels, always
+	// within [0, maxY].
 	y int
-	// content and viewport are the heights the most recent layout measured.
+	// They hold the heights that the most recent layout measured.
 	content, viewport int
 }
 
@@ -66,9 +59,6 @@ func (v *codeView) maxY() int { return max(v.content-v.viewport, 0) }
 
 func (v *codeView) setY(y int) { v.y = min(max(y, 0), v.maxY()) }
 
-// Preview draws the Go file in the whole box it is given. The box's fill is
-// the style's own background and its rim the style's code border, as a
-// fence's are; the text is the fence's spans in the code face.
 func Preview(view *codeView, block *markdown.CodeBlock, shaper *text.Shaper, st markdown.Style) layout.Widget {
 	spans := codeSpans(st, block)
 	codeStyle := paragraph.Style{Color: st.CodeColor, Size: st.CodeSize}
@@ -97,9 +87,6 @@ func Preview(view *codeView, block *markdown.CodeBlock, shaper *text.Shaper, st 
 	}
 }
 
-// layout shows code through a viewport of the size gtx gives, scrolled on
-// both axes. A bar that stands has a lane of its own at its edge while its
-// axis overflows; a bar that fades is drawn over the code.
 func (v *codeView) layout(gtx layout.Context, pad int, bar scrollbar.Style, code layout.Widget) {
 	size := gtx.Constraints.Max
 
@@ -152,10 +139,9 @@ func (v *codeView) layout(gtx layout.Context, pad int, bar scrollbar.Style, code
 	scrollarea.Style{}.Layout(agtx, &v.across, page)
 	area.Pop()
 
-	// Each bar runs along its edge of the viewport. A bar that fades is
-	// drawn over the code, so while both axes overflow each bar stops short
-	// of the corner by the other's width. A bar that stands has a lane, and
-	// the two lanes leave the corner clear.
+	// A bar that fades is drawn over the code, so while both axes overflow each
+	// bar stops short of the corner by the other's width. A bar that stands has
+	// a lane, and the two lanes leave the corner clear.
 	w := gtx.Dp(bar.Width())
 	overlay := list.AnchorFor(bar) == list.Overlay
 	if v.across.Overflows() {
@@ -191,10 +177,9 @@ func (v *codeView) layout(gtx layout.Context, pad int, bar scrollbar.Style, code
 	}
 }
 
-// codeSpans maps the block onto paragraph spans as the markdown package maps
-// a fence: the highlighter's runs in the code face, with a newline that opens
-// a run moved to the end of the run before it, or one plain run when the
-// highlighter returns nothing.
+// It maps the block as the markdown package maps a fence: a newline that opens
+// a run moves to the end of the run before it, and one plain run stands in
+// when the highlighter returns nothing.
 func codeSpans(st markdown.Style, cb *markdown.CodeBlock) []paragraph.SpanStyle {
 	if st.Highlight != nil {
 		if hl := st.Highlight(cb.Language, cb.Code); len(hl) > 0 {

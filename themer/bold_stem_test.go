@@ -18,10 +18,9 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// boldStemRow is one role drawn in Roboto Bold, in its text colour on its
-// fill, with the platform's stem as stored in px. The rows are from the
-// reference's section "What the stem measures for the semibold, bold and
-// monospaced faces". A row with no stem has no platform row to compare.
+// The platform's stem is as stored, in px, from the stored reference's
+// section "What the stem measures for the semibold, bold and monospaced
+// faces". A row with no stem has no platform row to compare.
 type boldStemRow struct {
 	name     string
 	role     tokens.TextStyle
@@ -37,25 +36,15 @@ func boldStemRows(set tokens.PlatformColors, dark bool) []boldStemRow {
 	small := boldStemRow{"Small section heading", typ.SmallSectionHeading, set.SecondaryLabel, set.SidebarMaterial, 1.52, true}
 	if dark {
 		section.stem = 1.99
-		// No stored capture holds bold text lighter than its fill whose
-		// weight is read. TextEdit's dark window title reads 2.08 px, and
-		// its weight is not read. So the dark Headline has no platform
-		// row, and it draws as shipped.
+		// No stored capture holds bold text lighter than its fill whose weight is
+		// read. So the dark Headline has no platform row, and it draws as shipped.
 		headline.stem, headline.hasStem = 0, false
 	}
 	return []boldStemRow{section, headline, small}
 }
 
-// TestTheBoldStemIsThePlatforms sets "Vibrant Gio" in each role that draws
-// Roboto Bold at four horizontal offsets, in its text colour on its fill,
-// and stores the lines. The text is told its fill. The mean stem of the
-// four lines is within 0.06 px of the platform's stem for the role's size
-// and weight. The Section heading and the Headline draw at weight 600 and
-// weight 700 in one face, and they meet two rows.
-//
-// Regenerate with:
-//
-//	go test ./ -run TestTheBoldStemIsThePlatforms -golden.update
+// The Section heading and the Headline draw at weight 600 and weight 700 in
+// one face, and they meet two rows.
 func TestTheBoldStemIsThePlatforms(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -90,8 +79,6 @@ func TestTheBoldStemIsThePlatforms(t *testing.T) {
 			for r, row := range rows {
 				fill := row.fill
 				top := stemLineH * r * len(stemOffsets)
-				// The text colour is the role's plateau: the pixel farthest
-				// from the fill in the role's first line.
 				plateau := fill.R
 				for y := top; y < top+stemLineH; y++ {
 					for x := 0; x < stemW; x++ {

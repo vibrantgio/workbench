@@ -1,6 +1,3 @@
-// The dialog a click on the theme colour's swatch opens. It says that an
-// image dropped on the window gives the window its colour.
-
 package main
 
 import (
@@ -22,28 +19,21 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// DialogTitle is the dialog's title, the name of the group whose swatch
-// opens it.
+// The title is the name of the group whose swatch opens the dialog.
 const DialogTitle = "Theme colour"
 
-// DialogText is the dialog's body text.
 const DialogText = "Drop an image on this window to take the theme colour from it."
 
-// closeDialog is the dialog's close, Escape and a click outside it: each one
-// sends [CloseDialog].
 func closeDialog(gtx layout.Context) {
 	mvu.MessageOp{Message: CloseDialog{}}.Add(gtx.Ops)
 }
 
-// DialogLayer is the dialog over the page. It is a dismissible dialog: a
-// close in its header, no footer, and Escape and a click outside it close it
-// too. Each of the three calls onClose.
+// Its close, Escape and a click outside it each call onClose.
 //
 // It is drawn through [WindowTheme], so it follows the scheme control with
 // the rest of the window. The drop zone is the page's, recorded under the
 // dialog, so a drop on the window still reaches the window while the dialog
-// is open. keys gives the keyboard back when the dialog closes; nil keys
-// leaves the keyboard where the dialog put it.
+// is open. A nil keys leaves the keyboard where the dialog put it.
 func DialogLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], keys *keyboardReturn, onClose func(gtx layout.Context)) rx.Observable[layout.Widget] {
 	win := WindowTheme(th, modelObs)
 	open := rx.Map(modelObs, func(m Model) bool { return m.DialogOpen })
@@ -81,10 +71,8 @@ func DialogLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], k
 		})
 }
 
-// DialogBody is the dialog's body: [DialogText] in the role the window's
-// rows use, wrapped to the width the dialog gives it. It is drawn in the
-// platform's Label on the dialog's fill, the colour its title uses: Text is full black
-// or white, and a body in it is more prominent than its title.
+// It is drawn in the platform's Label, the colour its title uses: Text is full
+// black or white, and a body in it is more prominent than its title.
 func DialogBody(c tokens.PlatformColors, role tokens.TextStyle, shaper *text.Shaper, st *paragraph.State) layout.Widget {
 	style := paragraph.FromTokens(c, role, c.WindowBackground)
 	style.Color = vgcolor.Flatten(c.Label, c.WindowBackground)
@@ -98,10 +86,9 @@ func DialogBody(c tokens.PlatformColors, role tokens.TextStyle, shaper *text.Sha
 	}
 }
 
-// keyboardReturn gives the keyboard back to the control that held it before
-// the dialog opened. Gio answers whether one tag holds the keyboard and does
-// not name the tag that does, so keyboardReturn asks about each tag it knows.
-// The colour field's editor is the one tag it knows.
+// Gio answers whether one tag holds the keyboard and does not name the tag
+// that does, so keyboardReturn asks about each tag it knows. The colour
+// field's editor is the one tag it knows.
 type keyboardReturn struct {
 	field atomic.Value // event.Tag of the colour field's editor
 	// held and open are read and written only on the frame goroutine.
@@ -109,17 +96,13 @@ type keyboardReturn struct {
 	open bool
 }
 
-// watch takes the colour field's focus tag.
 func (k *keyboardReturn) watch(tag event.Tag) {
 	if k != nil && tag != nil {
 		k.field.Store(tag)
 	}
 }
 
-// frame runs once per frame, before the dialog is laid out. While the dialog
-// is closed, it notes whether a known tag holds the keyboard. On the first
-// frame after the dialog closes, it gives the keyboard to that tag, or to no
-// tag when none held it.
+// Call it once per frame, before the dialog is laid out.
 func (k *keyboardReturn) frame(gtx layout.Context, open bool) {
 	if k == nil {
 		return

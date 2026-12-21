@@ -25,16 +25,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// windowSize is the window at the size it opens at.
 var windowSize = image.Pt(windowW, windowH)
 
-// underDialog is what the dialog layer is captured over: a colour that no
-// part of the dialog draws, so the surface is the one run of the window's
-// background in the capture.
+// No part of the dialog draws this colour, so the surface is the one run of
+// the window's background in the capture.
 var underDialog = stdcolor.NRGBA{R: 0xd0, G: 0x40, B: 0x40, A: 0xff}
 
-// liveDialog subscribes the dialog layer for a model on the light set and
-// returns the first thing it emits to lay out.
 func liveDialog(t *testing.T, m Model, onClose func(gtx layout.Context)) layout.Widget {
 	t.Helper()
 	th := theme.Default()
@@ -61,10 +57,8 @@ func liveDialog(t *testing.T, m Model, onClose func(gtx layout.Context)) layout.
 	return nil
 }
 
-// dialogParts captures w over [underDialog] and returns the capture, the
-// dialog's surface and the close mark in the surface's header. The surface
-// is the run of the window's background, and the mark is the run of other
-// colours in the surface's top trailing corner.
+// The surface is the run of the window's background, and the close mark is
+// the run of other colours in the surface's top trailing corner.
 func dialogParts(t *testing.T, w layout.Widget) (img *image.RGBA, surface, mark image.Rectangle) {
 	t.Helper()
 	img = golden.Capture(t, windowSize, func(gtx layout.Context) layout.Dimensions {
@@ -94,7 +88,6 @@ func dialogParts(t *testing.T, w layout.Widget) (img *image.RGBA, surface, mark 
 	return img, surface, mark
 }
 
-// driver lays w out on a router of its own, one frame per call.
 func driver(w layout.Widget) (*input.Router, func()) {
 	r := new(input.Router)
 	ops := new(op.Ops)
@@ -105,7 +98,6 @@ func driver(w layout.Widget) (*input.Router, func()) {
 	}
 }
 
-// press queues a press and a release of the main mouse button at pt.
 func press(r *input.Router, pt image.Point) {
 	at := f32.Pt(float32(pt.X)+0.5, float32(pt.Y)+0.5)
 	r.Queue(
@@ -114,11 +106,6 @@ func press(r *input.Router, pt image.Point) {
 	)
 }
 
-// TestAClickOnTheThemeColourOpensTheDialog: the pointer over the theme
-// colour's swatch reaches the swatch's handler, whose click sends
-// [OpenDialog]. With the model that message makes, the window draws the
-// dialog, and the dialog's body holds the text.
-//
 // A test without a window cannot read the message a click adds, so the test
 // proves the handler by hover and gives the reducer the message.
 func TestAClickOnTheThemeColourOpensTheDialog(t *testing.T) {
@@ -174,8 +161,6 @@ func TestAClickOnTheThemeColourOpensTheDialog(t *testing.T) {
 	}
 }
 
-// TestTheDialogClosesByItsCloseEscapeAndAClickOutside: each of the three
-// ways out calls the dialog's close once.
 func TestTheDialogClosesByItsCloseEscapeAndAClickOutside(t *testing.T) {
 	m := ReduceModel(goldenModel(t, false), OpenDialog{})
 	_, surface, mark := dialogParts(t, liveDialog(t, m, nil))
@@ -215,9 +200,6 @@ func TestTheDialogClosesByItsCloseEscapeAndAClickOutside(t *testing.T) {
 	}
 }
 
-// TestADropWhileTheDialogIsOpenSetsTheColourAndClosesIt drives the message
-// the window's drop handling sends, and then the message the picture's read
-// sends back.
 func TestADropWhileTheDialogIsOpenSetsTheColourAndClosesIt(t *testing.T) {
 	m := ReduceModel(ReduceModel(judging(), HexTyped{Text: "#e8112d"}), OpenDialog{})
 	m, _ = Update(m, desktop.FilesDropped{Paths: []string{"/pictures/scene.png"}})
@@ -235,9 +217,6 @@ func TestADropWhileTheDialogIsOpenSetsTheColourAndClosesIt(t *testing.T) {
 	}
 }
 
-// TestTheKeyboardGoesBackWhenTheDialogCloses: the tag that held the keyboard
-// before the dialog opened holds it again on the frame after the dialog
-// closes.
 func TestTheKeyboardGoesBackWhenTheDialogCloses(t *testing.T) {
 	var field, closeTag int
 	keys := new(keyboardReturn)
@@ -289,12 +268,6 @@ func TestTheKeyboardGoesBackWhenTheDialogCloses(t *testing.T) {
 	}
 }
 
-// TestTheColoursTabWithTheDialogOpen stores the Colours tab with the dialog
-// open, in both appearances, at the size the window opens at.
-//
-// Regenerate with:
-//
-//	go test ./ -run TestTheColoursTabWithTheDialogOpen -golden.update
 func TestTheColoursTabWithTheDialogOpen(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -308,8 +281,6 @@ func TestTheColoursTabWithTheDialogOpen(t *testing.T) {
 	}
 }
 
-// dialogPage renders the page for m on c with the dialog's still render over
-// it.
 func dialogPage(t *testing.T, m Model, c tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	page := staticPage(m, c, newCodeState(), desktop.ScrollBarsWhenScrolling, new(topClicks))

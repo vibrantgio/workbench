@@ -21,13 +21,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheStyleColumnHasNoPaddingAtEitherEnd lays the style column out once
-// per setting, shorter than its list of names, with the kept style's row
-// marked. A column of rows has no padding at either end: the marked row's
-// hit area spans the column from its leading edge to the lane at Always and
-// to the box's edge at When scrolling, where the bar's own area lies over the
-// row's trailing end. The row's own inset keeps the marked row's fill
-// StyleRowInset from each of the row's ends.
 func TestTheStyleColumnHasNoPaddingAtEitherEnd(t *testing.T) {
 	size := image.Pt(240, 300)
 	for _, tc := range []struct {
@@ -54,8 +47,6 @@ func TestTheStyleColumnHasNoPaddingAtEitherEnd(t *testing.T) {
 					return pane(gtx, sel, bars)
 				})
 			}
-			// hovers reports whether the pointer at pt lands in the marked
-			// row's hit area, read off the row's own click handler.
 			hovers := func(bars desktop.ScrollBarSetting, pt image.Point) bool {
 				sel := newStyleChooser()
 				r := new(input.Router)
@@ -72,12 +63,9 @@ func TestTheStyleColumnHasNoPaddingAtEitherEnd(t *testing.T) {
 				return sel.clicks[chosen].Hovered()
 			}
 			is := func(c color.RGBA, want color.NRGBA) bool { return c.R == want.R && c.G == want.G && c.B == want.B }
-			// fill reads the marked row: the lines whose pixels are mostly
-			// the selected fill, and across them the first and one past the
-			// last pixel off the surface. A name's edge pixels on an
-			// unmarked row can land on the fill's value, so one pixel does
-			// not mark a line. With a standing bar the track's own run in
-			// the lane is left out.
+			// A name's edge pixels on an unmarked row can land on the fill's value, so one
+			// pixel does not mark a line. With a standing bar the track's own run in the
+			// lane is left out.
 			selected, _ := StyleSelection(p, tc.c)
 			standing := scrollBarStyle(scrollbar.FromTokens(tc.c, p.Surface), desktop.ScrollBarsAlways)
 			lane, pad := int(standing.Width()), int(standing.TrackPadding)
@@ -108,10 +96,8 @@ func TestTheStyleColumnHasNoPaddingAtEitherEnd(t *testing.T) {
 			}
 			inset := int(StyleRowInset)
 
-			// At When scrolling the bar lies over the rows' trailing edge, and
-			// its own area takes the pointer there so that it can show under
-			// the pointer. The row's hit area is probed up to that area, and
-			// the fill's inset from the row's end shows where the row ends.
+			// At When scrolling the bar lies over the rows' trailing edge, and its own
+			// area takes the pointer there so that it can show under the pointer.
 			over := scrollBarStyle(scrollbar.FromTokens(tc.c, p.Surface), desktop.ScrollBarsWhenScrolling)
 			for _, set := range []struct {
 				name   string
@@ -145,11 +131,9 @@ func TestTheStyleColumnHasNoPaddingAtEitherEnd(t *testing.T) {
 	}
 }
 
-// TestTheStyleBarIsDrawnAgainstTheBoxsTrailingEdge composes the window at
-// Always and reads the standing thumb in the style box: the region that
-// scrolls is the box's column with the box's padding inside it, so the thumb
-// is drawn the track's own padding in from the box's trailing edge, never
-// the box's padding further in.
+// The region that scrolls is the box's column with the box's padding inside
+// it, so the thumb is drawn the track's own padding in from the box's
+// trailing edge, never the box's padding further in.
 func TestTheStyleBarIsDrawnAgainstTheBoxsTrailingEdge(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -162,8 +146,7 @@ func TestTheStyleBarIsDrawnAgainstTheBoxsTrailingEdge(t *testing.T) {
 			standing := scrollBarStyle(scrollbar.FromTokens(tc.c, p.Surface), desktop.ScrollBarsAlways)
 			lane, pad := int(standing.Width()), int(standing.TrackPadding)
 			trail := int(Pad) + int(StyleW)
-			// Every pixel the bar draws in the lane, read down the middle of
-			// the box clear of its rounded corners.
+			// The lane is read down the middle of the box, clear of its rounded corners.
 			lead, end := trail, 0
 			for y := styleBoxTop() + int(BoxRadius); y < codeBoxBottom()-int(BoxRadius); y++ {
 				for x := trail - lane; x < trail; x++ {

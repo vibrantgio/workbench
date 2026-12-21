@@ -16,10 +16,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestEveryTabNamesALiveGroup guards the wiring against a group renamed
-// upstream: TabItems looks its group up by name and returns nothing when
-// no group answers, which on screen is a blank tab and in a golden a flat
-// rectangle nobody reads twice.
 func TestEveryTabNamesALiveGroup(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	inv := inventory.NewForOS(shaper, "darwin")
@@ -32,10 +28,8 @@ func TestEveryTabNamesALiveGroup(t *testing.T) {
 	}
 }
 
-// TestGroupTabDropsTheBanner asserts the whole reason these tabs build
-// their own rows: a tab showing one group carries no banner repeating the
-// name on the strip cell above it. GroupItems leads with that banner, so
-// the tab's rows are its rows less one, plus the closing line.
+// GroupItems leads with the banner, so the tab's rows are its rows less one,
+// plus the closing line.
 func TestGroupTabDropsTheBanner(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	inv := inventory.NewForOS(shaper, "darwin")
@@ -53,23 +47,17 @@ func TestGroupTabDropsTheBanner(t *testing.T) {
 	}
 }
 
-// TestNoInventorySectionIsLost checks the arithmetic: every section the
-// published inventory builds is on exactly one tab, save the colour section
-// the Colours tab tells with the shared board instead. A section added
-// upstream lands on a tab or fails here; it does not quietly vanish because
-// the window picks its groups by name.
+// A section added upstream lands on a tab or fails here; it does not quietly
+// vanish because the window picks its groups by name.
 func TestNoInventorySectionIsLost(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	inv := inventory.NewForOS(shaper, "darwin")
 	c := tokens.PlatformLight
 
-	// dropped names the sections the window does not show: the inventory's own
-	// board of the platform's set, which the Colours tab draws from the
+	// The Colours tab draws the inventory's board of the platform's set from the
 	// shared section instead, so a reader meets those names once.
 	dropped := map[string]bool{"foundations-platform": true}
 
-	// shown counts the sections each surface accounts for: the three group
-	// tabs by their groups, and the Typography tab by the one section it is.
 	shown := map[string]int{typeSection: 1}
 	for tab, group := range tabGroups {
 		found := false
@@ -101,11 +89,6 @@ func TestNoInventorySectionIsLost(t *testing.T) {
 	}
 }
 
-// TestTheTabsRowsStopShortOfAStandingBarsLane lays a column of rows out in a
-// frame shorter than they are, once per setting, with each row painting the
-// whole width it is given. At Always the rows end before the bar's lane
-// and the thumb is drawn in it; where the bar fades the rows run the
-// frame's full width under where the bar would be.
 func TestTheTabsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 	c := tokens.PlatformLight
 	bg := inventory.SectionSurface(c)

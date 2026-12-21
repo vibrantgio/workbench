@@ -19,22 +19,14 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// styleFill is the style column's selected fill for the set c.
 func styleFill(p Palette, c tokens.PlatformColors) stdcolor.NRGBA {
 	fill, _ := StyleSelection(p, c)
 	return fill
 }
 
-// TestTheChosenStyleRowIsDrawnAsMeasured draws the style column with the kept
-// style's row chosen and reads that row against the MEASURED values of
-// System Settings' Preferred Languages list with the keyboard elsewhere
-// (reference/macos/controls.md, "What a selected row in a list inside a
-// grouped box measures"). The fill is #dfdfdf light and #5b5b5b dark, over
-// the row's full height and the column's full width, with square ends. The
-// name is in the row's own label colour over that fill: #e6e6e6 dark as the
-// capture reads it, and #222222 light, where the capture reads #252525,
-// 3 levels over the label colour's own arithmetic. A row under the pointer
-// draws no fill.
+// The values are MEASURED from System Settings' Preferred Languages list with
+// the keyboard elsewhere, in the stored reference's section "What a selected
+// row in a list inside a grouped box measures".
 func TestTheChosenStyleRowIsDrawnAsMeasured(t *testing.T) {
 	size := image.Pt(240, 300)
 	for _, tc := range []struct {
@@ -66,7 +58,6 @@ func TestTheChosenStyleRowIsDrawnAsMeasured(t *testing.T) {
 			}
 
 			rest := capture(newStyleChooser())
-			// The chosen row: the lines whose leading pixel holds the fill.
 			top, bottom := -1, -1
 			for y := range size.Y {
 				if same(rest.RGBAAt(0, y), tc.fill) {
@@ -82,13 +73,11 @@ func TestTheChosenStyleRowIsDrawnAsMeasured(t *testing.T) {
 			if got, want := bottom-top+1, int(StyleRowH); got != want {
 				t.Errorf("the chosen row's fill is %d px tall, want the row's %d px", got, want)
 			}
-			// Square ends, no inset: the four corners of the row read the fill.
 			for _, pt := range []image.Point{{0, top}, {size.X - 1, top}, {0, bottom}, {size.X - 1, bottom}} {
 				if got := rest.RGBAAt(pt.X, pt.Y); !same(got, tc.fill) {
 					t.Errorf("the chosen row's corner %v reads %v, want the fill %v", pt, got, tc.fill)
 				}
 			}
-			// The name: the pixel furthest from the fill is the text colour.
 			far, dist := stdcolor.RGBA{}, -1
 			for y := top; y <= bottom; y++ {
 				for x := range size.X {
@@ -103,8 +92,6 @@ func TestTheChosenStyleRowIsDrawnAsMeasured(t *testing.T) {
 				t.Errorf("the chosen row's name reads %v at its strongest, want the row's own text colour %v", far, tc.text)
 			}
 
-			// A row under the pointer: the pointer over the row two below the
-			// chosen one changes no pixel.
 			sel := newStyleChooser()
 			r := new(input.Router)
 			ops := new(op.Ops)

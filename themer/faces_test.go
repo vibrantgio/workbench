@@ -16,13 +16,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// pickMono applies the named code face the way a click on that row does.
+// It applies the named code face the way a click on that row does.
 func pickMono(m Model, name string) Model {
 	return ReduceModel(m, SelectMono{Name: name})
 }
 
-// TestTheGroupOffersExactlyTwoFaces: Roboto Mono and JetBrains Mono, nothing
-// else. A font picker this is not.
 func TestTheGroupOffersExactlyTwoFaces(t *testing.T) {
 	if len(codeFaces) != 2 {
 		t.Fatalf("the group offers %d names, want exactly two", len(codeFaces))
@@ -32,9 +30,8 @@ func TestTheGroupOffersExactlyTwoFaces(t *testing.T) {
 	}
 }
 
-// TestChoosingACodeFaceRestylesTheSample: a press restyles the fence on the
-// next frame. What is counted is the preview's box alone, so the marked row
-// moving on the plate cannot pass for a restyle.
+// The test counts the preview's box alone, so the marked row moving cannot
+// pass for a restyle.
 func TestChoosingACodeFaceRestylesTheSample(t *testing.T) {
 	m := onCode(judging())
 	first := pageWith(t, m, tokens.PlatformLight, settled(false))
@@ -46,9 +43,6 @@ func TestChoosingACodeFaceRestylesTheSample(t *testing.T) {
 	}
 }
 
-// TestTheTwoFacesMarkTheChosenName: one of the two carries the choice, and it
-// is the one that was chosen. The mark is the platform's selection under the
-// row and nothing else, which is how the platform's own lists say it.
 func TestTheTwoFacesMarkTheChosenName(t *testing.T) {
 	want := PaletteFrom(tokens.PlatformLight).Selection
 	for i, name := range codeFaces {
@@ -64,9 +58,6 @@ func TestTheTwoFacesMarkTheChosenName(t *testing.T) {
 	}
 }
 
-// TestTheCodeFaceMovesTheShaperAndNotTheSample: a face change needs the
-// matching font collection, so the shaper is replaced; the parsed file stays
-// and is only restyled.
 func TestTheCodeFaceMovesTheShaperAndNotTheSample(t *testing.T) {
 	th := themed{col: tokens.PlatformLight, typo: tokens.DefaultTypography, pinned: true}
 	roboto, one := th.codeType(pickMono(onCode(judging()), tokens.CodeFaceRoboto))
@@ -85,8 +76,6 @@ func TestTheCodeFaceMovesTheShaperAndNotTheSample(t *testing.T) {
 	}
 }
 
-// TestTheWindowOpensOnTheKeptMono, and on Roboto Mono when the file says
-// nothing, says an empty name, or names a face this build does not ship.
 func TestTheWindowOpensOnTheKeptMono(t *testing.T) {
 	m := withStyles()
 	for _, tc := range []struct {
@@ -108,10 +97,6 @@ func TestTheWindowOpensOnTheKeptMono(t *testing.T) {
 	}
 }
 
-// TestKeepingWritesTheMonoBesideTheColour: keeping writes Brand.Mono —
-// "JetBrains Mono", or empty for Roboto Mono, which is how the file spells
-// the default — and a window opening on that file comes back on the same
-// face.
 func TestKeepingWritesTheMonoBesideTheColour(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	m := ReduceModel(onCode(judging()), HexTyped{Text: "#e8112d"})
@@ -129,8 +114,6 @@ func TestKeepingWritesTheMonoBesideTheColour(t *testing.T) {
 		t.Errorf("a window opening on the kept file landed on %q", back.AppliedMono())
 	}
 
-	// Roboto Mono writes empty, so the key is omitted, and a file without the
-	// key opens on Roboto Mono.
 	m = pickMono(m, tokens.CodeFaceRoboto)
 	if m.IsKept() {
 		t.Error("choosing Roboto Mono left the window claiming the theme on screen was kept")
@@ -152,8 +135,6 @@ func TestKeepingWritesTheMonoBesideTheColour(t *testing.T) {
 	}
 }
 
-// TestAnUnknownMonoInTheFileIsRobotoMono: a junk name survives the file and
-// opens the window on the default.
 func TestAnUnknownMonoInTheFileIsRobotoMono(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "theme.json")
 	if err := brand.SaveTo(path, brand.Brand{ThemeColor: sceneAccent, Mono: "Comic Sans"}); err != nil {
@@ -164,8 +145,6 @@ func TestAnUnknownMonoInTheFileIsRobotoMono(t *testing.T) {
 	}
 }
 
-// keep runs the keep command the affordance sends and folds its answer back
-// into the model, which is the whole path from a press to a file.
 func keep(t *testing.T, m Model) Model {
 	t.Helper()
 	_, cmd := Update(m, KeepColor{})
@@ -176,15 +155,13 @@ func keep(t *testing.T, m Model) Model {
 	return ReduceModel(m, msg)
 }
 
-// widenedFace starts each of the shaper's keys for Roboto Regular upright
-// at a stem weight. It is not a typeface: no list offers it and no text on
-// screen names it.
+// It starts each of the shaper's keys for Roboto Regular upright at a stem
+// weight. It is not a typeface: no list offers it and no text on screen
+// names it.
 const widenedFace = "Roboto Stem"
 
-// TestTheWidenedFaceIsNeverOfferedOrShown: the code face group offers
-// Roboto Mono and JetBrains Mono, and neither typography the window draws
-// with lists the widened face among its faces or names it in a role. No
-// string the window's code holds names it, so no text on screen can.
+// No string the window's code holds names the widened face, so no text on
+// screen can.
 func TestTheWidenedFaceIsNeverOfferedOrShown(t *testing.T) {
 	light := tokens.PlatformLight
 	if got := tokens.StemFont(font.Font{Typeface: "Roboto"}, 13, light.Label, light.WindowBackground).Typeface; !strings.HasPrefix(string(got), widenedFace) {

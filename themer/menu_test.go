@@ -6,10 +6,6 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// The bar holds Keep in File and Light and Dark in View, with no key
-// equivalent, because the window binds no chord. Each item posts the
-// message of its control: KeepColor is the keep control's, and the two
-// SetScheme values are the scheme control's two segments'.
 func TestTheBarHoldsKeepLightAndDark(t *testing.T) {
 	want := []struct {
 		menu, title string
@@ -35,7 +31,6 @@ func TestTheBarHoldsKeepLightAndDark(t *testing.T) {
 	}
 }
 
-// Light and Dark move the window to the scheme they name, from either side.
 func TestLightAndDarkSetTheScheme(t *testing.T) {
 	for _, it := range MenuItems() {
 		if it.Menu != "View" {

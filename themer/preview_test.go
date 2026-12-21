@@ -20,8 +20,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// previewTokens lexes the preview's code with the lexer the markdown
-// package's highlighter uses for a Go fence, whitespace left out.
+// It uses the lexer the markdown package's highlighter uses for a Go fence.
 func previewTokens(t *testing.T) []chroma.Token {
 	t.Helper()
 	block := previewBlock()
@@ -45,13 +44,9 @@ func previewTokens(t *testing.T) []chroma.Token {
 	return out
 }
 
-// TestThePreviewHoldsEveryTokenKind lexes the preview's Go file and finds
-// each kind of token a syntax highlighter style sets. The lexer splits a raw
-// string into its two backquotes and its body. Chroma gives doc
-// comments, struct tags, type parameters and escapes no token types of their
-// own, so these four are found from where their tokens are: a comment on the
-// line above a declaration, a raw string inside a struct, a bracket after a
-// name that opens a name and a constraint, and a backslash in a string.
+// Chroma gives doc comments, struct tags, type parameters and escapes no token
+// types of their own, so these four are found from where their tokens are.
+// The lexer splits a raw string into its two backquotes and its body.
 func TestThePreviewHoldsEveryTokenKind(t *testing.T) {
 	toks := previewTokens(t)
 	has := func(pred func(i int, tok chroma.Token) bool) bool {
@@ -122,7 +117,7 @@ func TestThePreviewHoldsEveryTokenKind(t *testing.T) {
 		}
 	}
 
-	// The characters a code face keeps apart.
+	// A code face keeps these characters apart.
 	for _, chars := range []string{"0 O o", "1 l I", "()", "[]", "{}", "=>", "!=", "<="} {
 		if !strings.Contains(PreviewSource, chars) {
 			t.Errorf("the preview's Go file does not hold %q", chars)
@@ -133,9 +128,6 @@ func TestThePreviewHoldsEveryTokenKind(t *testing.T) {
 	}
 }
 
-// TestTheLongLineScrollsAcross finds the code wider than the preview at the
-// window's opening size, and then scrolls it: a horizontal scroll over the
-// preview moves the code across, and a vertical one moves it down.
 func TestTheLongLineScrollsAcross(t *testing.T) {
 	m := onCode(judging())
 	c := tokens.PlatformLight

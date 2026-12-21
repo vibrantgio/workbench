@@ -20,7 +20,7 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The platform's crossbar of an e at 13 pt, as stored, in px, from the
+// The platform's crossbar of an e at 13 pt, as stored, in px, from the stored
 // reference's section "What the horizontal strokes measure at 13 pt and
 // 10 pt": the mean of its kept rows, light and dark.
 const (
@@ -28,33 +28,14 @@ const (
 	platformCrossbarDark  = 1.21
 )
 
-// barWord holds a capital with a top bar and three e's.
+// It holds a capital with a top bar and three e's.
 const barWord = "The Fee"
 
-// TestTheCrossbarIsThePlatforms sets "The Fee" in the System font and in
-// Caption 1 at four vertical offsets, in the label colour on
-// controlBackground, and stores the eight lines. It reads the crossbar of
-// each e and the top bars of the T and the F the reference's way, as
-// stored, and takes the mean over the four offsets.
-//
-// The crossbar of an e is held. In light the text is darker than its fill,
-// and the mean is within 0.06 px of the platform's 1.02 px at 13 pt. At
-// 10 pt the target is DERIVED from the 13 pt row in em: 0.785 px. No
+// At 10 pt the light target is DERIVED from the 13 pt row in em: 0.785 px. No
 // stored capture holds an e at 10 pt.
-//
-// In dark the text is lighter than its fill and keeps the face's bars. At
-// 13 pt its crossbar is 0.07 px under the platform's 1.21 px at the one
-// vertical placement the reference reads, outside the 0.06 px tolerance.
-// That gap is accepted, so the test holds the mean over the four offsets
-// within 0.07 px of the platform's. The mean reads 1.27 px, 0.06 px over. At 10 pt the text draws in the face as
-// shipped, and the test logs it only.
 //
 // The top bar of a capital is reported and not held: its proportion to the
 // crossbar is the typeface's own.
-//
-// Regenerate with:
-//
-//	go test ./ -run TestTheCrossbarIsThePlatforms -golden.update
 func TestTheCrossbarIsThePlatforms(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -69,7 +50,7 @@ func TestTheCrossbarIsThePlatforms(t *testing.T) {
 			fg := color.Flatten(tc.set.Label, fill)
 			size := image.Pt(stemW, stemLineH*len(roles)*len(stemOffsets))
 			img := image.NewRGBA(image.Rectangle{Max: size})
-			// bases holds each line's baseline in px, with its offset.
+			// Each baseline is in px and includes its line's offset.
 			var bases []float64
 			for r, role := range roles {
 				for o, off := range stemOffsets {
@@ -117,21 +98,9 @@ func TestTheCrossbarIsThePlatforms(t *testing.T) {
 
 type bars struct{ e, t, f float64 }
 
-// readBars reads one line of barWord whose baseline is at base px. f is
-// the font the line is drawn in, so the reader finds the glyphs it draws.
-//
-// The crossbar of an e is read in the middle third of the e's advance,
-// clear of the bowl's sides. In each column the sum takes the bar's full
-// row, the row of most coverage in the middle of the x-height, and one row
-// on each side of it. The e's value is the least column, the column with
-// the least of the bowl in it, and the line's value is the mean of its
-// three e's.
-//
-// The top bar of a capital is read in the columns clear of its stem: the
-// sum takes every covered row from the cap height down, in a column whose
-// covered rows are three or fewer and end over the fill. The value is the
-// mean of the columns within 0.03 px of the largest. It is NaN when no
-// column qualifies, as for the F at 10 pt.
+// base is the line's baseline in px. f is the font the line is drawn in, so
+// the reader finds the glyphs it draws. A top bar is NaN when no column
+// qualifies, as for the F at 10 pt.
 func readBars(img *image.RGBA, sh *text.Shaper, f font.Font, role tokens.TextStyle, base float64, fg, fill stdcolor.NRGBA) bars {
 	sh.LayoutString(text.Parameters{
 		Font:     f,

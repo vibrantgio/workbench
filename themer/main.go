@@ -1,61 +1,3 @@
-// Command themer chooses the theme colour, and the two things a theme says
-// about code: the syntax highlighter style a fence is coloured from and the
-// typeface it is set in.
-//
-// The theme colour is the one colour a person may choose. On macOS it is the
-// accent colour from the system's Appearance settings unless it is chosen
-// here; on other platforms this window is where it comes from. It stands in
-// wherever the platform uses its accent — the default button, the selection,
-// the sidebar's pill, the focus ring — and nothing derives from it.
-//
-// So the window offers three ways to settle that colour and one place to see
-// what it does. The platform's own accent colour leads the row, being the
-// default. Drop a picture anywhere on the window and the colours it is made
-// of come back as swatches beside it, vivid first, one click each. Or write
-// the colour into the field. Keeping it writes the file every application
-// that adopts a brand reads — which holds choices this window does not make,
-// and they are written back untouched.
-//
-// The window is a title row, a tab strip with the selected tab's content
-// under it, and a footer with the one default button this window has. The
-// Colours tab holds the picture and the colours it gave, and the theme colour
-// in force. The Code tab holds the code face and the list of highlighter
-// styles in one column, and the preview to the right of the column. The
-// title row and the footer are outside the tabs and are the same on every
-// tab.
-//
-// The style list holds every style chroma ships that is fitted to the
-// appearance on screen, at the platform's own list row height with the
-// platform's scrollbar beside it. A style is a pair, one member per
-// appearance, so a flip of the appearance swaps the list, the marked row and
-// the colours under the code together. Keeping writes both beside the colour
-// and the code face.
-//
-// The Code tab's preview is one Go file in the chosen code face and syntax
-// highlighter style. The other tabs draw the colour set, the type scale and
-// the library's parts in the platform's set, with the chosen colour as the
-// accent.
-//
-// One appearance at a time, and one switch to change it, at the top of the
-// window: it moves the window's own plane, every group on it, the style list
-// and the preview together. The window opens on the appearance the desktop is
-// set to and is the window's own answer from then on — a theme has two
-// appearances and both have to be settled, which cannot wait for the desktop
-// to change its mind.
-//
-// The whole window is the drop target: file drops arrive as ordinary messages
-// through mvu/desktop, resolved against a single zone covering the window,
-// and reading, decoding and extracting all happen off the render goroutine as
-// one mvu command. A path named on the command line takes the same path,
-// which is how the app is started with a picture already open.
-//
-// The window has no title bar of its own. Its content extends behind the
-// platform's, so the title row is the top of the window rather than a second
-// band under an empty one, and the platform's own control buttons stand in
-// that row beside the name — on the row's centre line, and with the row
-// starting where they end. Away from macOS none of that applies: the window
-// keeps the decorations the platform gives it and the row leads at the page's
-// margin.
 package main
 
 import (
@@ -81,25 +23,19 @@ func main() {
 	app.Main()
 }
 
-// Window size: the size of the sitedocs window. The Code tab's style group
-// and preview take the height that is left under the face group, so the tab
-// fills the window without a scroll.
+// The size of the sitedocs window. The Code tab's style group and preview take
+// the height that is left under the face group, so the tab fills the window
+// without a scroll.
 const (
 	windowW = 1200
 	windowH = 800
 )
 
-// WindowOptions is the window this application opens: the full-size-content
-// treatment, the window's name and its size.
-//
-// The treatment is what lets the title row have the strip the platform would
-// otherwise keep for itself. On macOS the content extends behind a
-// transparent title bar, so the row stands at the very top of the window and
-// no empty band stands above it; everywhere else the treatment contributes no
-// options at all and the window keeps the decorations the platform gives it.
-//
-// The name is passed even where the treatment hides the title text, because
-// Mission Control, the Dock and the screen reader all still read it.
+// On macOS the content extends behind a transparent title bar, so the title
+// row stands at the very top of the window; everywhere else the treatment
+// contributes no options and the window keeps the decorations the platform
+// gives it. The name is passed even where the treatment hides the title text,
+// because Mission Control, the Dock and the screen reader all still read it.
 func WindowOptions() []app.Option {
 	return append(desktop.FullSizeContent(),
 		app.Title(AppName),
@@ -107,12 +43,6 @@ func WindowOptions() []app.Option {
 	)
 }
 
-// platformColors is the accent colour the platform reports, as messages: the
-// appearance stream mapped through the one question this window asks it,
-// emitting at startup and again whenever the setting changes.
-//
-// A platform that reports none emits the zero colour, which is the row
-// drawing no cell for it.
 func platformColors(interval time.Duration) rx.Observable[mvu.Message] {
 	return rx.Map(specsystem.Live(interval), func(a specsystem.Appearance) mvu.Message {
 		col, ok := specsystem.PlatformColor(a)
@@ -126,40 +56,27 @@ func platformColors(interval time.Duration) rx.Observable[mvu.Message] {
 func run() {
 	mvuWin := mvu.NewWindow(WindowOptions()...)
 
-	// The three standard window buttons are hidden by the treatment and Gio
-	// re-hides them on every rebuild of the window's configuration, so what
-	// is registered here is a re-assertion rather than a one-off unhide. The
-	// placement rides on that same re-assertion, which is why stating it once
-	// at startup holds for the window's life — including across a resize,
-	// which changes no option and so raises no rebuild of its own.
+	// The treatment hides the three standard window buttons and Gio re-hides them
+	// on every rebuild of the window's configuration, so this call is a
+	// re-assertion rather than a one-off unhide. The placement uses that same
+	// re-assertion, so stating it once at startup holds for the window's life,
+	// across a resize too.
 	desktop.ShowWindowButtons(mvuWin)
 	buttons := WindowButtons()
 	desktop.PlaceWindowButtonsAt(buttons.Leading, buttons.Center)
 
-	// The drop target is constructed before the window renders a frame: it
-	// claims the window's view-event stream, and its messages join the
-	// window's own on the way into the loop.
+	// The drop target is constructed before the window renders a frame: it claims
+	// the window's view-event stream.
 	zones := &desktop.ZoneGroup{}
 	drops := desktop.NewDropTarget(mvuWin, zones)
 
-	// The window opens in the theme that was kept, if one was: this is the
-	// same one-line adoption every other application makes.
-	// The platform's "Show scroll bars" setting, read once here and carried
-	// in the theme snapshot: a window asks the platform when it is built,
-	// never on a frame.
+	// The platform's "Show scroll bars" setting is read once here: a window asks
+	// the platform when it is built, never on a frame.
 	bars := desktop.ScrollBars()
 
 	w := specwin.New(mvuWin, specsystem.LiveTheme(time.Second, brand.Kept().Options()...))
 
-	// The model stream is subscribed by the backdrop, by the content, and
-	// again by the colour field's own theme whenever the live theme re-emits
-	// — the backdrop and the field both read the model because the switch at
-	// the top of the window moves the window's plane and everything drawn on
-	// it. mvu.Loop carries the current model to every one of those
-	// subscriptions whenever it attaches, so there is no consumer count here
-	// to keep right.
-	// The menu bar holds the window's actions (menu.go). Away from macOS the
-	// declaration is inert.
+	// Away from macOS the menu bar declaration is inert.
 	menu := desktop.NewMenuBar(mvuWin, MenuItems()...)
 
 	models, runner := mvu.Loop(rx.Merge(mvuWin.Messages(), drops.Messages(), menu.Messages(), platformColors(time.Second)), Init, Update)

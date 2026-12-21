@@ -19,11 +19,11 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// The platform's rows, as stored, from the reference's section "What the
-// same text measures in a platform window and a library window". Each row
+// The platform's rows, as stored, from the stored reference's section "What
+// the same text measures in a platform window and a library window". Each row
 // is the lowercase stem of "Vibrant Gio" in px, the other stem where the
-// platform gives two, and the darkest pixel's share of the way from the
-// fill to the text colour.
+// platform gives two, and the darkest pixel's share of the way from the fill
+// to the text colour.
 type stemRow struct {
 	role       string
 	size       int
@@ -39,7 +39,7 @@ var platformStems = []stemRow{
 	{"Caption 1", 10, true, 1.17, 1.17, 1.00},
 }
 
-// stemOffsets are the four horizontal offsets the word is set at, in px.
+// The offsets are in px.
 var stemOffsets = []float32{0, 0.25, 0.5, 0.75}
 
 const (
@@ -49,16 +49,6 @@ const (
 	stemW     = 120
 )
 
-// TestTheStemIsThePlatforms sets "Vibrant Gio" in the System font and in
-// Caption 1 at four horizontal offsets, in the label colour on
-// controlBackground, and stores the eight lines. The text is told that fill,
-// so it is darker text in light and lighter text in dark. The mean stem of
-// the four lines is within 0.06 px of the platform's, and the darkest of the
-// four is within 5 % of the platform's share or above it.
-//
-// Regenerate with:
-//
-//	go test ./ -run TestTheStemIsThePlatforms -golden.update
 func TestTheStemIsThePlatforms(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -75,7 +65,7 @@ func TestTheStemIsThePlatforms(t *testing.T) {
 			size := image.Pt(stemW, stemLineH*len(roles)*len(stemOffsets))
 			img := image.NewRGBA(image.Rectangle{Max: size})
 			text := color.Flatten(tc.set.Label, tc.set.ControlBackground)
-			// bases holds each line's baseline: the first row under it.
+			// Each baseline is the first row under its line.
 			var bases []int
 			for r, role := range roles {
 				for o, off := range stemOffsets {
@@ -96,8 +86,6 @@ func TestTheStemIsThePlatforms(t *testing.T) {
 			golden.Compare(t, "typography-stem-"+tc.name, img)
 
 			fill := tc.set.ControlBackground
-			// The text colour is the 13 pt line's plateau: the pixel
-			// farthest from the fill.
 			plateau := fill.R
 			for y := 0; y < stemLineH; y++ {
 				for x := 0; x < stemW; x++ {
@@ -145,13 +133,9 @@ func absDiff(a, b uint8) int {
 	return int(math.Abs(float64(a) - float64(b)))
 }
 
-// readStem reads one line the reference's way. The stem is the left stem of
-// the n in "Vibrant" at 13 pt and its right stem at 10 pt, as in the
-// platform's readings. The row is four rows over the baseline at 13 pt and
-// three at 10 pt. The baseline is the line's own, from its layout. The stem is the coverage summed over the run of covered
-// columns, as stored. The darkest is the largest share over the stem's
-// columns and the rows from the reading row to the baseline. f is the font
-// the line is drawn in, so the reader finds the glyphs the line draws.
+// The stem is the left stem of the n in "Vibrant" at 13 pt and its right stem
+// at 10 pt, as in the platform's readings. f is the font the line is drawn
+// in, so the reader finds the glyphs the line draws.
 func readStem(img *image.RGBA, sh *text.Shaper, f font.Font, role tokens.TextStyle, base int, left float64, fill, plateau uint8) (stem, darkest float64) {
 	sh.LayoutString(text.Parameters{
 		Font:     f,

@@ -18,19 +18,16 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// codeStemRow is the Code role in a text colour on a fill that draws code,
-// with the platform's stem as stored in px.
+// The stem is the platform's, as stored, in px.
 type codeStemRow struct {
 	name     string
 	fg, fill color.NRGBA
 	stem     float64
 }
 
-// codeStemRows are the Code role on the window, as the Typography tab draws
-// it, and on the fill of a fenced code block and an inline code span. The
-// platform's monospaced row is TextEdit's 11 pt plain-text body, 0.101 em
-// in light and 0.122 em in dark, from the reference's section "What the
-// stem measures for the semibold, bold and monospaced faces". No stored
+// The platform's monospaced row is TextEdit's 11 pt plain-text body, 0.101 em
+// in light and 0.122 em in dark, from the stored reference's section "What
+// the stem measures for the semibold, bold and monospaced faces". No stored
 // capture holds monospaced text at 13 pt, so the 13 pt stem is DERIVED from
 // the 11 pt em: 1.31 px in light and 1.59 px in dark.
 func codeStemRows(set tokens.PlatformColors, dark bool) []codeStemRow {
@@ -45,15 +42,6 @@ func codeStemRows(set tokens.PlatformColors, dark bool) []codeStemRow {
 	}
 }
 
-// TestTheCodeStemIsThePlatforms sets "Vibrant Gio" in the Code role at four
-// horizontal offsets, in each text colour on its fill, and stores the
-// lines. The text is told its fill. The mean stem of the four lines is
-// within 0.1 px of the platform's monospaced stem, DERIVED at 13 pt from
-// the platform's 11 pt em.
-//
-// Regenerate with:
-//
-//	go test ./ -run TestTheCodeStemIsThePlatforms -golden.update
 func TestTheCodeStemIsThePlatforms(t *testing.T) {
 	role := tokens.DefaultTypography.Code
 	for _, tc := range []struct {
@@ -89,8 +77,6 @@ func TestTheCodeStemIsThePlatforms(t *testing.T) {
 			for r, row := range rows {
 				fill := row.fill
 				top := stemLineH * r * len(stemOffsets)
-				// The text colour is the role's plateau: the pixel farthest
-				// from the fill in the role's first line.
 				plateau := fill.R
 				for y := top; y < top+stemLineH; y++ {
 					for x := 0; x < stemW; x++ {

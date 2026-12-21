@@ -15,12 +15,9 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// TestTheSchemeSwitchTellsTheTextItsFill flips the scheme switch on a light
-// desktop and on a dark one. A layer laid out the way the window lays out
-// its layers is told the window background that the switch shows, not the
-// desktop's. Text picks its face against that fill: the label and a grey
-// half way between the two window backgrounds each pick the face of their
-// size and colour on the window background the switch shows.
+// Text picks its face against the fill it is told: the label and a grey half
+// way between the two window backgrounds each pick the face of their size and
+// colour on the window background the switch shows.
 func TestTheSchemeSwitchTellsTheTextItsFill(t *testing.T) {
 	role := tokens.DefaultTypography.SystemFont
 	for _, desktop := range []struct {
@@ -69,7 +66,6 @@ func TestTheSchemeSwitchTellsTheTextItsFill(t *testing.T) {
 	}
 }
 
-// midGrey is the colour half way between a and b on each channel.
 func midGrey(a, b stdcolor.NRGBA) stdcolor.NRGBA {
 	return stdcolor.NRGBA{
 		R: uint8((int(a.R) + int(b.R)) / 2),
@@ -79,7 +75,7 @@ func midGrey(a, b stdcolor.NRGBA) stdcolor.NRGBA {
 	}
 }
 
-// opaque is c as [typeset.WithFill] stores an opaque fill.
+// It returns c as [typeset.WithFill] stores an opaque fill.
 func opaque(c stdcolor.NRGBA) stdcolor.NRGBA {
 	c.A = 0xff
 	return c
