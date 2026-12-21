@@ -18,8 +18,7 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// cardSpot is a point on card n of column col, in its upper or its lower
-// half, read from the board as the rig draws it before a press.
+// The points are read from the board as the rig draws it before a press.
 type cardSpot struct {
 	rig *boardRig
 	img *image.RGBA
@@ -29,8 +28,6 @@ func spots(rig *boardRig) cardSpot {
 	return cardSpot{rig: rig, img: golden.Capture(rig.t, windowSize, rig.capture())}
 }
 
-// upper is a point in the upper half of card n of column col, and lower one
-// in its lower half.
 func (c cardSpot) upper(col, n int) image.Point {
 	top, bottom, _ := cardRows(c.img, c.rig.th, col, n)
 	if bottom <= top {
@@ -47,8 +44,7 @@ func (c cardSpot) lower(col, n int) image.Point {
 	return image.Pt(firstCard(col).X, bottom-(bottom-top)/4)
 }
 
-// pointerAt queues one pointer event at p and draws a frame. A move with
-// the button down is a drag.
+// A move with the button down is a drag.
 func (rig *boardRig) pointerAt(kind pointer.Kind, p image.Point, down bool) {
 	rig.now += 16 * time.Millisecond
 	e := pointer.Event{Kind: kind, Source: pointer.Mouse, Position: f32.Pt(float32(p.X), float32(p.Y)), Time: rig.now}
@@ -59,8 +55,7 @@ func (rig *boardRig) pointerAt(kind pointer.Kind, p image.Point, down bool) {
 	rig.drive()
 }
 
-// hold presses at from and moves the pointer in steps to to, with the
-// button down, as the start of a drag does.
+// It moves the pointer in steps, as the start of a drag does.
 func (rig *boardRig) hold(from, to image.Point) {
 	rig.now += time.Second
 	rig.pointerAt(pointer.Move, from, false)
@@ -72,25 +67,20 @@ func (rig *boardRig) hold(from, to image.Point) {
 	}
 }
 
-// drop releases the button at to, and draws the frame after it.
 func (rig *boardRig) drop(to image.Point) {
 	rig.pointerAt(pointer.Release, to, false)
 	rig.drive()
 }
 
-// dragTo drags from from to to and releases there.
 func (rig *boardRig) dragTo(from, to image.Point) {
 	rig.hold(from, to)
 	rig.drop(to)
 }
 
-// moveCase is one drag on a board and what the drag writes.
 type moveCase struct {
 	name     string
 	board    string
 	from, to func(cardSpot) image.Point
-	// was is the card's place before the move. file is the board's file
-	// after the move, and selected the card the model selects then.
 	was      Selection
 	file     string
 	selected Selection
@@ -158,12 +148,6 @@ var moveCases = []moveCase{
 	},
 }
 
-// A card dragged to a place lands there, and the file is written when it
-// lands: the card's line leaves its old place and stands at the new one,
-// and every other line stays. The card is selected at its new place, and
-// its column holds the keyboard. The move is one step of the undo stack,
-// "Move Card"; Undo puts the card back with the selection on it, and Redo
-// moves it again.
 func TestACardIsDraggedToAPlace(t *testing.T) {
 	for _, tc := range moveCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -198,9 +182,7 @@ func TestACardIsDraggedToAPlace(t *testing.T) {
 	}
 }
 
-// selects reports an error unless the model selects the card titled title
-// at s, and the column that holds s holds the keyboard. after names the
-// step that came before.
+// after names the step that came before.
 func (rig *boardRig) selects(s Selection, title, after string) {
 	rig.t.Helper()
 	m := rig.model
@@ -212,8 +194,6 @@ func (rig *boardRig) selects(s Selection, title, after string) {
 	}
 }
 
-// Undo after a move to another column puts the selection on the card in
-// the column it came from.
 func TestUndoOfAMoveSelectsTheCardWhereItWas(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -227,9 +207,6 @@ func TestUndoOfAMoveSelectsTheCardWhereItWas(t *testing.T) {
 	}
 }
 
-// A move keeps the card's notes with it, and the lines around its old
-// place stay. A card from the last line of a file with no line end takes
-// a line end at its new place, and the line before it keeps its own.
 func TestAMoveTakesTheNotesAndTheLineEnds(t *testing.T) {
 	cases := []struct{ name, board, file string }{
 		{
@@ -268,9 +245,6 @@ func TestAMoveTakesTheNotesAndTheLineEnds(t *testing.T) {
 	}
 }
 
-// A drop at the card's own place, a release over no place and Escape
-// during a drag change nothing: the file stays, and the undo stack holds
-// no step.
 func TestAMoveThatLandsNowhereChangesNothing(t *testing.T) {
 	cases := []struct {
 		name string
@@ -306,7 +280,6 @@ func TestAMoveThatLandsNowhereChangesNothing(t *testing.T) {
 	}
 }
 
-// A column scrolls while the dragged card is near its bottom edge.
 func TestAColumnScrollsNearItsBottomEdge(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("## Long\n\n")
@@ -316,8 +289,8 @@ func TestAColumnScrollsNearItsBottomEdge(t *testing.T) {
 	_, f, m := boardFileWith(t, b.String())
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
 	at := spots(rig)
-	// The viewport's bottom is the lowest row of the column where a card
-	// is drawn: the cards run past it.
+	// The viewport's bottom is the lowest row of the column where a card is
+	// drawn: the cards run past it.
 	x := firstCard(0).X
 	bottom := 0
 	fill := at.img.RGBAAt(x, firstCard(0).Y)
@@ -341,9 +314,6 @@ func TestAColumnScrollsNearItsBottomEdge(t *testing.T) {
 	rig.drop(edge)
 }
 
-// A board wider than the window scrolls sideways while the dragged card is
-// near the window's trailing edge, and the card lands in a column that was
-// out of view.
 func TestABoardScrollsSidewaysNearItsTrailingEdge(t *testing.T) {
 	board := "## A\n\n- [ ] One\n\n## B\n\n## C\n\n## D\n\n## E\n\n- [ ] Five\n"
 	path, f, m := boardFileWith(t, board)
@@ -362,7 +332,6 @@ func TestABoardScrollsSidewaysNearItsTrailingEdge(t *testing.T) {
 	if off == 0 || off != rig.state.board.MaxOffset() {
 		t.Fatalf("the board's offset is %d, want its trailing edge %d", off, rig.state.board.MaxOffset())
 	}
-	// The pointer leaves the band, and the board stays where it is.
 	to := firstCard(4).Sub(image.Pt(off, 0))
 	rig.pointerAt(pointer.Move, to, true)
 	rig.pointerAt(pointer.Move, to.Add(image.Pt(1, 0)), true)
@@ -379,9 +348,6 @@ func TestABoardScrollsSidewaysNearItsTrailingEdge(t *testing.T) {
 	}
 }
 
-// TestDragGolden records or diffs a card of the second column dragged
-// over the first column, with the line between its second and its third
-// card.
 func TestDragGolden(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {

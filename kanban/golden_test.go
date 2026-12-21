@@ -27,16 +27,15 @@ import (
 
 var boardDump = flag.String("board.dump", "", "directory to write renders with the theme's own corner radius into")
 
-// windowSize is the size the window opens at; golden.Capture draws one
-// pixel per dp.
+// golden.Capture draws one pixel per dp.
 var windowSize = image.Pt(int(winW), int(winH))
 
-// sharpRadius keeps the stored renders the same between machines: the
-// anti-aliased edge of a rounded corner differs between GPU contexts.
+// The anti-aliased edge of a rounded corner differs between GPU contexts,
+// and the stored renders must be the same between machines.
 var sharpRadius = tokens.RadiusScale{}
 
-// staticThemed is one theme emission frozen, with the pinned shaper that a
-// stored render shapes with and the overlay scroll bars.
+// It uses the pinned shaper that a stored render shapes with, and the
+// overlay scroll bars.
 func staticThemed(p tokens.PlatformColors, radius tokens.RadiusScale) themed {
 	typ := tokens.DefaultTypography
 	components := theme.Theme{
@@ -51,7 +50,6 @@ func staticThemed(p tokens.PlatformColors, radius tokens.RadiusScale) themed {
 		spacing: tokens.Spacing, radius: radius, density: tokens.Comfortable}
 }
 
-// fixtureBoard is the new board's three columns with a few tasks in them.
 const fixtureBoard = "---\n\nkanban-plugin: board\n\n---\n\n" +
 	"## To Do\n\n" +
 	"- [ ] Draft the release notes\n" +
@@ -63,7 +61,7 @@ const fixtureBoard = "---\n\nkanban-plugin: board\n\n---\n\n" +
 	"- [x] Buy oat milk\n" +
 	"- [x] Renew the passport\n"
 
-// frame is the window as buildLayers stacks it: the content fill, then the
+// It draws the window as buildLayers stacks it: the content fill, then the
 // page under the toolbar's band.
 func frame(th themed, m Model, state *scrollState) layout.Widget {
 	return golden.On(th.platform.ControlBackground, golden.Stack(
@@ -80,11 +78,8 @@ var schemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// fixtureEmptyColumn is the fixture board with its middle column empty.
 var fixtureEmptyColumn = strings.Replace(fixtureBoard, "- [ ] Paint the hallway\n", "", 1)
 
-// TestBoardGolden records or diffs the board in both schemes, with cards in
-// every column and with an empty column.
 func TestBoardGolden(t *testing.T) {
 	boards := []struct{ name, file string }{
 		{"board", fixtureBoard},
@@ -113,7 +108,6 @@ func TestBoardGolden(t *testing.T) {
 	}
 }
 
-// sameRGB reports whether the pixel at p is want, alpha aside.
 func sameRGB(t *testing.T, img *image.RGBA, p image.Point, want color.NRGBA, what string) {
 	t.Helper()
 	if got := img.RGBAAt(p.X, p.Y); got.R != want.R || got.G != want.G || got.B != want.B {
@@ -121,9 +115,6 @@ func sameRGB(t *testing.T, img *image.RGBA, p image.Point, want color.NRGBA, wha
 	}
 }
 
-// TestTheColumnsPaintNoFill reads the frame under the last card of a column
-// and between two columns: both are the content fill, because a column is
-// a group and not a box.
 func TestTheColumnsPaintNoFill(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -141,9 +132,6 @@ func TestTheColumnsPaintNoFill(t *testing.T) {
 	}
 }
 
-// TestAnEmptyColumnShowsItsExtent reads the hairline of an empty column's
-// group at its leading edge and at its bottom edge: the group runs the
-// column's full height also when the column holds no card.
 func TestAnEmptyColumnShowsItsExtent(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -160,8 +148,6 @@ func TestAnEmptyColumnShowsItsExtent(t *testing.T) {
 	}
 }
 
-// TestTheWindowShowsThreeColumns lays the board out in the window: its
-// three columns fit, and a fourth column makes the board scroll sideways.
 func TestTheWindowShowsThreeColumns(t *testing.T) {
 	want := 2*int(boardInset) + 3*int(columnWidth) + 2*int(columnGap)
 	if windowSize.X != want {
@@ -179,11 +165,6 @@ func TestTheWindowShowsThreeColumns(t *testing.T) {
 	}
 }
 
-// TestColumnBarStandsAtTheGroupEdge renders a column with more cards than
-// fit, with the bar standing, and reads the pixel column down the middle of
-// the bar's lane at the group's trailing hairline: the bar draws there
-// beside the cards, down to the "Add Card" button's row, and draws
-// nothing beside the title or beside the button's row.
 func TestColumnBarStandsAtTheGroupEdge(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("## To Do\n\n")
@@ -197,7 +178,7 @@ func TestColumnBarStandsAtTheGroupEdge(t *testing.T) {
 	bg := color.RGBA(th.platform.ControlBackground)
 	band := int(shell.ToolbarDepth)
 	inset := int(boardInset)
-	// The middle of the bar's lane, which ends at the hairline.
+	// This x is the middle of the bar's lane, which ends at the hairline.
 	x := inset + int(columnWidth) - 1 - int(th.bar().Width())/2
 	top, bottom := band+int(complist.RingWidth), windowSize.Y-inset-1
 	titleFoot := top + int(tokens.Spacing.S4) + int(th.typ.SectionHeading.LineHeight)

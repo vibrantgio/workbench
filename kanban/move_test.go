@@ -11,9 +11,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// shownCardMenu is what the Card menu shows for m, one item a line: "Move
-// Item" and "Move to Column", each followed by its items in brackets, and
-// "off" after each disabled item.
 func shownCardMenu(m Model) string {
 	text := func(it desktop.MenuItem) string {
 		if it.Disabled {
@@ -32,9 +29,6 @@ func shownCardMenu(m Model) string {
 	return strings.Join(lines, "\n")
 }
 
-// The Card menu's declaration is the platform's: "Move Item" holds "Up" on
-// Ctrl-Cmd-Up and "Down" on Ctrl-Cmd-Down, and "Move to Column" has no key
-// equivalent. Each item stands after the Edit menu's, at its index.
 func TestTheCardMenuIsDeclaredAsThePlatformsMenusAre(t *testing.T) {
 	bar := menuBar()
 	if len(bar) != moveToColumnItem+1 {
@@ -58,9 +52,6 @@ func TestTheCardMenuIsDeclaredAsThePlatformsMenusAre(t *testing.T) {
 	}
 }
 
-// With no selected card, every item of the Card menu is disabled. "Up" is
-// disabled on a column's first card and "Down" on its last, and the card's
-// own column is disabled. A column alone with one card has both disabled.
 func TestTheCardMenuFollowsTheSelectedCard(t *testing.T) {
 	m := newModel("Kanban.md", fixtureBoard)
 	cases := []struct {
@@ -92,9 +83,6 @@ func TestTheCardMenuFollowsTheSelectedCard(t *testing.T) {
 	}
 }
 
-// The "Move to Column" submenu follows the file: a column added on disk
-// adds an item in the file's order. A column whose heading has no text has
-// no item, and the items after it keep their columns' indices.
 func TestMoveToColumnListsTheFilesColumns(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -112,8 +100,6 @@ func TestMoveToColumnListsTheFilesColumns(t *testing.T) {
 	}
 }
 
-// menuMoveCase is one move: the card selected before it, the message, the file
-// after it, and the place of the card after it.
 type menuMoveCase struct {
 	name string
 	from Selection
@@ -159,10 +145,6 @@ var moveMenuCases = []menuMoveCase{
 		Selection{2, 2}},
 }
 
-// Each item of the Card menu moves the selected card: Up and Down one
-// place in its column, and Move to Column to the end of that column. The
-// move is one "Move Card" step, the selection stays on the card, and the
-// column that holds the card holds the keyboard. Undo puts the card back.
 func TestTheCardMenuMovesTheSelectedCard(t *testing.T) {
 	for _, tc := range moveMenuCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -187,10 +169,6 @@ func TestTheCardMenuMovesTheSelectedCard(t *testing.T) {
 	}
 }
 
-// Ctrl-Cmd-Up and Ctrl-Cmd-Down that reach the window move the selected
-// card as the menu's Up and Down do. A key whose item is disabled reaches
-// the window too, and then changes nothing: not the file, not the undo
-// stack and not the selection.
 func TestTheMoveKeysMoveTheSelectedCard(t *testing.T) {
 	for _, tc := range moveMenuCases[:2] {
 		t.Run(tc.name, func(t *testing.T) {
@@ -241,8 +219,6 @@ func TestTheMoveKeysMoveTheSelectedCard(t *testing.T) {
 	}
 }
 
-// Two moves that the update gets before the next model act on the
-// selection as each finds it, because the menu lags the model.
 func TestTwoMovesActOnTheSelectionAsTheyFindIt(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -259,8 +235,7 @@ func TestTwoMovesActOnTheSelectionAsTheyFindIt(t *testing.T) {
 	}
 }
 
-// selectAt selects card s with a press on it, so its column holds the
-// keyboard.
+// A press selects the card, so its column holds the keyboard.
 func (rig *boardRig) selectAt(s Selection) {
 	rig.t.Helper()
 	rig.press(spots(rig).upper(s.Column, s.Card))
@@ -269,8 +244,7 @@ func (rig *boardRig) selectAt(s Selection) {
 	}
 }
 
-// choose chooses the item of the Card menu that posts msg, as a person
-// does: only an enabled item can be chosen.
+// As a person does, it chooses only an enabled item.
 func (rig *boardRig) choose(msg mvu.Message) {
 	rig.t.Helper()
 	for _, it := range cardMenu(rig.model) {

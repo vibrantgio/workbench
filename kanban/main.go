@@ -1,7 +1,3 @@
-// Command kanban shows a board of tasks kept in a markdown file, in the
-// format of the Obsidian Kanban plugin: each level-2 heading is a column and
-// each task list item under it is a card. The app writes the file after each
-// change and reads it again when it changes on disk.
 package main
 
 import (
@@ -27,15 +23,12 @@ func main() {
 	app.Main()
 }
 
-// The size the window opens at, which the stored renders are drawn at too.
-// The window is wide enough to show three columns at [columnWidth], with
-// the gaps between them and the board's inset on each side.
+// The stored renders are drawn at this size too.
 var (
 	winW = 2*boardInset + 3*columnWidth + 2*columnGap
 	winH = unit.Dp(600)
 )
 
-// defaultPath is the file the app opens when its command line names none.
 func defaultPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -82,16 +75,12 @@ func runWindow() error {
 	// mvuWin.Window().Option, or the control buttons vanish.
 	shell.StandWindowButtons(mvuWin, nil)
 
-	// The platform's "Show scroll bars" setting, read once when the window
-	// is built, never on a frame.
 	bars := desktop.ScrollBars()
 
 	w := specwin.New(mvuWin, specsystem.LiveTheme(time.Second))
 	init := func() (Model, mvu.Command) { return newModel(name, data), mvu.DoNothing() }
-	// The Edit menu's Undo and Redo follow the model's stacks, and the
-	// Card menu follows the selected card and the file's columns. Away
-	// from macOS the declaration is inert, and the board's keys are the
-	// only way to undo and to move a card by keyboard.
+	// Away from macOS the menu declaration is inert, and the board's keys
+	// are the only way to undo and to move a card by keyboard.
 	menu := desktop.NewMenuBar(mvuWin, menuBar()...)
 	models, runner := mvu.Loop(rx.Merge(mvuWin.Messages(), watch(file, pollInterval), menu.Messages()), init, newUpdate(file))
 	defer func() { runner.Unsubscribe(); runner.Wait() }()

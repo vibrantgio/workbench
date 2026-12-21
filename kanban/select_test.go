@@ -30,9 +30,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// boardRig drives the board's page through one router, as the window does.
-// The messages the page posts go through the update, and the page is built
-// again for each new model, as the window's model stream builds it.
+// It drives the page through one router, as the window does, and builds the
+// page again for each new model, as the window's model stream builds it.
 type boardRig struct {
 	t      *testing.T
 	r      *gioinput.Router
@@ -41,17 +40,16 @@ type boardRig struct {
 	state  *scrollState
 	update func(Model, mvu.Message) (Model, mvu.Command)
 	model  Model
-	// fresh is the new card, made again when the
-	// model's Opened count changes, as ContentLayer makes it.
+	// It is made again when the model's Opened count changes, as
+	// ContentLayer makes it.
 	fresh newCard
-	// edit is the edit field, made again when the model's Edits count
-	// changes, as ContentLayer makes it.
+	// It is made again when the model's Edits count changes, as ContentLayer
+	// makes it.
 	edit editCard
 	page layout.Widget
-	// now is the time of the rig's next pointer event. Each press comes a
-	// second after the one before, so two presses are no double-click.
-	now time.Duration
-	// posted is every message the page posted, in order.
+	// Each press comes a second after the one before, so two presses are no
+	// double-click.
+	now    time.Duration
 	posted []mvu.Message
 }
 
@@ -63,7 +61,6 @@ func newBoardRig(t *testing.T, th themed, f *boardFile, m Model) *boardRig {
 	return rig
 }
 
-// build makes the page for the rig's model.
 func (rig *boardRig) build() {
 	post := func(_ layout.Context, msg mvu.Message) { rig.posted = append(rig.posted, msg) }
 	if rig.fresh.field == nil || rig.fresh.opened != rig.model.Opened {
@@ -78,8 +75,6 @@ func (rig *boardRig) build() {
 	rig.page = golden.On(fill, golden.Stack(backdrop.Widget(fill), board))
 }
 
-// drive lays the page out once, then gives each message it posted to the
-// update and builds the page again for the new model.
 func (rig *boardRig) drive() {
 	rig.ops.Reset()
 	from := len(rig.posted)
@@ -106,7 +101,6 @@ func (rig *boardRig) press(at image.Point) {
 	rig.pressAfter(at, time.Second)
 }
 
-// pressAfter presses at at, after the time gap since the rig's last press.
 func (rig *boardRig) pressAfter(at image.Point, gap time.Duration) {
 	rig.now += gap
 	pos := f32.Pt(float32(at.X), float32(at.Y))
@@ -120,7 +114,6 @@ func (rig *boardRig) pressAfter(at image.Point, gap time.Duration) {
 	rig.drive()
 }
 
-// doubleClick presses twice at at, as a double-click does.
 func (rig *boardRig) doubleClick(at image.Point) {
 	rig.press(at)
 	rig.pressAfter(at, 100*time.Millisecond)
@@ -131,7 +124,6 @@ func (rig *boardRig) key(name key.Name) {
 	rig.drive()
 }
 
-// capture is the page as the rig's router has it, keyboard focus included.
 func (rig *boardRig) capture() layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Source = rig.r.Source()
@@ -139,9 +131,8 @@ func (rig *boardRig) capture() layout.Widget {
 	}
 }
 
-// firstCard is a point on the first card of column col: under the room
-// the focus ring keeps, the group's inset, its title and the gap under the
-// title.
+// The first card is under the room the focus ring keeps, the group's inset,
+// its title and the gap under the title.
 func firstCard(col int) image.Point {
 	x := int(boardInset) + col*int(columnWidth+columnGap) + int(columnWidth)/2
 	y := int(shell.ToolbarDepth) + int(complist.RingWidth) + int(tokens.Spacing.S4) +
@@ -149,9 +140,6 @@ func firstCard(col int) image.Point {
 	return image.Pt(x, y)
 }
 
-// A press on a card selects it and gives its column the keyboard. Down then
-// moves the selection to the next card in the column, and the model follows
-// the list.
 func TestAPressSelectsACardAndDownMovesTheSelection(t *testing.T) {
 	_, f, m := fixture(t)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -178,9 +166,6 @@ func TestAPressSelectsACardAndDownMovesTheSelection(t *testing.T) {
 	}
 }
 
-// Delete and Backspace each delete the selected card and write the file:
-// the file loses the card's line and its notes, and keeps every other
-// line. After a delete, no card is selected.
 func TestDeleteAndBackspaceDeleteTheSelectedCard(t *testing.T) {
 	for _, name := range deleteKeys {
 		t.Run(string(name), func(t *testing.T) {
@@ -212,8 +197,6 @@ func TestDeleteAndBackspaceDeleteTheSelectedCard(t *testing.T) {
 	}
 }
 
-// The delete keys do nothing while no card is selected: after a delete,
-// a second Delete leaves the board and the file as they are.
 func TestDeleteWithNoSelectionDoesNothing(t *testing.T) {
 	path, f, m := fixture(t)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -230,9 +213,6 @@ func TestDeleteWithNoSelectionDoesNothing(t *testing.T) {
 	}
 }
 
-// A delete removes exactly the card's line and its notes, with the line
-// ends as the file has them: a CRLF file, and a last card with no line
-// end.
 func TestADeleteWritesOnlyTheCardsLines(t *testing.T) {
 	cases := []struct {
 		name, file, want string
@@ -265,8 +245,6 @@ func TestADeleteWritesOnlyTheCardsLines(t *testing.T) {
 	}
 }
 
-// A file whose last card has no line end still ends without one after the
-// delete of the card before it.
 func TestADeleteOfTheCardBeforeALastLineWithoutEnd(t *testing.T) {
 	m := newModel("Board.md", "## A\n- [ ] one\n- [ ] two")
 	next := withoutCard(m.Board, Selection{0, 0})
@@ -275,8 +253,6 @@ func TestADeleteOfTheCardBeforeALastLineWithoutEnd(t *testing.T) {
 	}
 }
 
-// A change on disk that removes the selected card clears the selection; a
-// change that keeps it keeps the selection.
 func TestAChangeOnDiskClearsASelectionThatNoLongerExists(t *testing.T) {
 	_, f, m := fixture(t)
 	up := newUpdate(f)
@@ -297,9 +273,6 @@ func TestAChangeOnDiskClearsASelectionThatNoLongerExists(t *testing.T) {
 	}
 }
 
-// TestSelectedCardGolden records or diffs the board with a selected card
-// in a column that holds the keyboard, in both schemes. The test reads the
-// selected card's fill, and the focus ring above the column's group.
 func TestSelectedCardGolden(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -341,9 +314,6 @@ func TestSelectedCardGolden(t *testing.T) {
 	}
 }
 
-// secondCard is a point on the second card of the first column, beside its
-// title: the first point down the card's leading padding, under the first
-// card, that is neither the first card's fill nor the content fill.
 func secondCard(img *image.RGBA, p tokens.PlatformColors) image.Point {
 	x := int(boardInset) + int(tokens.Spacing.S4) + 4
 	y := firstCard(0).Y
@@ -356,7 +326,6 @@ func secondCard(img *image.RGBA, p tokens.PlatformColors) image.Point {
 	return image.Pt(x, y+4)
 }
 
-// dumpPNG writes img to path.
 func dumpPNG(t *testing.T, path string, img *image.RGBA) {
 	t.Helper()
 	out, err := os.Create(path)
@@ -371,9 +340,8 @@ func dumpPNG(t *testing.T, path string, img *image.RGBA) {
 
 func rgba(c color.NRGBA) color.RGBA { return color.RGBA{R: c.R, G: c.G, B: c.B, A: 0xff} }
 
-// near reports whether got is want within 2 levels per channel: the ring is
-// stroked, and its straight side can differ by a level between GPU
-// contexts.
+// The ring is stroked, and its straight side can differ by a level between
+// GPU contexts.
 func near(got color.RGBA, want color.NRGBA) bool {
 	d := func(a, b uint8) bool { return a-b <= 2 || b-a <= 2 }
 	return d(got.R, want.R) && d(got.G, want.G) && d(got.B, want.B)

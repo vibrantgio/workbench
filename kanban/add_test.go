@@ -26,10 +26,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// A card added to a column goes after the column's last card and its
-// notes, or after the blank line under the heading of a column without a
-// card, and before the lines after the cards. The new line takes the
-// file's line end, and a line before it without a line end takes one.
 func TestAnAddedCardWritesOnlyItsLine(t *testing.T) {
 	plugin, err := os.ReadFile("testdata/plugin.md")
 	if err != nil {
@@ -91,8 +87,6 @@ func TestAnAddedCardWritesOnlyItsLine(t *testing.T) {
 	}
 }
 
-// A title that is empty or only spaces adds nothing, and an add with no
-// new card open adds nothing.
 func TestAnEmptyTitleAddsNothing(t *testing.T) {
 	_, f, m := fixture(t)
 	update := newUpdate(f)
@@ -107,8 +101,6 @@ func TestAnEmptyTitleAddsNothing(t *testing.T) {
 	}
 }
 
-// Each opening of a new card counts up, Escape's CloseAdd removes it, and a
-// change on disk that removes the new card's column removes it.
 func TestTheNewCardOpensAndCloses(t *testing.T) {
 	_, f, m := fixture(t)
 	update := newUpdate(f)
@@ -127,8 +119,6 @@ func TestTheNewCardOpensAndCloses(t *testing.T) {
 	}
 }
 
-// A toggle changes only the character in the card's box, and a second
-// toggle gives back the file, with a lower-case "x" in a completed box.
 func TestAToggleWritesOnlyTheBox(t *testing.T) {
 	cases := []struct {
 		name, file, want, back string
@@ -162,7 +152,6 @@ func TestAToggleWritesOnlyTheBox(t *testing.T) {
 	}
 }
 
-// boardFileWith writes data to a new file and opens it.
 func boardFileWith(t *testing.T, data string) (string, *boardFile, Model) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "Kanban.md")
@@ -176,37 +165,33 @@ func boardFileWith(t *testing.T, data string) (string, *boardFile, Model) {
 	return path, newBoardFile(path, seen), newModel(filepath.Base(path), text)
 }
 
-// addButtonAt is a point on the "Add Card" button of column col when the
-// column has no card: the button stands where the first card would.
+// The "Add Card" button of a column with no card stands where the first card
+// would.
 func addButtonAt(col int) image.Point {
 	p := firstCard(col)
 	return image.Pt(int(boardInset)+col*int(columnWidth+columnGap)+int(tokens.Spacing.S4)+20, p.Y)
 }
 
-// boxAt is a point on the checkbox of the first card of column col: the
-// card's inset in from its leading edge, beside the title's first line.
 func boxAt(col int) image.Point {
 	p := firstCard(col)
 	x := int(boardInset) + col*int(columnWidth+columnGap) + 2*int(tokens.Spacing.S4) + 11
 	return image.Pt(x, p.Y-8+int(tokens.Spacing.S4)+8)
 }
 
-// typeText gives text to the field that holds the keyboard and puts the
-// caret after it, as typing does.
+// It puts the caret after the text, as typing does.
 func (rig *boardRig) typeText(text string) {
 	rig.r.Queue(key.EditEvent{Text: text})
 	rig.drive()
 	rig.key(key.NameEnd)
 }
 
-// open opens a new card in column col, as the column's button does.
+// It opens a new card as the column's button does.
 func (rig *boardRig) open(col int) {
 	rig.model, _ = rig.update(rig.model, OpenAdd{Column: col})
 	rig.build()
 	rig.drive()
 }
 
-// readFile is the file at path.
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	data, err := os.ReadFile(path)
@@ -216,10 +201,6 @@ func readFile(t *testing.T, path string) string {
 	return string(data)
 }
 
-// A press on "Add Card" opens a new card, and its field takes the keyboard.
-// Return adds the card to the file and opens the next new card, empty and
-// with the keyboard. Escape removes the new card, and the next opening
-// gives an empty field.
 func TestTheNewCardAddsCardsUntilEscape(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureEmptyColumn)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -255,8 +236,7 @@ func TestTheNewCardAddsCardsUntilEscape(t *testing.T) {
 	}
 }
 
-// With a new card open, Down and End move the selection to the column's
-// last card and no further: the new card is not a row of the list.
+// The new card is not a row of the list.
 func TestDownAndEndStopAtTheLastCard(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -271,8 +251,6 @@ func TestDownAndEndStopAtTheLastCard(t *testing.T) {
 	}
 }
 
-// A press on a card's checkbox marks the task completed in the file, and a
-// second press marks it not completed.
 func TestTheCheckboxTogglesTheTask(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -287,9 +265,8 @@ func TestTheCheckboxTogglesTheTask(t *testing.T) {
 	}
 }
 
-// TestNewCardGolden records or diffs the board with a new card open in the
-// empty column, its title empty, in both schemes. With -board.dump it also
-// writes the new card with a title typed, and the board after Return.
+// With -board.dump it also writes the new card with a title typed, and the
+// board after Return.
 func TestNewCardGolden(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -315,9 +292,8 @@ func TestNewCardGolden(t *testing.T) {
 	}
 }
 
-// cardRows is the rows of card n of column col in img, and the card's
-// fill. It reads them down a line of pixels inside the cards' trailing
-// inset, which no title reaches.
+// It reads down a line of pixels inside the cards' trailing inset, which no
+// title reaches.
 func cardRows(img *image.RGBA, th themed, col, n int) (top, bottom int, fill color.RGBA) {
 	x := int(boardInset) + col*int(columnWidth+columnGap) + int(columnWidth) - 3*int(th.spacing.S4)/2
 	fill = img.RGBAAt(x, firstCard(col).Y)
@@ -338,9 +314,6 @@ func cardRows(img *image.RGBA, th themed, col, n int) (top, bottom int, fill col
 	return top, top, fill
 }
 
-// titleArea is the part of the card in rows top to bottom of column col
-// that holds the title: the columns from the title's leading edge to the
-// card's inset at its trailing edge.
 func titleArea(img *image.RGBA, th themed, col, top, bottom int, fill color.RGBA) image.Rectangle {
 	colX := int(boardInset) + col*int(columnWidth+columnGap)
 	mid := (top + bottom) / 2
@@ -356,8 +329,6 @@ func titleArea(img *image.RGBA, th themed, col, top, bottom int, fill color.RGBA
 	return image.Rect(left+pad+row+int(th.spacing.S2), top, right-pad, bottom)
 }
 
-// drawnIn is the box of the pixels in r that are not fill, leaving out the
-// columns of skip.
 func drawnIn(img *image.RGBA, fill color.RGBA, r, skip image.Rectangle) image.Rectangle {
 	var box image.Rectangle
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -373,11 +344,6 @@ func drawnIn(img *image.RGBA, fill color.RGBA, r, skip image.Rectangle) image.Re
 	return box
 }
 
-// The title's text stands at the same pixels while it is typed in the new
-// card and after Return, when the card is an ordinary card. Inside the
-// card, the two renders differ only in the caret. The cases are the first
-// card of an empty column, a card after the cards of a column, and a title
-// that wraps.
 func TestTheTitleStandsStillOnReturn(t *testing.T) {
 	cases := []struct {
 		name       string
@@ -433,8 +399,6 @@ func TestTheTitleStandsStillOnReturn(t *testing.T) {
 	}
 }
 
-// Return on an empty title adds nothing and keeps the new card open, with
-// the keyboard.
 func TestReturnOnAnEmptyTitleAddsNothing(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureEmptyColumn)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -450,8 +414,6 @@ func TestReturnOnAnEmptyTitleAddsNothing(t *testing.T) {
 	}
 }
 
-// Escape removes the new card and discards the text typed in it. The file
-// does not change.
 func TestEscapeRemovesTheNewCard(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureEmptyColumn)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -471,8 +433,6 @@ func TestEscapeRemovesTheNewCard(t *testing.T) {
 	}
 }
 
-// A line break in the title becomes a space, so the card is one line of
-// the file.
 func TestALineBreakInTheTitleBecomesASpace(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureEmptyColumn)
 	update := newUpdate(f)
@@ -485,8 +445,6 @@ func TestALineBreakInTheTitleBecomesASpace(t *testing.T) {
 	}
 }
 
-// The new card's checkbox does not operate: a press on it posts nothing,
-// and the new card stays open.
 func TestTheNewCardsCheckboxDoesNotOperate(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureEmptyColumn)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -504,13 +462,11 @@ func TestTheNewCardsCheckboxDoesNotOperate(t *testing.T) {
 	}
 }
 
-// staticTheme is the theme.Theme of p with the stored renders' radius.
+// The stored renders use this radius.
 func staticTheme(p tokens.PlatformColors) theme.Theme {
 	return staticThemed(p, sharpRadius).components
 }
 
-// The content layer keeps the new card's text through a change on disk and
-// through a change of scheme: Return after both adds the whole title.
 func TestTheFieldKeepsItsTextThroughAFileChangeAndAScheme(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureEmptyColumn)
 	update := newUpdate(f)
@@ -533,8 +489,6 @@ func TestTheFieldKeepsItsTextThroughAFileChangeAndAScheme(t *testing.T) {
 			}
 		}).Go()
 	defer sub.Unsubscribe()
-	// settle waits for a page and then for the layer to stop building
-	// pages, and gives the last page.
 	settle := func() layout.Widget {
 		t.Helper()
 		select {
@@ -588,8 +542,6 @@ func TestTheFieldKeepsItsTextThroughAFileChangeAndAScheme(t *testing.T) {
 	}
 }
 
-// The list scrolls to its end when a new card opens and after each add. A
-// column whose cards fit keeps its first card at the top.
 func TestTheListScrollsToItsEndForTheNewCard(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("## To Do\n\n")

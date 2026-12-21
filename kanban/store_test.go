@@ -10,7 +10,6 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// fixture copies the plugin's file into a new folder and opens it there.
 func fixture(t *testing.T) (string, *boardFile, Model) {
 	t.Helper()
 	data, err := os.ReadFile("testdata/plugin.md")
@@ -28,7 +27,6 @@ func fixture(t *testing.T) (string, *boardFile, Model) {
 	return path, newBoardFile(path, seen), newModel(filepath.Base(path), text)
 }
 
-// runCmd waits for cmd and gives the messages it sent.
 func runCmd(t *testing.T, cmd mvu.Command) []mvu.Message {
 	t.Helper()
 	msgs, err := cmd.Slice()
@@ -53,8 +51,6 @@ func TestTheAppMakesTheFileWhenItDoesNotExist(t *testing.T) {
 	}
 }
 
-// TestTheAppWritesAChangeToTheFile changes a card, runs the write, and reads
-// the file the app changed.
 func TestTheAppWritesAChangeToTheFile(t *testing.T) {
 	path, f, m := fixture(t)
 	before, _ := os.ReadFile(path)
@@ -84,8 +80,6 @@ func TestTheAppWritesAChangeToTheFile(t *testing.T) {
 	}
 }
 
-// TestTheAppsOwnWriteIsNotReadAgain polls after the app's write: the poll
-// sees no change, so the write does not come back as a reload.
 func TestTheAppsOwnWriteIsNotReadAgain(t *testing.T) {
 	_, f, m := fixture(t)
 	_, cmd := change(f, m, retitled(m.Board, Selection{Column: 0, Card: 0}, "Draft the notes"), stepEdit)
@@ -95,8 +89,6 @@ func TestTheAppsOwnWriteIsNotReadAgain(t *testing.T) {
 	}
 }
 
-// TestAChangeOnDiskIsReadAgain writes the file from outside the app, and the
-// poll and the update read it again, once.
 func TestAChangeOnDiskIsReadAgain(t *testing.T) {
 	path, f, m := fixture(t)
 	outside := "## Today\n\n- [ ] Call the bank\n"
@@ -116,7 +108,6 @@ func TestAChangeOnDiskIsReadAgain(t *testing.T) {
 	}
 }
 
-// TestWatchGivesTheChange runs the poll on its clock.
 func TestWatchGivesTheChange(t *testing.T) {
 	path, f, _ := fixture(t)
 	if err := os.WriteFile(path, []byte("## Later\n"), 0o644); err != nil {
@@ -133,8 +124,6 @@ func TestWatchGivesTheChange(t *testing.T) {
 	}
 }
 
-// TestAReadOfWhatTheAppHoldsChangesNothing gives the update the content the
-// app holds already.
 func TestAReadOfWhatTheAppHoldsChangesNothing(t *testing.T) {
 	_, f, m := fixture(t)
 	next, _ := newUpdate(f)(m, FileChanged{Data: m.Text})
@@ -143,7 +132,6 @@ func TestAReadOfWhatTheAppHoldsChangesNothing(t *testing.T) {
 	}
 }
 
-// TestAnOlderWriteDoesNotReplaceANewerOne runs two writes out of order.
 func TestAnOlderWriteDoesNotReplaceANewerOne(t *testing.T) {
 	path, f, _ := fixture(t)
 	if err := f.write(2, "## Newer\n"); err != nil {

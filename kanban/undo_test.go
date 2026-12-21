@@ -12,8 +12,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// apply gives each message to update in order, runs each command, and
-// gives the last model.
 func apply(t *testing.T, update func(Model, mvu.Message) (Model, mvu.Command), m Model, msgs ...mvu.Message) Model {
 	t.Helper()
 	for _, msg := range msgs {
@@ -24,9 +22,6 @@ func apply(t *testing.T, update func(Model, mvu.Message) (Model, mvu.Command), m
 	return m
 }
 
-// Each kind of change is one step. Undo writes the file as it was before
-// the change, and redo writes the file as it was after it. Each names the
-// change.
 func TestEachChangeIsUndoneAndRedone(t *testing.T) {
 	changes := []struct {
 		name string
@@ -77,8 +72,6 @@ func stepNames(stack []Step) []string {
 	return names
 }
 
-// Undo goes back one step at a time, and each write reaches the disk: each
-// undo and redo counts as a newer write than the change before it.
 func TestUndoGoesBackOneStepAtATime(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -103,7 +96,6 @@ func TestUndoGoesBackOneStepAtATime(t *testing.T) {
 	}
 }
 
-// Undo and redo do nothing when their stack is empty.
 func TestAnEmptyStackDoesNothing(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -120,8 +112,6 @@ func TestAnEmptyStackDoesNothing(t *testing.T) {
 	}
 }
 
-// A new change clears the redo stack. A change that leaves the file's text
-// as it was is no step.
 func TestANewChangeClearsTheRedoStack(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -139,8 +129,6 @@ func TestANewChangeClearsTheRedoStack(t *testing.T) {
 	}
 }
 
-// A change on disk clears both stacks, because they hold boards of the
-// older file. A read of the text that the app holds changes neither.
 func TestAChangeOnDiskClearsBothStacks(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -158,9 +146,6 @@ func TestAChangeOnDiskClearsBothStacks(t *testing.T) {
 	}
 }
 
-// An undone change leaves the earlier board as it was: a board that a model
-// held formats to the same bytes after later changes, undos and redos. The
-// steps of an earlier model's stacks stay as they were too.
 func TestAnUndoneChangeLeavesTheEarlierBoardAsItWas(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -189,8 +174,6 @@ func TestAnUndoneChangeLeavesTheEarlierBoardAsItWas(t *testing.T) {
 	}
 }
 
-// One function clears a selection, a new card and an edit that name a card
-// or a column that an undo or a redo took away.
 func TestAnUndoClearsASelectionOfACardThatIsGone(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -209,8 +192,6 @@ func TestAnUndoClearsASelectionOfACardThatIsGone(t *testing.T) {
 	}
 }
 
-// An undo of an added card selects nothing, also when the column holds a
-// card with the same text on the file's last line with no line end.
 func TestAnUndoOfAnAddedTwinSelectsNothing(t *testing.T) {
 	_, f, m := boardFileWith(t, "## A\n\n- [ ] One")
 	update := newUpdate(f)
@@ -227,10 +208,6 @@ func TestAnUndoOfAnAddedTwinSelectsNothing(t *testing.T) {
 	}
 }
 
-// The Edit menu's Undo and Redo name the change that each undoes or
-// redoes. Each is disabled, with no change in its title, when its stack
-// is empty or the field that holds the keyboard holds typing for it. A
-// field with no typing leaves the items to the stacks.
 func TestTheEditMenuFollowsTheStacks(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -278,12 +255,10 @@ func TestTheEditMenuFollowsTheStacks(t *testing.T) {
 	want(m, on("Undo Delete Card"), on("Redo Add Card"))
 	m = apply(t, update, m, EditCard{Selection{0, 0}})
 	want(m, on("Undo Delete Card"), on("Redo Add Card"))
-	// Typing ends the board's Redo.
 	m = apply(t, update, m, EndRedo{}, EditField{Edit: m.Edits, Typing: typed})
 	want(m, off("Undo"), off("Redo"))
 	m = apply(t, update, m, EditField{Edit: m.Edits, Typing: reversed})
 	want(m, on("Undo Delete Card"), off("Redo"))
-	// An Undo of the board after the field's Undo comes first for Redo.
 	m = apply(t, update, m, Undo{})
 	want(m, off("Undo"), on("Redo Delete Card"))
 	m = apply(t, update, m, Redo{})
@@ -298,14 +273,12 @@ func TestTheEditMenuFollowsTheStacks(t *testing.T) {
 	want(m, off("Undo"), on("Redo Delete Card"))
 }
 
-// chord presses name with mods, as the keyboard does.
+// It presses name with mods, as the keyboard does.
 func (rig *boardRig) chord(name key.Name, mods key.Modifiers) {
 	rig.r.Queue(key.Event{Name: name, Modifiers: mods, State: key.Press})
 	rig.drive()
 }
 
-// Cmd-Z on the board undoes the last change and Shift-Cmd-Z redoes it,
-// while the column holds the keyboard.
 func TestCmdZOnTheBoardUndoesAndRedoes(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -325,8 +298,6 @@ func TestCmdZOnTheBoardUndoesAndRedoes(t *testing.T) {
 	}
 }
 
-// While a field holds the keyboard, Cmd-Z changes the field's text, and
-// the board's stack does not move.
 func TestCmdZInAFieldChangesTheFieldsText(t *testing.T) {
 	rig, path := editRig(t)
 	rig.model = apply(t, rig.update, rig.model, ToggleCard{Selection{1, 0}})
@@ -361,9 +332,6 @@ func TestCmdZInAFieldChangesTheFieldsText(t *testing.T) {
 	}
 }
 
-// The new card's field reports that it holds typed text and the keyboard,
-// and the menu then gives Cmd-Z to the field. Return opens an empty new
-// card, so the menu undoes the add again.
 func TestTypingInTheNewCardDisablesTheMenu(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureEmptyColumn)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -389,9 +357,6 @@ func TestTypingInTheNewCardDisablesTheMenu(t *testing.T) {
 	}
 }
 
-// After an undo or a redo the selection stays on its card. An undo that
-// puts a card back above the selected card moves the selection down with
-// its card, and a redo moves it back up.
 func TestTheSelectionFollowsItsCardAfterAnUndo(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -418,8 +383,6 @@ func TestTheSelectionFollowsItsCardAfterAnUndo(t *testing.T) {
 	}
 }
 
-// followed finds a card by its place when its pointer changed, and a card
-// that the step took away is gone.
 func TestFollowedFindsACardByItsPlace(t *testing.T) {
 	card := func(title string) Entry { return Entry{Card: &Card{Marker: "- [ ] ", Title: title, End: "\n"}} }
 	a, b, c := card("A"), card("B"), card("C")
@@ -437,8 +400,6 @@ func TestFollowedFindsACardByItsPlace(t *testing.T) {
 	}
 }
 
-// undid reports whether Cmd-Z, pressed now, posts Undo and makes the board
-// as it was before its last change: the file holds want.
 func (rig *boardRig) undid(path, want string) bool {
 	rig.t.Helper()
 	from := len(rig.posted)
@@ -452,8 +413,6 @@ func (rig *boardRig) undid(path, want string) bool {
 	return posted && readFile(rig.t, path) == want
 }
 
-// An open edit whose value the user has not changed leaves Cmd-Z to the
-// board, and the edit stays on its card.
 func TestAnUnchangedEditLeavesCmdZToTheBoard(t *testing.T) {
 	rig, path := editRig(t)
 	rig.model = apply(t, rig.update, rig.model, ToggleCard{Selection{1, 0}})
@@ -474,8 +433,6 @@ func TestAnUnchangedEditLeavesCmdZToTheBoard(t *testing.T) {
 	}
 }
 
-// An empty new card leaves Cmd-Z to the board, and typing in it takes
-// Cmd-Z for the field.
 func TestAnEmptyNewCardLeavesCmdZToTheBoard(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -506,8 +463,6 @@ func TestAnEmptyNewCardLeavesCmdZToTheBoard(t *testing.T) {
 	}
 }
 
-// A field whose typing is all reversed leaves Cmd-Z to the board, and the
-// field keeps the card's title.
 func TestAFieldWithItsTypingReversedLeavesCmdZToTheBoard(t *testing.T) {
 	rig, path := editRig(t)
 	rig.model = apply(t, rig.update, rig.model, ToggleCard{Selection{1, 0}})
@@ -528,8 +483,6 @@ func TestAFieldWithItsTypingReversedLeavesCmdZToTheBoard(t *testing.T) {
 	}
 }
 
-// An undo of a retitle while an unchanged edit of the card is open puts
-// the old title in the field, and the edit ends with no new change.
 func TestAnUndoOfARetitleGivesTheEditTheOldTitle(t *testing.T) {
 	rig, path := editRig(t)
 	rig.model = apply(t, rig.update, rig.model, EditCard{Selection{0, 0}}, KeepEdit{Edit: 1, Title: "Draft the notes"})
@@ -555,9 +508,9 @@ func TestAnUndoOfARetitleGivesTheEditTheOldTitle(t *testing.T) {
 	}
 }
 
-// menuChord presses Cmd-Z, or Shift-Cmd-Z when redo is true, as macOS
-// gives the press: an enabled item of the Edit menu takes the press and
-// posts its message, and a disabled item gives the press to the window.
+// It gives the press as macOS gives it: an enabled item of the Edit menu
+// takes the press and posts its message, and a disabled item gives the press
+// to the window.
 func (rig *boardRig) menuChord(redo bool) {
 	rig.t.Helper()
 	item, mods := undoItem, key.ModShortcut
@@ -577,8 +530,6 @@ func (rig *boardRig) menuChord(redo bool) {
 	rig.drive()
 }
 
-// Typing ends the board's Redo: after a retitle, its undo, and typing in
-// an edit of the card, Shift-Cmd-Z does nothing and the typing stays.
 func TestTypingEndsTheBoardsRedo(t *testing.T) {
 	rig, path := editRig(t)
 	rig.model = apply(t, rig.update, rig.model, EditCard{Selection{0, 0}}, KeepEdit{Edit: 1, Title: "Draft the notes"})
@@ -617,10 +568,6 @@ func TestTypingEndsTheBoardsRedo(t *testing.T) {
 	}
 }
 
-// Redo makes the changes again in the opposite order of the undos: after
-// an Undo of the typing and then an Undo of the board's change, Redo makes
-// the board's change first and the typing next. The order is the same
-// through the Edit menu and through the keys alone.
 func TestRedoFollowsTheOrderOfTheUndos(t *testing.T) {
 	presses := []struct {
 		name  string
@@ -679,10 +626,6 @@ func TestRedoFollowsTheOrderOfTheUndos(t *testing.T) {
 	}
 }
 
-// A field that loses the keyboard drops its typing. The user types in the
-// new card, presses a card, and presses Cmd-Z on the board. When the field
-// gets the keyboard again, it holds no typing: the menu's Redo names the
-// board's undone change, and Shift-Cmd-Z makes it again.
 func TestAFieldThatTakesTheKeyboardAgainLeavesRedoToTheBoard(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -726,9 +669,6 @@ func TestAFieldThatTakesTheKeyboardAgainLeavesRedoToTheBoard(t *testing.T) {
 	}
 }
 
-// Typing that the user deletes again is no change. The user types one
-// character in the new card and deletes it: the menu's Undo undoes the
-// board's change, and the menu's Redo makes it again.
 func TestTypingDeletedAgainLeavesTheMenuToTheBoard(t *testing.T) {
 	path, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -752,10 +692,6 @@ func TestTypingDeletedAgainLeavesTheMenuToTheBoard(t *testing.T) {
 	}
 }
 
-// An Undo that finds no change to reverse changes nothing, and Redo stays
-// as it was. On a board with no change, the user types in a field and
-// presses Cmd-Z, Cmd-Z, Shift-Cmd-Z and Shift-Cmd-Z. The first Shift-Cmd-Z
-// makes the typing again, in a new card and in an edit of a card.
 func TestAnUndoWithNoBoardChangeLeavesRedoToTheField(t *testing.T) {
 	cases := []struct {
 		name  string

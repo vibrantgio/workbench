@@ -34,33 +34,26 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// boardArea is the board's number for its row of columns in the drag
-// area. The drag area keeps it apart from the numbers of the columns.
+// The drag area keeps the board's number apart from the numbers of the
+// columns.
 const boardArea = 0
 
-// scrollState is the board's scroll positions, kept at subscription scope so
-// that a change to the board or to the theme keeps what the reader scrolled
-// to: the board's sideways offset and each column's list.
+// The scroll positions are kept at subscription scope so that a change to
+// the board or to the theme keeps what the reader scrolled to.
 type scrollState struct {
 	board   *scrollarea.State
 	columns []*complist.State
 	ends    []columnEnd
-	// presses is each column's press targets, one for each card. They are
-	// kept across models, so the press after a press that selects a card
-	// counts as its second click.
+	// They are kept across models, so the press after a press that selects a
+	// card counts as its second click.
 	presses [][]gesture.Click
-	// tag is the board's press target, which ends an edit.
-	tag struct{}
-	// drag is the board's drag area. Each column is one of its sequences,
-	// numbered as the board numbers its columns. The board's row of
-	// columns is its one area that scrolls sideways, [boardArea].
-	drag dragdrop.State
-	// follows is the model's Follows count that the board last read.
+	tag     struct{}
+	// Each column is one of its sequences, numbered as the board numbers its
+	// columns.
+	drag    dragdrop.State
 	follows int
 }
 
-// columnEnd is what a column's list last scrolled to its end for: the
-// model's Opened count and the column's card count.
 type columnEnd struct {
 	opened, cards int
 }
@@ -69,7 +62,6 @@ func newScrollState() *scrollState {
 	return &scrollState{board: scrollarea.NewState()}
 }
 
-// column is the list state of column i. It makes states for new columns.
 func (s *scrollState) column(i int) *complist.State {
 	for len(s.columns) <= i {
 		s.columns = append(s.columns, complist.NewState())
@@ -77,8 +69,6 @@ func (s *scrollState) column(i int) *complist.State {
 	return s.columns[i]
 }
 
-// clicks is the press targets of the n cards of column i. It keeps the
-// targets that it gave before.
 func (s *scrollState) clicks(i, n int) []gesture.Click {
 	for len(s.presses) <= i {
 		s.presses = append(s.presses, nil)
@@ -89,9 +79,6 @@ func (s *scrollState) clicks(i, n int) []gesture.Click {
 	return s.presses[i][:n]
 }
 
-// toEnd reports whether column i's list scrolls to its end for a field
-// opened at count opened, over a column of cards cards: when the field
-// opens and after each card the column gains.
 func (s *scrollState) toEnd(i, opened, cards int) bool {
 	for len(s.ends) <= i {
 		s.ends = append(s.ends, columnEnd{})
@@ -102,8 +89,6 @@ func (s *scrollState) toEnd(i, opened, cards int) bool {
 	return scroll
 }
 
-// buildLayers returns the layer-builder the theme window renders: the
-// content fill full-bleed, and the toolbar and the board over it.
 func buildLayers(models rx.Observable[Model], bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return []rx.Observable[layout.Widget]{
@@ -113,16 +98,12 @@ func buildLayers(models rx.Observable[Model], bars desktop.ScrollBarSetting) fun
 	}
 }
 
-// ContentLayer combines the latest theme snapshot, the latest Model, the
-// new card and the edit field into the window's page. The new card and the
-// edit field are subscribed to once here, so the text typed in them stays
-// through each new model and each theme.
+// The new card and the edit field are subscribed to once here, so the text
+// typed in them stays through each new model and each theme.
 func ContentLayer(th rx.Observable[theme.Theme], models rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	return contentLayer(th, models, bars, postMessage)
 }
 
-// contentLayer is [ContentLayer] with post, which gives a message to the
-// update.
 func contentLayer(th rx.Observable[theme.Theme], models rx.Observable[Model], bars desktop.ScrollBarSetting, post func(layout.Context, mvu.Message)) rx.Observable[layout.Widget] {
 	state := newScrollState()
 	fresh := newCards(th, models, post)
@@ -132,11 +113,7 @@ func contentLayer(th rx.Observable[theme.Theme], models rx.Observable[Model], ba
 	})
 }
 
-// view is the page for one theme and one model: the toolbar across the
-// band at the window's top, and the board below it. fresh is the new card,
-// and edit is the edit field.
-// band is the band's depth, which a test states because it has no window to
-// measure. post gives a message to the update.
+// A test states band because it has no window to measure.
 func view(th themed, m Model, fresh newCard, edit editCard, state *scrollState, band func() unit.Dp, post func(layout.Context, mvu.Message)) layout.Widget {
 	toolbar := Toolbar(th, m.Name, band)
 	page := desktop.InsetTop(band, boardView(th, m, fresh, edit, state, post))
@@ -147,15 +124,12 @@ func view(th themed, m Model, fresh newCard, edit editCard, state *scrollState, 
 	}
 }
 
-// postMessage adds msg to the frame's messages for the update.
 func postMessage(gtx layout.Context, msg mvu.Message) {
 	mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 }
 
-// Toolbar draws the window's toolbar across a band of the given depth: the
-// file's name in the Headline role after the window's control buttons. The
-// band paints no fill, because the content fill is under it, and the band
-// moves the window everywhere but over the control buttons.
+// The band paints no fill, because the content fill is under it, and the
+// band moves the window everywhere but over the control buttons.
 func Toolbar(th themed, name string, depth func() unit.Dp) layout.Widget {
 	fg := vgcolor.Flatten(th.platform.Label, th.platform.ControlBackground)
 	return func(gtx layout.Context) layout.Dimensions {
@@ -180,24 +154,16 @@ func Toolbar(th themed, name string, depth func() unit.Dp) layout.Widget {
 	}
 }
 
-// boardView lays the board's columns out side by side at [columnWidth], with
-// [columnGap] between them and [boardInset] around them. Above the columns
-// it keeps [complist.RingWidth] clear, so the focus ring around a column is
-// not cut at the scroll area's top edge. The board scrolls sideways when the
-// columns are wider than the window, with its bar at the window's bottom
-// edge.
+// Above the columns it keeps [complist.RingWidth] clear, so the focus ring
+// around a column is not cut at the scroll area's top edge.
 //
 // Each column's layout.Widget is built here, once for each model, not in the
 // frame: a click target made in the frame is new on each frame and never
-// gets its events. The column whose new card is open ends with fresh, and
-// every other column ends with its "Add Card" button. The open column ends
-// with nothing while fresh is the card of an older Opened count, so no
-// frame draws the text of a card that was added. The card whose title is
-// edited has edit in its title's place while edit is the field of the
-// model's edit. While an edit is open, a press on the board takes the
-// keyboard from the field, and so ends the edit, unless a press target
-// inside the board takes the keyboard again. post gives a message to the
-// update.
+// gets its events. The column whose new card is open ends with nothing while
+// fresh is the card of an older Opened count, so no frame draws the text of
+// a card that was added. While an edit is open, a press on the board takes
+// the keyboard from the field, and so ends the edit, unless a press target
+// inside the board takes the keyboard again.
 func boardView(th themed, m Model, fresh newCard, edit editCard, state *scrollState, post func(layout.Context, mvu.Message)) layout.Widget {
 	bar := th.bar()
 	b := m.Board
@@ -243,9 +209,6 @@ func boardView(th themed, m Model, fresh newCard, edit editCard, state *scrollSt
 				gtx.Execute(op.InvalidateCmd{})
 			}
 		}
-		// After an undo, a redo or a move by the Card menu or its keys, the
-		// column that holds the selected card takes the keyboard from
-		// another column. A field that holds the keyboard keeps it.
 		if m.Follows != state.follows {
 			state.follows = m.Follows
 			if m.HasSelected {
@@ -290,9 +253,9 @@ func boardView(th themed, m Model, fresh newCard, edit editCard, state *scrollSt
 		dims := state.drag.Layout(gtx, dragStyle, img, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min = image.Point{}
 			// While a dragged card is near the board's leading or trailing
-			// edge, the board scrolls toward that edge, so a card goes to
-			// a column out of view. The bands are in the board's viewport,
-			// over the columns.
+			// edge, the board scrolls toward that edge, so a card goes to a
+			// column out of view. The bands are in the board's viewport, over
+			// the columns.
 			state.board.ScrollBy(state.drag.SideScroll(gtx, boardArea))
 			dims := scrollarea.FromTokens(th.platform).LayoutScrollbar(gtx, state.board, bar, layoutColumns)
 			state.drag.SideEdges(gtx, boardArea, dims.Size)
@@ -308,10 +271,9 @@ func boardView(th themed, m Model, fresh newCard, edit editCard, state *scrollSt
 			gtx.Execute(key.FocusCmd{Tag: list.Focus()})
 			gtx.Execute(op.InvalidateCmd{})
 		}
-		// Cmd-Z undoes and Shift-Cmd-Z redoes. The first reader of a key
-		// event in a frame takes it, so the board reads both keys after the
-		// columns: a field that holds the keyboard takes them first, and
-		// gives the board's Undo each key that it holds no typing for.
+		// The first reader of a key event in a frame takes it, so the board
+		// reads Cmd-Z and Shift-Cmd-Z after the columns, and a field that
+		// holds the keyboard takes them first.
 		for {
 			e, ok := gtx.Event(key.Filter{Name: "Z", Required: key.ModShortcut, Optional: key.ModShift})
 			if !ok {
@@ -321,13 +283,10 @@ func boardView(th themed, m Model, fresh newCard, edit editCard, state *scrollSt
 				undo(gtx, ke.Modifiers.Contain(key.ModShift))
 			}
 		}
-		// The Card menu's Up and Down take Ctrl-Cmd-Up and Ctrl-Cmd-Down
-		// while they are enabled. The board reads the same keys for a
-		// platform with no menu bar, and for a disabled item, which gives
-		// its key to the window. The update moves no card when the move is
-		// not available, so a key acts exactly when its item is enabled.
-		// The columns' arrow keys take no modifier, so these keys reach
-		// the board.
+		// The board reads the Card menu's keys for a platform with no menu
+		// bar, and for a disabled item, which gives its key to the window.
+		// The columns' arrow keys take no modifier, so these keys reach the
+		// board.
 		for {
 			e, ok := gtx.Event(
 				key.Filter{Name: key.NameUpArrow, Required: moveModifiers},
@@ -348,16 +307,12 @@ func boardView(th themed, m Model, fresh newCard, edit editCard, state *scrollSt
 	}
 }
 
-// moveModifiers is the modifiers of the Card menu's Up and Down keys:
-// Control and Command on macOS. Away from macOS the shortcut modifier is
-// Control, so the keys are Ctrl-Up and Ctrl-Down there.
+// Away from macOS the shortcut modifier is Control, so the keys are Ctrl-Up
+// and Ctrl-Down there.
 const moveModifiers = key.ModShortcut | key.ModCtrl
 
-// boardUndo is the board's Undo and Redo for model m: the window's Undo of
-// the board's fields, and the action of the board's own keys. It posts
-// [Undo] or [Redo] when the stack holds a change for it, and reports
-// whether it posted. It counts each change that it posted, so two presses
-// before the next model act on two changes.
+// It reports whether it posted. It counts each change that it posted, so two
+// presses before the next model act on two changes.
 func boardUndo(m Model, post func(layout.Context, mvu.Message)) input.WindowUndo {
 	undos, redos := len(m.Undo), len(m.Redo)
 	return func(gtx layout.Context, redo bool) bool {
@@ -375,9 +330,6 @@ func boardUndo(m Model, post func(layout.Context, mvu.Message)) input.WindowUndo
 	}
 }
 
-// addButton is the "Add Card" button at the end of column col: a borderless
-// button with the plus before its title, as wide as both, which posts
-// [OpenAdd].
 func addButton(th themed, col int, post func(layout.Context, mvu.Message)) layout.Widget {
 	// The theme is a static snapshot, so First gives the button at once.
 	btn, _ := button.Button(rx.Of(th.components), button.Props{
@@ -396,49 +348,30 @@ func addButton(th themed, col int, post func(layout.Context, mvu.Message)) layou
 	}
 }
 
-// checkboxBox is the side in dp of the box the library's checkbox draws at
-// every density. The box's row is never smaller than the box.
+// It is the side in dp of the box that the library's checkbox draws at every
+// density.
 const checkboxBox float32 = 16
 
-// deleteKeys delete the selected card: Delete and Backspace with no
-// modifier, as the platform's lists take them. The column reads them only
-// while its list holds the keyboard, so a text field keeps its own keys.
+// The platform's lists take Delete and Backspace with no modifier. The
+// column reads them only while its list holds the keyboard, so a text field
+// keeps its own keys.
 var deleteKeys = []key.Name{key.NameDeleteBackward, key.NameDeleteForward}
 
-// cardEdit is the edit of a card's title in a column: the card's index, or
-// -1 when no card of the column is edited, the field that is in the card's
-// title slot, and the field's focus tag.
+// The index is -1 when no card of the column is edited.
 type cardEdit struct {
 	card  int
 	title layout.Widget
 	tag   event.Tag
 }
 
-// columnView is column c at index col, drawn across the constraints it is
-// given: the library's group, titled with the column's name and its card
-// count, that holds the column's cards in a list, and end after the list.
-// The group runs the
-// column's full height, so an empty column shows its extent too. The list
-// is the group's content that scrolls, so its bar stands at the group's
-// trailing edge, beside the cards only. The column paints no fill: it is a
-// column of the board, and cards do not nest.
+// The group runs the column's full height, so an empty column shows its
+// extent too. The list is the group's content that scrolls, so its bar
+// stands at the group's trailing edge, beside the cards only.
 //
-// The column's list selects as a content list does. A press on a card
-// selects it and gives the list the keyboard, Up and Down move the
-// selection, and Delete or Backspace posts [DeleteCard] for the selected
-// card. Return and a double-click on a card post [EditCard]. clicks is the
-// cards' press targets. The card that ed names has ed's field in its
-// title's place, and a press on that card gives the field the keyboard. A
-// selection that the list makes is posted as [SelectCard]. selected
-// is the model's selected card in this column, or -1, and the list takes it
-// on the first frame. The focus ring goes around the whole group and
-// straddles its hairline, with the group's corner radius, while the list
-// holds the keyboard.
-//
-// end stands outside the list, directly after the last card, so Down and
-// End never select it. The list is as tall as its cards, and no taller than
-// the group leaves it beside end. toEnd scrolls the list to its end on the
-// first frame.
+// selected is the model's selected card in this column, or -1, and the list
+// takes it on the first frame. end stands outside the list, directly after
+// the last card, so Down and End never select it. toEnd scrolls the list to
+// its end on the first frame.
 func columnView(th themed, col int, c Column, selected int, list *complist.State, clicks []gesture.Click, ed cardEdit, end layout.Widget, toEnd bool, drag *dragdrop.State, post func(layout.Context, mvu.Message)) layout.Widget {
 	cards := c.Cards()
 	bar := th.bar()
@@ -481,7 +414,6 @@ func columnView(th themed, col int, c Column, selected int, list *complist.State
 		rec := op.Record(gtx.Ops)
 		endDims := end(egtx)
 		endCall := rec.Stop()
-		// A column without a card has the top padding above end.
 		lead := 0
 		if len(cards) == 0 {
 			lead = top
@@ -525,9 +457,6 @@ func columnView(th themed, col int, c Column, selected int, list *complist.State
 		off := op.Offset(image.Pt(0, lead)).Push(gtx.Ops)
 		drag.Edges(gtx, col, listDims.Size)
 		off.Pop()
-		// The place after the last card begins at the last card's bottom
-		// edge, where the gap under it begins, and runs to the column's
-		// bottom. In a column without a card it is the whole column.
 		endTop := y - gapPx
 		if len(cards) == 0 {
 			endTop = 0
@@ -608,10 +537,8 @@ func columnView(th themed, col int, c Column, selected int, list *complist.State
 	}
 }
 
-// dragImage is the image of a dragged card of board b: the card as it is
-// drawn when the press begins, selected, because the press selects it.
-// Its checkbox is one of its own and reads no input. The image keeps the
-// checkbox that it made for the card it last drew.
+// The card is drawn selected, because the press selects it. Its checkbox is
+// one of its own and reads no input.
 func dragImage(th themed, b Board) dragdrop.Image {
 	var box layout.Widget
 	var boxFor dragdrop.Place
@@ -632,9 +559,6 @@ func dragImage(th themed, b Board) dragdrop.Image {
 	}
 }
 
-// newCardView is the new card fresh as the end of a column draws it: the
-// card that the column's cards draw, with the borderless field in the
-// title's place and a checkbox that does not operate.
 func newCardView(th themed, fresh newCard, post func(layout.Context, mvu.Message)) layout.Widget {
 	title := fresh.title(post)
 	return func(gtx layout.Context) layout.Dimensions {
@@ -642,9 +566,8 @@ func newCardView(th themed, fresh newCard, post func(layout.Context, mvu.Message
 	}
 }
 
-// cardTitle is the title of card cd in the Body role. A completed task's
-// title stays in the label colour, and a selected card's title keeps its
-// own colour over the selected fill.
+// A completed task's title stays in the label colour, and a selected card's
+// title keeps its own colour over the selected fill.
 func cardTitle(th themed, cd Card, selected bool) layout.Widget {
 	fg := vgcolor.Flatten(th.platform.Label, card.Fill(card.Props{Selected: selected}, th.platform))
 	return func(gtx layout.Context) layout.Dimensions {
@@ -653,15 +576,9 @@ func cardTitle(th themed, cd Card, selected bool) layout.Widget {
 	}
 }
 
-// cardView draws one card across the width it is given, as tall as its
-// title needs: the library's card, whose body is box, the checkbox that
-// marks the task completed, at the card's leading edge, and title after
-// it. A selected card has the card pattern's selected fill. click is the
-// card's press target, which covers the card. A nil click gives the card
-// no press target.
-//
-// The title is laid out once in each frame and its operations are replayed
-// in the card, so a field in the title's place reads its events once.
+// A nil click gives the card no press target. The title is laid out once in
+// each frame and its operations are replayed in the card, so a field in the
+// title's place reads its events once.
 func cardView(gtx layout.Context, th themed, selected bool, click *gesture.Click, box, title layout.Widget) layout.Dimensions {
 	p := th.platform
 	props := card.Props{Selected: selected}

@@ -18,8 +18,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// editRig is a rig over the fixture board with the first card of column 0
-// selected, and the file's path.
 func editRig(t *testing.T) (*boardRig, string) {
 	t.Helper()
 	path, f, m := boardFileWith(t, fixtureBoard)
@@ -28,47 +26,37 @@ func editRig(t *testing.T) (*boardRig, string) {
 	return rig, path
 }
 
-// editing reports whether the rig's edit is open on card s and its field
-// holds the keyboard.
 func (rig *boardRig) editing(s Selection) bool {
 	return rig.model.IsEditing && rig.model.Editing == s &&
 		rig.edit.state != nil && rig.r.Source().Focused(rig.edit.state.tag)
 }
 
-// caret is the edit field's selection, in runes.
+// The selection is in runes.
 func (rig *boardRig) caret() (start, end int) {
 	return rig.edit.state.tag.(*widget.Editor).Selection()
 }
 
-// addAtEnd moves the edit field's insertion point to the end of its text
-// with the End key, and gives it text there.
 func (rig *boardRig) addAtEnd(text string) {
 	rig.key(key.NameEnd)
 	rig.insert(text)
 }
 
-// insert gives text to the edit field at its caret, as the platform's text
-// input gives it: in place of the selection that the field reports.
+// It gives text as the platform's text input does: in place of the selection
+// that the field reports.
 func (rig *boardRig) insert(text string) {
 	start, end := rig.caret()
 	rig.r.Queue(key.EditEvent{Range: key.Range{Start: start, End: end}, Text: text})
 	rig.drive()
 }
 
-// cardPadding is a point on the first card of column col inside the card's
-// leading inset, before the checkbox.
 func cardPadding(col int) image.Point {
 	return image.Pt(int(boardInset)+col*int(columnWidth+columnGap)+int(tokens.Spacing.S4)+4, firstCard(col).Y)
 }
 
-// boardSpace is a point on column 0 below its cards and its button.
 func boardSpace() image.Point {
 	return image.Pt(firstCard(0).X, int(winH)-60)
 }
 
-// Return on the selected card edits its title in place, with the whole
-// title selected. Return keeps the new title, writes only the card's line,
-// and gives the keyboard back to the column with the card still selected.
 func TestReturnEditsTheSelectedCard(t *testing.T) {
 	rig, path := editRig(t)
 	rig.key(key.NameReturn)
@@ -98,7 +86,6 @@ func TestReturnEditsTheSelectedCard(t *testing.T) {
 	}
 }
 
-// Escape keeps the old title and writes nothing.
 func TestEscapeKeepsTheOldTitle(t *testing.T) {
 	rig, path := editRig(t)
 	rig.key(key.NameReturn)
@@ -118,8 +105,6 @@ func TestEscapeKeepsTheOldTitle(t *testing.T) {
 	}
 }
 
-// A double-click on a card that is not selected selects it and edits its
-// title. Two presses a second apart select the card and edit nothing.
 func TestADoubleClickEditsTheCard(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	rig := newBoardRig(t, staticThemed(tokens.PlatformLight, sharpRadius), f, m)
@@ -140,9 +125,6 @@ func TestADoubleClickEditsTheCard(t *testing.T) {
 	}
 }
 
-// A press inside the field or on the edited card keeps the edit open. A
-// press outside the card ends the edit and keeps the new title, as the
-// platform's rename does.
 func TestAPressOutsideTheCardKeepsTheNewTitle(t *testing.T) {
 	rig, path := editRig(t)
 	rig.key(key.NameReturn)
@@ -165,8 +147,6 @@ func TestAPressOutsideTheCardKeepsTheNewTitle(t *testing.T) {
 	}
 }
 
-// A press on another card ends the edit, keeps the new title, and selects
-// the other card.
 func TestAPressOnAnotherCardKeepsTheNewTitle(t *testing.T) {
 	rig, _ := editRig(t)
 	rig.key(key.NameReturn)
@@ -183,7 +163,6 @@ func TestAPressOnAnotherCardKeepsTheNewTitle(t *testing.T) {
 	}
 }
 
-// An edit to an empty title keeps the old title and writes nothing.
 func TestAnEmptyTitleKeepsTheOldTitle(t *testing.T) {
 	rig, path := editRig(t)
 	rig.key(key.NameReturn)
@@ -202,8 +181,6 @@ func TestAnEmptyTitleKeepsTheOldTitle(t *testing.T) {
 	}
 }
 
-// While the edit is open, Delete and Backspace change the field's text and
-// delete no card, and Up and Down do not move the selection.
 func TestTheFieldKeepsTheListsKeys(t *testing.T) {
 	rig, path := editRig(t)
 	rig.key(key.NameReturn)
@@ -229,8 +206,6 @@ func TestTheFieldKeepsTheListsKeys(t *testing.T) {
 	}
 }
 
-// A file change on disk keeps the text being typed. A change that removes
-// the edited card ends the edit.
 func TestAFileChangeKeepsTheTextBeingTyped(t *testing.T) {
 	rig, _ := editRig(t)
 	rig.key(key.NameReturn)
@@ -256,7 +231,6 @@ func TestAFileChangeKeepsTheTextBeingTyped(t *testing.T) {
 	}
 }
 
-// A late end of an edit that is closed changes nothing.
 func TestALateEndOfAnEditChangesNothing(t *testing.T) {
 	_, f, m := boardFileWith(t, fixtureBoard)
 	update := newUpdate(f)
@@ -273,10 +247,6 @@ func TestALateEndOfAnEditChangesNothing(t *testing.T) {
 	}
 }
 
-// The title's text stands at the same pixels before the edit, while it is
-// edited, and after Return. Inside the card the renders differ only in the
-// insertion point. The cases are a one-line title, a title that wraps, and an edit
-// that a double-click begins.
 func TestTheTitleStandsStillInTheEdit(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -306,7 +276,8 @@ func TestTheTitleStandsStillInTheEdit(t *testing.T) {
 			} else {
 				rig.key(key.NameReturn)
 			}
-			// The frame after the command that gave the field the keyboard.
+			// This is the frame after the command that gave the field the
+			// keyboard.
 			rig.drive()
 			if !rig.editing(Selection{0, tc.card}) {
 				t.Fatalf("no edit of card %d is open", tc.card)
@@ -352,9 +323,7 @@ func TestTheTitleStandsStillInTheEdit(t *testing.T) {
 	}
 }
 
-// selectedRows is the rows of card n of column col in img, and the card's
-// fill. It reads them down the line of pixels that cardRows reads, and
-// counts each run that differs from the column's fill as a card, so it
+// It counts each run that differs from the column's fill as a card, so it
 // finds a selected card too.
 func selectedRows(img *image.RGBA, th themed, col, n int) (top, bottom int, fill color.RGBA) {
 	x := int(boardInset) + col*int(columnWidth+columnGap) + int(columnWidth) - 3*int(th.spacing.S4)/2
@@ -376,9 +345,8 @@ func selectedRows(img *image.RGBA, th themed, col, n int) (top, bottom int, fill
 	return top, top, fill
 }
 
-// TestEditCardGolden records or diffs the board with the first card's title
-// in edit, in both schemes. With -board.dump it also writes the edit with
-// text typed, and the board after Return.
+// With -board.dump it also writes the edit with text typed, and the board
+// after Return.
 func TestEditCardGolden(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {

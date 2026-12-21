@@ -6,8 +6,6 @@ import (
 	"testing"
 )
 
-// TestAPluginFileIsWrittenBackWithTheSameBytes reads a file as the Obsidian
-// Kanban plugin writes it and formats it again.
 func TestAPluginFileIsWrittenBackWithTheSameBytes(t *testing.T) {
 	data, err := os.ReadFile("testdata/plugin.md")
 	if err != nil {
@@ -18,8 +16,6 @@ func TestAPluginFileIsWrittenBackWithTheSameBytes(t *testing.T) {
 	}
 }
 
-// TestThePluginFileGivesItsColumnsAndCards reads the columns, the cards,
-// the completed tasks and the notes off the plugin's file.
 func TestThePluginFileGivesItsColumnsAndCards(t *testing.T) {
 	data, err := os.ReadFile("testdata/plugin.md")
 	if err != nil {
@@ -49,9 +45,6 @@ func TestThePluginFileGivesItsColumnsAndCards(t *testing.T) {
 	}
 }
 
-// TestLinesThatAreNotColumnsOrCardsStay covers the lines the app keeps but
-// does not show: a heading in the front matter or in a fenced block is not a
-// column, an indented item is a note, and other list items are not cards.
 func TestLinesThatAreNotColumnsOrCardsStay(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -87,8 +80,6 @@ func TestLinesThatAreNotColumnsOrCardsStay(t *testing.T) {
 	}
 }
 
-// TestACRLFCardHasNoCarriageReturnInItsTitle keeps the line end out of the
-// title the card shows.
 func TestACRLFCardHasNoCarriageReturnInItsTitle(t *testing.T) {
 	b := Parse("## A\r\n- [ ] one\r\n")
 	if got := b.Columns[0].Cards()[0].Title; got != "one" {
@@ -96,8 +87,6 @@ func TestACRLFCardHasNoCarriageReturnInItsTitle(t *testing.T) {
 	}
 }
 
-// TestANewBoardHasTheThreeColumns reads the file the app makes when the file
-// it opens does not exist.
 func TestANewBoardHasTheThreeColumns(t *testing.T) {
 	b := Parse(newBoard)
 	var titles []string
