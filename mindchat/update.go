@@ -11,8 +11,6 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// Update is the MVU update function: it reduces the model and returns the
-// command whose messages the runner in main.go feeds back into the loop.
 func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	switch message := message.(type) {
 
@@ -33,9 +31,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		model.DefaultProvider = message.DefaultProvider
 		model.DefaultModel = message.DefaultModel
 		model.Settings.Selected = max(slices.IndexFunc(model.Providers, func(p Provider) bool { return p.Name == model.DefaultProvider }), 0)
-		// First run (or a config predating providers): seed the catalogue
-		// from the OPENAI_API_KEY environment so existing setups keep
-		// working; it persists on the next config save.
+		// Seeding the catalogue from the OPENAI_API_KEY environment keeps existing
+		// setups working; the catalogue persists on the next config save.
 		if len(model.Providers) == 0 && model.AuthToken != "" {
 			model.Providers = []Provider{{Name: "OpenAI", APIKey: model.AuthToken}}
 			model.DefaultProvider, model.DefaultModel = "OpenAI", "gpt-5.5"
@@ -58,9 +55,9 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 				model.ChatList = append(slices.Clone(model.ChatList), model.CurrentChat.Name)
 			}
 			model.CurrentChat.History = append(model.CurrentChat.History, Message{Role: RoleUser, Kind: KindTurn, Content: message.Content})
-			// Register the stream so its events stay routable to THIS chat
-			// whatever is current when they arrive; it carries the chat's
-			// model override so stream saves preserve it in the file.
+			// The stream is registered so its events stay routable to THIS chat whatever
+			// is current when they arrive; it carries the chat's model override so stream
+			// saves preserve it in the file.
 			model.NextStream++
 			streams := cloneStreams(model.Streams)
 			streams[model.NextStream] = StreamState{
@@ -69,9 +66,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 				Model:    model.CurrentChat.Model,
 			}
 			model.Streams = streams
-			// The prompt is persisted BEFORE the request runs, so even an
-			// exchange that dies instantly leaves it on disk. The chat's
-			// override wins over the global default.
+			// The prompt is persisted BEFORE the request runs, so even an exchange that
+			// dies instantly leaves it on disk.
 			provider, modelID, _ := model.EffectiveModel()
 			command = mvu.DoSequence(
 				AppendChatEvent(model.ChatFile(model.CurrentChat.Name), MessageEvent(Message{Role: RoleUser, Kind: KindTurn, Content: message.Content})).Trace("Append Prompt"),
@@ -84,15 +80,13 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	case AssistantDelta:
 		s, tracked := model.Streams[message.Stream]
 		if !tracked {
-			// Untracked stream: its chat was deleted mid-stream. Drop the
-			// delta; the connection drains harmlessly.
+			// An untracked stream's chat was deleted mid-stream; the connection drains
+			// harmlessly.
 			return model, mvu.DoNothing()
 		}
 		hist := streamHist(model, s)
-		// The exchange's first delta opens the assistant row; later ones
-		// extend it. It opens ARRIVING and stays so until the stream
-		// completes: the pane draws the answer that has come back so far,
-		// and the kind is what says there is more of it coming.
+		// The row stays arriving until the stream completes: the kind is what says
+		// there is more of the answer coming.
 		if n := len(hist); n > 0 && hist[n-1].IsAssistantTurn() {
 			hist[n-1].Content += message.Text
 			hist[n-1].Kind = KindArriving
@@ -119,7 +113,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		}
 		hist := streamHist(model, s)
 		if n := len(hist); n == 0 || !hist[n-1].IsAssistantTurn() {
-			// A citation can precede the first text delta: open the row.
+			// A citation can precede the first text delta.
 			hist = append(hist, Message{Role: RoleAssistant, Kind: KindArriving})
 		}
 		last := &hist[len(hist)-1]
@@ -134,9 +128,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 			return model, mvu.DoNothing()
 		}
 		hist := streamHist(model, s)
-		// The answer has stopped arriving: settle the row before it is
-		// shown again or written down, so no arriving row outlives its
-		// stream in the pane or reaches the history file.
+		// The row is settled before it is shown again or written down, so no arriving
+		// row outlives its stream in the pane or reaches the history file.
 		var reply mvu.Command = mvu.DoNothing()
 		if n := len(hist); n > 0 && hist[n-1].IsAssistantTurn() {
 			hist[n-1] = hist[n-1].Settled()
@@ -155,12 +148,11 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		if !tracked {
 			return model, mvu.DoNothing()
 		}
-		// Persist any partial answer, then the error — and show the error
-		// in the chat itself, so a failed exchange is never a silent one.
+		// The error shows in the chat itself, so a failed exchange is never a silent
+		// one.
 		hist := streamHist(model, s)
 		var commands []mvu.Command
 		if n := len(hist); n > 0 && hist[n-1].IsAssistantTurn() {
-			// However far it got, it is not arriving any more.
 			hist[n-1] = hist[n-1].Settled()
 			commands = append(commands, AppendChatEvent(model.ChatFile(s.Chat), MessageEvent(hist[n-1])).Trace("Append Partial Reply"))
 		}
@@ -174,9 +166,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		return model, mvu.DoSequence(commands...)
 
 	case StreamDone:
-		// After StreamCompleted or StreamFailed cleaned up, this is a
-		// no-op. A stream still tracked here ended without either — treat
-		// the silent ending as a failure so it can never look like a hang.
+		// A stream still tracked here ended without StreamCompleted or StreamFailed;
+		// treating the silent ending as a failure means it can never look like a hang.
 		if _, tracked := model.Streams[message.Stream]; !tracked {
 			return model, mvu.DoNothing()
 		}
@@ -206,8 +197,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		if index < 0 {
 			return model, mvu.DoNothing()
 		}
-		// Drop any in-flight completion for the deleted chat: later deltas
-		// become untracked and are discarded (undo does not revive it).
+		// Later deltas for the deleted chat become untracked and are discarded (undo
+		// does not revive the completion).
 		if id, ok := model.StreamFor(message.Name); ok {
 			streams := cloneStreams(model.Streams)
 			delete(streams, id)
@@ -215,9 +206,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		}
 		model.ChatList = slices.Delete(slices.Clone(model.ChatList), index, index+1)
 		wasCurrent := model.CurrentChat.Name == message.Name
-		// The history file moves to the trash, where it stays undoable for
-		// the whole session (Cmd/Ctrl-Z or the bar's Undo); the ExpireDelete
-		// timer only hides the bar.
+		// The history file stays undoable in the trash for the whole session; the
+		// ExpireDelete timer only hides the bar.
 		model.DeleteGen++
 		pending := PendingDelete{Name: message.Name, Index: index, WasCurrent: wasCurrent, Gen: model.DeleteGen}
 		model.Pending = pending
@@ -227,9 +217,6 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 			ExpireDelete(model.DeleteGen, UndoWindow).Trace("Undo Bar Timer"),
 		}
 		if wasCurrent {
-			// The current chat was deleted: fall back to the first
-			// remaining chat (adopting its live stream if it has one), or
-			// to the empty state when none are left.
 			if len(model.ChatList) > 0 {
 				var load mvu.Command
 				model, load = adoptStreamOrLoad(model, model.ChatList[0])
@@ -244,8 +231,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		return model, mvu.DoConcurrent(commands...)
 
 	case UndoDelete:
-		// Pop the most recent delete off the session's trash stack — this
-		// works whether or not the undo bar is still showing it.
+		// Undo works whether or not the undo bar still shows the delete.
 		if len(model.Trash) == 0 {
 			return model, mvu.DoNothing()
 		}
@@ -253,7 +239,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		pending := trash[len(trash)-1]
 		model.Trash = trash[:len(trash)-1]
 		if model.Pending.Gen == pending.Gen {
-			model.Pending = PendingDelete{} // hide the bar for this delete
+			model.Pending = PendingDelete{}
 		}
 		index := min(pending.Index, len(model.ChatList))
 		model.ChatList = slices.Insert(slices.Clone(model.ChatList), index, pending.Name)
@@ -275,8 +261,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		return model, restore
 
 	case ConfirmDelete:
-		// The timer only hides the bar; the delete stays undoable. Ignore
-		// stale generations (the bar was replaced or already dismissed).
+		// The timer only hides the bar; the delete stays undoable. A stale generation
+		// means the bar was replaced or already dismissed.
 		if model.Pending.Gen == message.Gen {
 			model.Pending = PendingDelete{}
 		}
@@ -309,13 +295,12 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		}
 		to := strings.TrimSpace(message.To)
 		if to == "" {
-			// Empty submit keeps the old name and just closes the dialog.
+			// An empty submit keeps the old name.
 			model.Rename.Target = ""
 			return model, mvu.DoNothing()
 		}
 		if strings.ContainsAny(to, `/\`) {
-			// Names are filenames; path separators are invalid. The dialog
-			// stays open for another attempt.
+			// Names are filenames; path separators are invalid.
 			return model, mvu.DoNothing()
 		}
 		newName := to
@@ -338,16 +323,14 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 			return model, mvu.DoNothing()
 		}
 		if slices.Contains(model.TakenNames(), newName) {
-			// Name taken (listed or still undoable in the trash); the dialog
-			// stays open for another attempt.
+			// The name is taken: listed, or still undoable in the trash.
 			return model, mvu.DoNothing()
 		}
 		list := slices.Clone(model.ChatList)
 		list[index] = newName
 		model.ChatList = list
 		model.Rename.Target = ""
-		// An in-flight completion follows its chat to the new name (deltas
-		// are routed by stream id, so nothing else needs to change).
+		// Deltas are routed by stream id, so nothing else needs to change.
 		if id, ok := model.StreamFor(target); ok {
 			streams := cloneStreams(model.Streams)
 			s := streams[id]
@@ -617,8 +600,6 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	return model, mvu.DoNothing()
 }
 
-// streamHist picks the history a stream's events apply to: the visible
-// history while its chat is current, else the stream's own buffer.
 func streamHist(model Model, s StreamState) []Message {
 	if s.Chat == model.CurrentChat.Name {
 		return model.CurrentChat.History
@@ -626,8 +607,6 @@ func streamHist(model Model, s StreamState) []Message {
 	return s.History
 }
 
-// storeStreamHist writes the (possibly reallocated) history back where
-// streamHist took it from.
 func storeStreamHist(model Model, id int, s StreamState, hist []Message) Model {
 	if s.Chat == model.CurrentChat.Name {
 		model.CurrentChat.History = hist
@@ -646,8 +625,7 @@ func withProvider(providers []Provider, i int, p Provider) []Provider {
 	return providers
 }
 
-// renameProvider moves every place in the model that names the provider,
-// because each of them finds the provider by its name.
+// Each place in the model finds the provider by its name.
 func renameProvider(model Model, old, name string) Model {
 	if old == name {
 		return model
@@ -689,9 +667,8 @@ func clearKeyCheck(s SettingsState, name string) SettingsState {
 	return s
 }
 
-// stashCurrentStream parks the visible history into the current chat's
-// in-flight stream buffer (if any), so its deltas keep landing somewhere
-// after the user switches away.
+// Parking the visible history in the stream buffer keeps the current chat's
+// deltas landing somewhere after the user switches away.
 func stashCurrentStream(model Model) Model {
 	if id, ok := model.StreamFor(model.CurrentChat.Name); ok {
 		streams := cloneStreams(model.Streams)
@@ -703,10 +680,8 @@ func stashCurrentStream(model Model) Model {
 	return model
 }
 
-// adoptStreamOrLoad makes name the current chat: a chat with an in-flight
-// completion adopts its live buffer (loading from disk would overwrite the
-// stream) and the model override the stream carries, anything else starts
-// a tagged disk load (which delivers the override with the history).
+// A chat with an in-flight completion adopts its live buffer, because loading
+// from disk would overwrite the stream.
 func adoptStreamOrLoad(model Model, name string) (Model, mvu.Command) {
 	if id, ok := model.StreamFor(name); ok {
 		streams := cloneStreams(model.Streams)

@@ -8,10 +8,6 @@ import (
 	"github.com/vibrantgio/patterns/shell"
 )
 
-// The Update reducer is a pure function from (Model, message) to Model — the
-// commands it returns are exercised by the runtime, but the state transitions
-// are testable directly (cf. todos/redux_test.go).
-
 func testModel() Model {
 	return Model{
 		DataDir:   "/tmp/mindchat-test",
@@ -67,21 +63,18 @@ func TestUpdateEmptyPromptIsNoOp(t *testing.T) {
 func TestUpdateStreamDeltasOpenThenAppend(t *testing.T) {
 	model, _ := Update(testModel(), Prompt{Content: "hi again"}) // stream 1
 
-	// The exchange's first delta opens the assistant row...
 	opened, _ := Update(model, AssistantDelta{Stream: 1, Text: "Hel"})
 	hist := opened.CurrentChat.History
 	if len(hist) != 3 || hist[2].Role != RoleAssistant || hist[2].Content != "Hel" {
 		t.Fatalf("after first delta: history = %+v", hist)
 	}
 
-	// ...and later ones extend it.
 	extended, _ := Update(opened, AssistantDelta{Stream: 1, Text: "lo"})
 	hist = extended.CurrentChat.History
 	if hist[2].Content != "Hello" {
 		t.Fatalf("assistant content = %q, want %q", hist[2].Content, "Hello")
 	}
 
-	// Completing unregisters the stream.
 	done, _ := Update(extended, StreamCompleted{Stream: 1})
 	if len(done.Streams) != 0 {
 		t.Fatalf("Streams = %+v, want empty after completion", done.Streams)
@@ -95,7 +88,6 @@ func TestUpdateStreamAfterSwitchBuffersToOwningChat(t *testing.T) {
 		{Role: RoleUser, Kind: KindTurn, Content: "beta's own question"},
 	}})
 
-	// alpha's deltas keep arriving; they must not touch beta's view.
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: "Once upon"})
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: " a time"})
 
@@ -113,19 +105,16 @@ func TestUpdateSwitchBackAdoptsLiveStream(t *testing.T) {
 	m, _ = Update(m, SelectChat{Name: "beta.jsonl"})
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: "Once"})
 
-	// Switching back must show the live buffer, not start a disk load.
 	m, cmd := Update(m, SelectChat{Name: "alpha.jsonl"})
 	_ = cmd
 	hist := m.CurrentChat.History
 	if len(hist) != 3 || hist[2].Content != "Once" {
 		t.Fatalf("adopted history = %+v, want the streaming buffer", hist)
 	}
-	// ...and later deltas apply to the visible history again.
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: " upon"})
 	if m.CurrentChat.History[2].Content != "Once upon" {
 		t.Fatalf("delta after switch-back = %q", m.CurrentChat.History[2].Content)
 	}
-	// A stale disk load for alpha must not clobber the live stream.
 	m, _ = Update(m, HistLoaded{Chat: "alpha.jsonl", History: nil})
 	if m.CurrentChat.History[2].Content != "Once upon" {
 		t.Fatalf("stale HistLoaded clobbered a streaming chat")
@@ -151,7 +140,6 @@ func TestUpdateRenameRetargetsStream(t *testing.T) {
 	if s := m.Streams[1]; s.Chat != "ideas.jsonl" {
 		t.Fatalf("stream chat = %q, want ideas.jsonl after rename", s.Chat)
 	}
-	// Deltas keep applying to the (renamed, still current) chat.
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: "Once"})
 	hist := m.CurrentChat.History
 	if len(hist) != 3 || hist[2].Content != "Once" {
@@ -164,9 +152,7 @@ func TestUpdateStreamDoneTreatsSilentEndAsFailure(t *testing.T) {
 	if len(m.Streams) != 1 {
 		t.Fatalf("Streams = %+v, want the prompt's stream registered", m.Streams)
 	}
-	// The transport dies without completed/failed events: StreamDone must
-	// unregister the stream AND surface an error row — a silent ending is
-	// exactly the bug this path guards against.
+	// A silent ending of the transport is the failure this path guards against.
 	done, _ := Update(m, StreamDone{Stream: 1})
 	if len(done.Streams) != 0 {
 		t.Fatalf("Streams = %+v, want cleaned up after StreamDone", done.Streams)
@@ -175,7 +161,6 @@ func TestUpdateStreamDoneTreatsSilentEndAsFailure(t *testing.T) {
 	if len(hist) != 3 || hist[2].Kind != KindFailed {
 		t.Fatalf("History = %+v, want the prompt kept plus an error row", hist)
 	}
-	// A StreamDone after normal StreamCompleted cleanup is a no-op.
 	again, _ := Update(done, StreamDone{Stream: 1})
 	if len(again.CurrentChat.History) != 3 {
 		t.Fatalf("repeat StreamDone must be a no-op")
@@ -205,7 +190,6 @@ func TestUpdateToolStatusTracksStream(t *testing.T) {
 	if m.Streams[1].Status != "" {
 		t.Fatalf("Status = %q, want cleared when the tool finishes", m.Streams[1].Status)
 	}
-	// An untracked stream's status is dropped.
 	next, _ := Update(m, ToolStatus{Stream: 9, Status: "Searching…"})
 	if _, ok := next.Streams[9]; ok {
 		t.Fatalf("untracked ToolStatus registered a stream")
@@ -214,7 +198,6 @@ func TestUpdateToolStatusTracksStream(t *testing.T) {
 
 func TestUpdateCitationsAttachAndDedupe(t *testing.T) {
 	m, _ := Update(testModel(), Prompt{Content: "look this up"}) // stream 1
-	// A citation may arrive before any text delta: it opens the row.
 	m, _ = Update(m, CitationAdded{Stream: 1, URL: "https://x.ai", Title: "xAI"})
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: "Answer."})
 	m, _ = Update(m, CitationAdded{Stream: 1, URL: "https://x.ai", Title: "xAI"}) // duplicate
@@ -376,12 +359,10 @@ func TestUpdateStaleConfirmIsIgnored(t *testing.T) {
 	restored, _ := Update(deleted, UndoDelete{})
 	redeleted, _ := Update(restored, DeleteChat{Name: "beta.jsonl"}) // gen 2
 
-	// Generation 1's timer fires late: it must not finalise generation 2.
 	next, _ := Update(redeleted, ConfirmDelete{Gen: 1})
 	if next.Pending.Name != "beta.jsonl" {
 		t.Fatalf("stale ConfirmDelete finalised the wrong delete: Pending = %+v", next.Pending)
 	}
-	// Generation 2's own timer does close it.
 	next, _ = Update(next, ConfirmDelete{Gen: 2})
 	if next.Pending.Name != "" {
 		t.Fatalf("Pending = %+v, want cleared", next.Pending)
@@ -478,9 +459,6 @@ func TestUpdateRenameChatRejectsInvalidNames(t *testing.T) {
 	}
 }
 
-// TestUpdateToggleSidebarSendsThePaneAwayAndBringsItBack covers the whole of
-// the pane's state: there is no ratio and no third state, so the toggle is a
-// flip and nothing else.
 func TestUpdateToggleSidebarSendsThePaneAwayAndBringsItBack(t *testing.T) {
 	hidden, _ := Update(testModel(), ToggleSidebar{})
 	if !hidden.SidebarHidden {
@@ -492,10 +470,6 @@ func TestUpdateToggleSidebarSendsThePaneAwayAndBringsItBack(t *testing.T) {
 	}
 }
 
-// TestTheWindowOpensOnTheKeptPaneState holds the pane's shown state to the
-// arrangement the shell keeps rather than to config.json: a reader who sent
-// the pane away finds it away on the next launch, and the width it stands
-// at and whether it stands at all are kept in one place.
 func TestTheWindowOpensOnTheKeptPaneState(t *testing.T) {
 	seed := func() (Model, mvu.Command) { return testModel(), mvu.DoNothing() }
 	away, _ := opensOn(seed, shell.Arrangement{PaneWidth: SidebarWidth, PaneShown: false})()
@@ -520,11 +494,6 @@ func TestUpdateChatListReplacesList(t *testing.T) {
 	}
 }
 
-// TestTheAnswerIsArrivingUntilTheStreamCompletes is the whole of what the
-// pane reads to know an answer is still coming: not a separate placeholder
-// row beside the answer, but the answer's own kind. A delta opens the row
-// arriving and every later one leaves it so; completion settles it, and a
-// failure settles however much of it came back before appending the error.
 func TestTheAnswerIsArrivingUntilTheStreamCompletes(t *testing.T) {
 	m, _ := Update(testModel(), Prompt{Content: "explain monoids"}) // stream 1
 	m, _ = Update(m, AssistantDelta{Stream: 1, Text: "A monoid"})

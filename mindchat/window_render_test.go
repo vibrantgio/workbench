@@ -1,25 +1,10 @@
 package main
 
-// A whole-window render, headless. The app has no offscreen mode of its own —
-// it is a native window binary — but the layers the window renders are plain
-// observables of layout.Widget, so composing them over a frozen theme and
-// drawing them into a headless image produces the same frame the window
-// would show, at the size the window opens at.
-//
-// A composition can only be judged as a composition: a render of one component
-// in isolation cannot see that a window reads darker in the middle than at
-// its edges, and this can. Run it with -window.dump=<dir> to write the frames
-// out for a pair of eyes:
-//
-//	go test ./ -run TestWholeWindowRender -window.dump=/tmp/mindchat
-//
-// It renders both colour schemes AND both pane states — four frames — because
-// the composition this window is judged on is the pair: the pane standing and
-// the pane away have to hold one line between them, and a picture of either
-// alone cannot show that. Without the flag it still renders all four every
-// run, which makes it a smoke test of the whole layer stack: a panic anywhere
-// in the pane, the transcript, the toolbar's picker or the prompt field
-// fails it.
+// The layers the window renders are plain observables of layout.Widget, so
+// composing them over a frozen theme and drawing them into a headless image
+// produces the frame the window would show. Run it with -window.dump=<dir> to
+// write the frames out. Without the flag it still renders every frame, which
+// makes it a smoke test of the whole layer stack.
 
 import (
 	"flag"
@@ -50,18 +35,12 @@ import (
 
 var windowDump = flag.String("window.dump", "", "directory to write whole-window renders into")
 
-// windowSize is the size MindChat's window opens at (main.go), and the only
-// size these frames are drawn at: a composition is worth looking at where
-// somebody actually looks at it.
+// Equal to the size the window opens at in main.go.
 var windowSize = image.Pt(1024, 768)
 
-// demoModel is a settled conversation with the shapes a transcript actually
-// grows: a couple of exchanges, a fenced code block, an inline code span, a
-// bulleted list with a nested sublist, a numbered list, and an answer
-// carrying web-search citations. Both list kinds are here because the
-// document draws their markers, hanging indent and item rhythm itself, and a
-// composition is the only place that rhythm can be judged against the prose
-// it sits between.
+// Both list kinds are here because the document draws their markers, hanging
+// indent and item rhythm itself, and only a composition can judge that rhythm
+// against the prose around it.
 func demoModel() Model {
 	return Model{
 		CurrentChat: Chat{
@@ -103,13 +82,8 @@ func demoModel() Model {
 	}
 }
 
-// streamingModel is demoModel's window over a shorter conversation, caught
-// part way through: two settled exchanges, one of which failed, and a third
-// prompt whose answer has not started — a server-side tool reporting itself
-// under it while the request is out. It is the one state the pane draws
-// every kind of line in at once, and a composition of the four can be judged
-// nowhere else. The history is its own rather than demoModel's because the
-// four have to fit one viewport together.
+// The history is its own rather than demoModel's because the four kinds of
+// line have to fit one viewport together.
 func streamingModel() Model {
 	m := demoModel()
 	m.CurrentChat.History = []Message{
@@ -125,36 +99,18 @@ func streamingModel() Model {
 	return m
 }
 
-// frame composes the window's layers for one scheme into a single
-// layout.Widget, through the library's whole-window renderer: the layer stack
-// mindchat builds for its window, over a frozen theme, laid out as the window
-// stacks it.
-//
-// The arrangement memory is nil, which is a working one: a frame laid out
-// for a picture rather than for a reader opens on this window's defaults and
-// writes over nothing a real window kept.
-//
-// The scroll bar setting is stated rather than read off the platform: a
-// still picture holds the overlay bar every desktop platform draws, whatever
-// the machine running the test asked for.
+// The nil arrangement memory opens on this window's defaults and writes over
+// nothing a real window kept. The scroll bar setting is stated rather than read
+// off the platform, so a still picture holds the overlay bar whatever the
+// machine running the test asked for.
 func frame(t *testing.T, c tokens.PlatformColors, model Model) layout.Widget {
 	t.Helper()
 	return golden.ThemeLayers(t, golden.StaticTheme(c), buildLayers(rx.Of(model), nil, desktop.ScrollBarsWhenScrolling))
 }
 
-// The macOS window controls, as this window will actually carry them: the
-// leading inset and centre line the app states, and the diameter and pitch the
-// stored platform reference measured (19 in, 14 across, 23 apart, so the third
-// circle's trailing edge lands at 79).
-//
-// A headless frame has no window behind it, so it is told none of this unless
-// it says so: LeadingInset reports 0 with no window, and the buttons the OS
-// draws over the top-left corner do not exist at all. Both are stated here —
-// the measurement so the brand row reserves the run it will really have to
-// reserve, and the circles so a composition is judged with the things that
-// will be standing in it. They are stand-ins drawn at the measured geometry,
-// not the platform's own controls: right in size and place, plain discs rather
-// than the real glyphs and gradients.
+// A headless frame has no window behind it: LeadingInset reports 0, and the
+// buttons the OS draws do not exist. These stand-ins are plain discs at the
+// measured geometry, not the platform's own controls.
 const (
 	buttonLeadDp     = 19
 	buttonDiameterDp = 14
@@ -168,8 +124,6 @@ var buttonHues = []color.NRGBA{
 	{R: 0x28, G: 0xc8, B: 0x40, A: 0xff},
 }
 
-// withWindowControls draws w and then puts the window's control buttons over
-// its top-left corner, where the platform will.
 func withWindowControls(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		dims := w(gtx)
@@ -188,8 +142,6 @@ func withWindowControls(w layout.Widget) layout.Widget {
 	}
 }
 
-// TestWholeWindowRender draws the composed window in both schemes, and writes
-// the frames out when -window.dump names a directory.
 func TestWholeWindowRender(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -214,9 +166,8 @@ func TestWholeWindowRender(t *testing.T) {
 	}
 }
 
-// TestWholeWindowPickerRender draws the header menu open over the
-// transcript, in both schemes, because what the menu must clear is the
-// transcript under it.
+// The menu is drawn open over the transcript because what the menu must clear
+// is the transcript under it.
 func TestWholeWindowPickerRender(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -232,8 +183,6 @@ func TestWholeWindowPickerRender(t *testing.T) {
 	}
 }
 
-// renderPane draws one scheme in one pane state and writes it out when the
-// dump flag names a directory.
 func renderPane(t *testing.T, name string, c tokens.PlatformColors, hidden bool) {
 	t.Helper()
 	m := demoModel()
@@ -241,17 +190,13 @@ func renderPane(t *testing.T, name string, c tokens.PlatformColors, hidden bool)
 	renderWindow(t, name, c, m)
 }
 
-// renderWindow draws one Model in one scheme and writes it out when the dump
-// flag names a directory.
 func renderWindow(t *testing.T, name string, c tokens.PlatformColors, m Model) {
 	t.Helper()
 	dumpFrame(t, name, withWindowControls(frame(t, c, m)))
 }
 
-// clicked drives w through two headless frames with a click queued at pos and
-// returns a layout.Widget drawing from the state those frames left behind. It
-// is how a surface whose open state lives INSIDE a component — a picker
-// field's menu — is captured standing open: the Model cannot be posed into it.
+// A surface whose open state lives inside a component, a picker field's menu,
+// is captured standing open this way: the Model cannot be posed into it.
 func clicked(w layout.Widget, size image.Point, pos f32.Point) layout.Widget {
 	r := new(gioinput.Router)
 	drive := func() {
@@ -276,8 +221,6 @@ func clicked(w layout.Widget, size image.Point, pos f32.Point) layout.Widget {
 	}
 }
 
-// dumpFrame captures one composed frame, returns it, and writes it out when
-// the dump flag names a directory and the frame is named.
 func dumpFrame(t *testing.T, name string, w layout.Widget) *image.RGBA {
 	t.Helper()
 	img := golden.Capture(t, windowSize, w)
@@ -303,13 +246,10 @@ func dumpFrame(t *testing.T, name string, w layout.Widget) *image.RGBA {
 	return img
 }
 
-// TestTheRailIsSetIntoTheWindow reads the composed window down its leading
-// edge: the rail is a pane set one margin in from the window's leading, top
-// and bottom edges, with the window's own plane showing in the margin and
-// the pane's rim at the end of it. MEASURED,
-// voicememos-multi-folder-2026-09-18.png and
+// MEASURED, voicememos-multi-folder-2026-09-18.png and
 // finder-window-untinted-dark.png: eight pixels of the window's plane stand
-// between the window's bound and the pane on those three sides.
+// between the window's bound and the pane on the leading, top and bottom
+// sides.
 func TestTheRailIsSetIntoTheWindow(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -321,11 +261,10 @@ func TestTheRailIsSetIntoTheWindow(t *testing.T) {
 			// The window's middle row, clear of the pane's rounded corners.
 			y := windowSize.Y / 2
 			fill := tc.c.SidebarMaterial
-			// The margin carries the window's own surface under the pane's
-			// shadow, so it is never lighter than the plane. It is not told
-			// from the pane's fill here: in the dark appearance the
-			// platform's chrome material and its shadowed plane are two of
-			// 255 apart, which is why the boundary is the rim below.
+			// The margin is the window's surface under the pane's shadow, so it is never
+			// lighter than the plane. It is not told from the pane's fill: in the dark
+			// appearance the chrome material and its shadowed plane are two of 255 apart,
+			// so the rim below is the boundary.
 			plane := tc.c.WindowBackground
 			for x := 0; x < PaneMargin; x++ {
 				if got := img.RGBAAt(x, y); got.R > plane.R || got.G > plane.G || got.B > plane.B {
@@ -343,24 +282,13 @@ func TestTheRailIsSetIntoTheWindow(t *testing.T) {
 	}
 }
 
-// switchBand is the run of the window's top strip the sidebar switch stands
-// in, at the toolbar's own depth and wide enough to hold both placements:
-// the pane's own marks at its top trailing corner while it stands, and the
-// toolbar's own control after the window's buttons once it is away. The
-// depth is the arrangement's rather than a number written down here.
+// Wide enough to hold both placements of the sidebar switch: the pane's own
+// marks at its top trailing corner, and the toolbar's control after the
+// window's buttons.
 var switchBand = image.Rect(0, 0, 320, int(shell.ToolbarDepth))
 
-// TestTheSidebarSwitchGolden pins the sidebar switch itself: the control that
-// puts the pane away and the control that brings it back, drawn at the same
-// size on the same line, in both schemes.
-//
-// It is a crop of the whole-window frame rather than a render of the control
-// alone, because what is being pinned is each half where it stands — the
-// pane's half bare at the pane's top trailing corner, the row's half in
-// the platform's bordered toolbar control, and the air each leaves around
-// it. The whole-window frames above are compositions for a pair
-// of eyes and store nothing; this stores the one run of them a change to the
-// switch has to move.
+// A crop of the whole-window frame rather than a render of the control alone,
+// because what is pinned is each half of the switch where it stands.
 func TestTheSidebarSwitchGolden(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -382,17 +310,8 @@ func TestTheSidebarSwitchGolden(t *testing.T) {
 	}
 }
 
-// TestTheWholeWindowGolden stores the composed window itself, in both
-// schemes: the pane standing, the transcript under the toolbar, the prompt
-// field at the foot. The four frames TestWholeWindowRender draws are for a
-// pair of eyes and store nothing; this is the one composition a change
-// anywhere in the layer stack has to move: one render at the size the window
-// opens at, compared whole.
-//
-// The switch crop above stays beside it. A crop pins one run of the band at
-// the byte where a whole-window image would drown it; the window pins what
-// only a composition carries — the band's controls against the columns under
-// them, the shadows they cast on those columns included.
+// The switch crop stays beside this golden: a crop pins one run of the band at
+// the byte where a whole-window image would drown it.
 func TestTheWholeWindowGolden(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -406,9 +325,8 @@ func TestTheWholeWindowGolden(t *testing.T) {
 	}
 }
 
-// crop copies r out of img into an image of its own, at the origin: a golden
-// is compared by its bounds as well as its pixels, and a sub-image carries the
-// offset it was cut at.
+// A golden is compared by its bounds as well as its pixels, and a sub-image
+// carries the offset it was cut at.
 func crop(img *image.RGBA, r image.Rectangle) *image.RGBA {
 	out := image.NewRGBA(image.Rectangle{Max: r.Size()})
 	draw.Draw(out, out.Bounds(), img, r.Min, draw.Src)

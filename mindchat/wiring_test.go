@@ -9,18 +9,10 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// TestALateSubscriberReadsTheModelInForce drives the production seam — this
-// window's own reducer under mvu.Loop, over the message stream MindChat
-// merges — and subscribes it a second time only after a message has moved the
-// model.
-//
-// This is the invariant an AutoConnect count used to stand for, and it holds
-// without one: the header's model picker takes its value and its options as
-// static props, so it derives a key for each and subscribes a new control
-// whenever one changes, and the dialogs subscribe their open flags as they are
-// built. A stream without replay leaves a subscriber attaching after the seed
-// with no model at all — a picker on an empty catalogue, a dialog that never
-// opens — until the next message.
+// The header's model picker subscribes a new control whenever its value or
+// options change, and the dialogs subscribe their open flags as they are built.
+// A stream without replay leaves a subscriber attaching after the seed with no
+// model at all until the next message.
 func TestALateSubscriberReadsTheModelInForce(t *testing.T) {
 	messages := make(chan mvu.Message, 1)
 	init := func() (Model, mvu.Command) { return Model{DataDir: t.TempDir()}, mvu.DoNothing() }
@@ -57,8 +49,6 @@ func TestALateSubscriberReadsTheModelInForce(t *testing.T) {
 	await(t, late, func(m Model) bool { return m.ModelMenu }, "the model in force at a late subscription")
 }
 
-// await polls values until one satisfies cond, and fails naming what was
-// waited for.
 func await(t *testing.T, values <-chan Model, cond func(Model) bool, what string) {
 	t.Helper()
 	deadline := time.After(2 * time.Second)

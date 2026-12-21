@@ -17,19 +17,7 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Palette is the app's view of the platform's colour set: the named places
-// this window paints, each resolved from tokens.PlatformColors on every
-// theme emission. Because the theme window feeds a live OS theme, an OS
-// light/dark switch re-emits the set and restyles the whole app with no
-// imperative wiring.
-//
-// Which platform name each place takes is what the window IS on macOS, not
-// this app's invention: the transcript is the content, so it is drawn in
-// ControlBackground; the conversation pane is chrome, so it is drawn in the
-// chrome material a sidebar carries; a surface that appears and leaves — the
-// rename dialog, the model menu, the undo bar — is a floating surface and
-// is drawn in the window's own plane under the platform's shadow. Every
-// alpha-carrying name is flattened onto the fill it lands on, in encoded
+// Every alpha-carrying name is flattened onto the fill it lands on, in encoded
 // sRGB, so what Gio is handed is opaque.
 type Palette struct {
 	Sidebar   color.NRGBA // conversation-pane fill — the chrome material
@@ -37,66 +25,46 @@ type Palette struct {
 	Heading   color.NRGBA // pane heading and chrome symbols
 	Row       color.NRGBA // chat-row text on the chrome
 	RowActive color.NRGBA // text on the selected row's pill
-	// RowSymbol is what a chat row's mark is drawn in: the sidebar's own
-	// measured symbol value, which stands stronger than the name beside it.
-	// On the selected row the mark takes RowActive with the name.
+	// The chat row's mark is drawn in it, except on the selected row, where the
+	// mark takes RowActive with the name.
 	RowSymbol color.NRGBA
-	// RowSelected is the fill under the conversation the window is showing.
-	// It is the platform's sidebar pill, which patterns/sidebar draws and
-	// this app does not paint itself; the colour is kept here for the rows
-	// that only measure against it. A sidebar row does NOT tint under the
-	// pointer on this platform, so there is no hovered fill beside it.
+	// patterns/sidebar draws this pill, and this app does not paint it itself. A
+	// sidebar row does not tint under the pointer on this platform, so there is no
+	// hovered fill beside it.
 	RowSelected color.NRGBA
-	// RowSelectedUnfocused and RowActiveUnfocused are the platform's other
-	// pill: the grey fill and the accent foreground a sidebar row is drawn in
-	// while its rail does not hold the keyboard. Both are measured, and
-	// patterns/sidebar draws them; the values are kept here for the rows
-	// that measure against them.
+	// The grey pill and its accent foreground while the rail does not hold the
+	// keyboard. patterns/sidebar draws them.
 	RowSelectedUnfocused color.NRGBA
 	RowActiveUnfocused   color.NRGBA
-	// Accent is the platform's control accent: the Undo action's text and
-	// the checked box in the Settings window.
-	Accent color.NRGBA
-	// Transcript is the transcript's fill: the content plane, which is what
-	// the platform gives a window's document area.
+	// The Undo action's text and the checked box in the Settings window use it.
+	Accent     color.NRGBA
 	Transcript color.NRGBA
-	// TurnText is the foreground a turn's words are set in — the assistant's
-	// document on the transcript, and the user's text on the card raised over
-	// it. One colour for both, because both are the conversation's own prose;
-	// what tells the two apart is the card, not a second grey. The
-	// assistant's avatar symbol is drawn in it too: a symbol on the content
-	// is in the text colour.
+	// Both turns' text and the assistant's avatar symbol use it. One colour serves
+	// both turns, because the card, not a second grey, tells them apart.
 	TurnText color.NRGBA
-	// Note is the system note's foreground: a line that carries no status of
-	// its own takes the platform's secondary label over the transcript.
+	// The system note's foreground.
 	Note color.NRGBA
-	// ChipText is the title over the dialog's own template chips, which stand
-	// on the dialog's plane.
+	// The title over the dialog's template chips, on the dialog's plane.
 	ChipText color.NRGBA
-	// DialogChip is a chip inside the settings dialog: the fill an ordinary
-	// push button is drawn in on this platform, which is what the reference
-	// measures a resting chip at. It does not tint under the pointer.
+	// The fill of a chip inside the settings dialog. It does not tint under the
+	// pointer.
 	DialogChip color.NRGBA
-	// Toast is a surface that appears and leaves, as the undo bar does. It is the window's own plane, which is what the
-	// platform fills a floating surface with; its shadow is the caller's.
+	// The undo bar's fill. The caller draws its shadow.
 	Toast color.NRGBA
-	// Pane is the platform's grouped box: the fill a small inset region
-	// takes inside a form. It carries no hairline and no shadow.
+	// The fill of a small inset region inside a form. It has no hairline and no
+	// shadow.
 	Pane color.NRGBA
-	// FloatingText and FloatingHeading are the two text strengths over a
-	// floating surface, flattened onto the plane it fills with — which is not
-	// the chrome Row and Heading are flattened onto.
+	// Text over a floating surface, flattened onto that surface's plane and not
+	// onto the chrome that Row and Heading are flattened onto.
 	FloatingText    color.NRGBA
 	FloatingHeading color.NRGBA
-	// ListSelected is the fill under the selected row of a content list, and
-	// ListSelectedText the foreground on it. A content list's selected row and
-	// a sidebar's are two different colours on this platform.
+	// The selected row of a content list. A content list's selected row and a
+	// sidebar's are two different colours on this platform.
 	ListSelected     color.NRGBA
 	ListSelectedText color.NRGBA
 	Error            color.NRGBA // settings fetch-error text
 }
 
-// PaletteFrom resolves the window's places from the platform's set.
 func PaletteFrom(c tokens.PlatformColors) Palette {
 	chrome := c.SidebarMaterial
 	content := c.ControlBackground
@@ -130,22 +98,16 @@ func PaletteFrom(c tokens.PlatformColors) Palette {
 	}
 }
 
-// promptFieldSurface is the fill the prompt field stands on: the
-// transcript's own, ControlBackground, stated rather than left to coincide
-// with the field's platform default.
+// Stated rather than left to coincide with the field's platform default.
 func promptFieldSurface(c tokens.PlatformColors) color.NRGBA { return c.ControlBackground }
 
-// roleFont converts a theme Typography role into the gio font it shapes
-// with: typeface and weight come from the theme (a zero weight means
-// unset, per tokens.FontWeight's convention).
+// A zero weight means unset.
 func roleFont(role tokens.TextStyle) font.Font {
 	return typeset.Font(role, font.Normal)
 }
 
-// roleText converts a theme Typography role into the textdraw TextStyle the
-// app's FillText calls shape with — typeface, weight and size all come from
-// the theme; the single-line ellipsis truncation is the app's own
-// convention for chrome text.
+// The single-line ellipsis truncation is the app's own convention for chrome
+// text.
 func roleText(role tokens.TextStyle) textdraw.TextStyle {
 	return textdraw.TextStyle{
 		Font:      roleFont(role),
@@ -156,44 +118,27 @@ func roleText(role tokens.TextStyle) textdraw.TextStyle {
 	}
 }
 
-// isDarkColor reports whether c reads as a dark fill (Rec. 601 luma below
-// mid-grey), selecting the dark chroma style for code highlighting.
+// Rec. 601 luma below mid-grey selects the dark chroma style for code
+// highlighting.
 func isDarkColor(c color.NRGBA) bool {
 	luma := 0.299*float32(c.R) + 0.587*float32(c.G) + 0.114*float32(c.B)
 	return luma < 128
 }
 
-// Static layout dimensions; these do not vary with the colour scheme.
 const (
 	ChatPaneWidth unit.Dp = 794
 
-	// TurnMeasure is the widest a turn's prose may lay out: the
-	// conversation's reading measure. Past it a wider window gives the
-	// reader more of the conversation rather than longer lines.
-	//
-	// Body sets at thirteen, and shaping prose in it measures an average
-	// advance of 5.81 dp a character, so 540 dp is 93 characters of this
-	// system's body text. Typography has long held that a reader walks back
-	// along a line of 60 to 75 characters without losing the next one: 349
-	// to 436 dp in Body.
 	TurnMeasure unit.Dp = 540
 
-	// UserCardMeasure is the widest the user's card may grow — the card
-	// itself, not the words in it: 432 dp of prose plus the card's own S4
-	// inset either side, which is 16 dp on the shipped spacing scale. The
-	// 432 is 60 characters at the same 7.19 dp advance, the BOTTOM of the
-	// band [TurnMeasure] sits at the top of: a prompt is still prose, so
-	// its lines may not drop under the band. Its prose stopping a fifth
-	// short of the answer's is what makes the two turns tell each other
-	// apart by shape as well as by side, before any colour is read.
+	// The card's width: 432 dp of prose plus the card's S4 inset, 16 dp, on each
+	// side. Its prose stops a fifth short of the answer's, so the two turns differ
+	// by shape as well as by side.
 	UserCardMeasure unit.Dp = 432 + 2*16
 
-	// TurnInset is the air every turn keeps off the transcript's edges and
-	// its neighbours.
+	// The air every turn keeps off the transcript's edges and its neighbours.
 	TurnInset unit.Dp = 12
 
-	// AvatarGutter is the column the assistant's mark stands in, which the
-	// answer beside it is indented past.
+	// The column the assistant's mark stands in; the answer is indented past it.
 	AvatarGutter unit.Dp = 50
 
 	AvatarSize     unit.Dp = 40
@@ -202,139 +147,90 @@ const (
 	UndoBarRadius  unit.Dp = 6
 	UndoBarMargin  unit.Dp = 24
 
-	// SidebarWidth is what the conversation pane takes while it stands. It
-	// is a width and not a ratio: the pane is an object set into the window
-	// rather than one half of a split, so it does not grow with the window
-	// and the transcript takes everything it does not.
-	//
-	// The number is patterns/sidebar's ExpandedWidth and not this
-	// application's: the pane holds that pattern's rows, so its column is
-	// that pattern's column, and the reading has one owner.
 	SidebarWidth = sidebar.ExpandedWidth
 
-	// PaneMargin is the air the input bar keeps off the window's edges,
-	// the inset the conversation pane stands off the window's leading, top
-	// and bottom edges, and the air its own top strip keeps at its trailing
-	// end. The number is the pane pattern's own margin.
+	// The air the input bar keeps off the window's edges, the inset of the
+	// conversation pane off the window's leading, top and bottom edges, and the air
+	// the pane's top strip keeps at its trailing end.
 	PaneMargin = pane.MarginDp
 
 	RenameFieldHeight unit.Dp = 48
 
-	// The geometry of the Settings window's groups.
-
-	// SettingsSegmentsHeight is the height the templates' segmented control
-	// draws at: a bordered control in a window's BODY, which the platform
-	// draws at the height of the save dialog's controls and not the band's.
-	// MEASURED, save-dialog-{light,dark}.png: every control on that sheet —
-	// the push buttons and both pop-ups — runs 24 px, where every bordered
-	// control in the five stored toolbar bands runs 36.
+	// A bordered control in a window's body draws at the height of the save
+	// dialog's controls and not the band's. MEASURED, save-dialog-{light,dark}.png:
+	// every control on that sheet, the push buttons and both pop-ups, runs 24 px.
 	SettingsSegmentsHeight = unit.Dp(tokens.ComfortableControlHeight)
-	// SettingsAddRemoveHeight is the height the well's +/− pair draws at: the
-	// same bordered control in the same body, so the same 24. What the
-	// platform insets the MARK inside a control that small by is unmeasured —
-	// no stored capture holds its own pair under a list — so the mark keeps
-	// the set's own 24-unit box, whose symbol draws 19 of those units. The
-	// capture is on the list and this geometry stands until it.
+	// The same bordered control in the same body, so the same 24. What the platform
+	// insets the mark by inside a control that small is unmeasured: no stored
+	// capture holds its own pair under a list, so the mark keeps the icon set's own
+	// box.
 	SettingsAddRemoveHeight = SettingsSegmentsHeight
-	// SettingsListRows is the number of providers that the list shows
-	// before it scrolls. Provenance: DERIVED. No measurement gives the
-	// height, and four rows keep the Settings window under the height of a
-	// small screen. The window does not grow when the user adds a provider.
-	SettingsListRows = 4
-	// SettingsWellHeight is the height of the list's pane: the rows, the
-	// add/remove pair and the pane's inset around them.
+	// DERIVED: no measurement gives the height, and four rows keep the Settings
+	// window under the height of a small screen. The window does not grow when the
+	// user adds a provider.
+	SettingsListRows   = 4
 	SettingsWellHeight = 3*SettingsPaneInset + SettingsListRows*SettingsRowHeight + SettingsAddRemoveHeight
-	// SettingsFormHeight is the sum of the form's rows and the air between
-	// them. The Name row's sentence has its row in every state, so the
-	// Settings window does not change its height while the user types.
+	// The Name row's sentence has its row in every state, so the Settings window
+	// does not change its height while the user types.
 	SettingsFormHeight = SettingsSegmentsHeight +
 		3*SettingsRowGap +
 		3*SettingsFieldHeight +
 		3*SettingsCaptionRow
-	// SettingsProvidersHeight is the height of the Providers group's content.
 	SettingsProvidersHeight         = SettingsWellHeight + SettingsWellGap + SettingsFormHeight
 	SettingsRowHeight       unit.Dp = 28
-	// SettingsFieldHeight is one form row: the height a text
-	// field draws itself at, so the row is the control and no slack.
 	// MEASURED, save-dialog-{light,dark}.png: the "Tags:" field's box runs y
-	// 243-269, 27 px, its edge rows included, in both appearances. The
-	// density's text field height is that 27, and the System font line box
-	// over the comfortable padding stays under it.
+	// 243-269, 27 px, its edge rows included, in both appearances. The density's
+	// text field height is that 27.
 	SettingsFieldHeight unit.Dp = 27
-	// SettingsRowGap is the clear air between one form row's control box and
-	// the next's. MEASURED, save-dialog-{light,dark}.png: the focused "Save
-	// As:" field's box ends at y=232 and the "Tags:" box below it begins at
-	// y=243, ten clear rows; eleven stand under "Tags:" before the "Where:"
-	// pop-up, so the air is the constant and the control's height varies.
+	// MEASURED, save-dialog-{light,dark}.png: the focused "Save As:" field's box
+	// ends at y=232 and the "Tags:" box below it begins at y=243, ten clear rows;
+	// eleven stand under "Tags:" before the "Where:" pop-up, so the air is the
+	// constant and the control's height varies.
 	SettingsRowGap unit.Dp = 10
-	// SettingsLabelGap is the air between the label column's trailing edge
-	// and the column the fields begin on. MEASURED,
-	// save-dialog-{light,dark}.png, identical in both appearances: the
+	// MEASURED, save-dialog-{light,dark}.png, identical in both appearances: the
 	// sheet's row labels "Save As:", "Tags:" and "Where:" all end at column
-	// x=255 whatever their length, and every field and pop-up beside them
-	// begins its box at x=264.
+	// x=255 whatever their length, and every field and pop-up beside them begins
+	// its box at x=264.
 	SettingsLabelGap unit.Dp = 8
-	// SettingsControlGap is the air between two controls standing side by
-	// side in one row — the API-key field, its verdict and the re-check
-	// control. MEASURED, save-dialog-{light,dark}.png: the sheet's two
-	// answers run x 359-432 and x 441-514, eight clear columns between them,
-	// in both appearances. It is the same eight the label column leaves
-	// before the field column, read between two controls instead.
+	// Applied between the API-key field, its verdict and the re-check control.
+	// MEASURED, save-dialog-{light,dark}.png: the sheet's two answers run x
+	// 359-432 and x 441-514, eight clear columns between them, in both
+	// appearances.
 	SettingsControlGap unit.Dp = 8
-	// SettingsWellGap is the air between the list of providers and the form
-	// under it.
+	// The air between the list of providers and the form under it.
 	SettingsWellGap    unit.Dp = 12
 	SettingsCaptionRow unit.Dp = 22
 	SettingsIconBtn    unit.Dp = 18
 	SettingsPaneInset  unit.Dp = 6
-	// SelectRowHeight is the Settings window's default-model row: the height
-	// the closed picker trigger standing in it draws at, and no more, so the
-	// label beside it centres on the control and not on slack under it.
-	// MEASURED, save-dialog-{light,dark}.png: the "Where:" and "File
-	// Format:" pop-up boxes run y 281-304 and y 336-359, 24 px in both
-	// appearances. The field's own width is the form's field column, and so
-	// is the width of the menu it drops.
+	// The row is the closed picker's height and no more, so the label beside it
+	// centres on the control and not on slack under it. MEASURED,
+	// save-dialog-{light,dark}.png: the "Where:" and "File Format:" pop-up boxes
+	// run y 281-304 and y 336-359, 24 px in both appearances.
 	SelectRowHeight unit.Dp = 24
-	// ToolbarWidth is the widest the header picker may grow, not the width it
-	// draws at — the trigger is sized to its title and clamped to this.
+	// A cap and not the drawn width: the trigger is sized to its title and clamped
+	// to this.
 	ToolbarWidth unit.Dp = 230
-	// MenuWidth is the width of the header picker's floating surface.
+	// The width of the header picker's floating surface.
 	MenuWidth unit.Dp = 260
-	// MenuMaxHeight is the tallest the HEADER's model menu draws before its
-	// rows start scrolling inside it. The Settings window's field takes no
-	// number of its own: it takes the window's available room and the picker
-	// caps the plane to that.
-	//
-	// It is a share of the window rather than a count of rows: a catalogue
-	// of forty models is a menu 1600 dp tall, and what the number has to
-	// keep is a menu that fits the window it opens in with its own host
-	// still visible around it. 320 dp is under half the 768 dp window this
-	// app is drawn for, which leaves the header the menu drops from in view.
+	// Only the header's model menu uses it: the Settings window's field takes the
+	// window's available room. It is a share of the window rather than a count of
+	// rows, so the menu fits the window with its host still visible: 320 dp is
+	// under half the 768 dp window this app is drawn for.
 	MenuMaxHeight unit.Dp = 320
 )
 
-// The three macOS window controls are measured from the window's own glass
-// and from nothing drawn beneath them: this window paints its own title
-// bar, and the pane that floats under the controls while it stands is a
-// thing the reader can send away — a control that belongs to the window
-// cannot shift because a pane the reader dismissed used to be behind it.
-// The whole run is the floating pane pattern's, derived from the inset the
-// platform's own sidebar apps draw at: 19 in from both edges, 14 across,
-// 23 between centres.
+// The window controls are measured from the window's own glass and from nothing
+// drawn beneath them: a control that belongs to the window cannot shift because
+// a pane the reader dismissed used to be behind it.
 var windowButtonRun = pane.Buttons
 
-// WindowButtonDiameter, WindowButtonInset and WindowButtonCenter are
-// windowButtonRun's fields, named for the call sites that already expect
-// them.
 var (
 	WindowButtonDiameter = windowButtonRun.Diameter
 	WindowButtonInset    = windowButtonRun.Leading
 	WindowButtonCenter   = windowButtonRun.Center
 )
 
-// fillText is [textdraw.FillText] at the stem weight of fg against the fill
-// gtx carries. Every line of text this window draws with its own font goes
-// through it.
+// Every line of text this window draws with its own font goes through it.
 func fillText(gtx layout.Context, shaper *text.Shaper, style textdraw.TextStyle, r image.Rectangle, ax, ay float32, fg color.NRGBA, s string) {
 	style.Font = typeset.StemFontOn(gtx, style.Font, float32(style.Size), fg)
 	textdraw.FillText(gtx, shaper, style, r, ax, ay, fg, s)

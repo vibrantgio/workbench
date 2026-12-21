@@ -55,11 +55,8 @@ import (
 	"slices"
 )
 
-// buildLayers returns the layer-builder the theme window renders: a
-// backdrop layer and a content layer, both reacting to the live theme.
-//
-// A nil widths opens the window on the defaults and sends no arrangement,
-// which a still render needs.
+// A nil widths opens the window on the defaults and sends no arrangement, which
+// a still render needs.
 func buildLayers(modelObs rx.Observable[Model], widths *shell.ArrangementMemory, bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 	return func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
 		return []rx.Observable[layout.Widget]{
@@ -69,11 +66,8 @@ func buildLayers(modelObs rx.Observable[Model], widths *shell.ArrangementMemory,
 	}
 }
 
-// scrollBarStyle is every bar in this window: the fading overlay bar the
-// colours alone give, standing without fading where the reader asked for
-// scroll bars always. The setting is read once where the window is
-// composed, so no frame asks the platform and no still render depends on
-// the machine it runs on.
+// The setting is read once where the window is composed, so no frame asks the
+// platform and no still render depends on the machine it runs on.
 func scrollBarStyle(s scrollbar.Style, bars desktop.ScrollBarSetting) scrollbar.Style {
 	if bars == desktop.ScrollBarsAlways {
 		return s.Always()
@@ -81,88 +75,60 @@ func scrollBarStyle(s scrollbar.Style, bars desktop.ScrollBarSetting) scrollbar.
 	return s
 }
 
-// scrollBarsSpent is the same answer handed to a component that builds its
-// own bar: components/picker's menu takes the bar it drew from the theme and
-// asks the application what to become, because the setting is read through
-// the platform bridge, which stands above the library.
+// components/picker's menu asks the application for its bar, because the
+// setting is read through the platform bridge, which stands above the library.
 func scrollBarsSpent(bars desktop.ScrollBarSetting) func(scrollbar.Style) scrollbar.Style {
 	return func(s scrollbar.Style) scrollbar.Style { return scrollBarStyle(s, bars) }
 }
 
-// themed pairs one theme emission's palette with the icons prebuilt in that
-// theme's symbol colours (rebuilding the rasters per frame would discard
-// their rasterisation cache).
+// The icons are prebuilt per theme emission: rebuilding the rasters per frame
+// would discard their rasterisation cache.
 type themed struct {
 	palette Palette
 	bar     scrollbar.Style
 	avatar  layout.Widget
 	remove  layout.Widget
 	edit    layout.Widget
-	// removeOn and editOn are the same two marks in the foreground the
-	// platform pairs with its selection pill, for the row that has one.
+	// Drawn in the foreground the platform pairs with its selection pill, for the
+	// row that has one.
 	removeOn layout.Widget
 	editOn   layout.Widget
 	add      layout.Widget
-	// md is the message-body markdown style: token defaults plus the app's
-	// opt-ins — chroma highlighting matched to the appearance, and links
-	// opening in the system browser. MessageRow sets the foreground the
-	// answer's prose is drawn in.
+	// MessageRow sets the foreground that the answer's prose is drawn in.
 	md markdown.Style
-	// col is the emission's whole platform set, kept beside the derived
-	// Palette because patterns/pane resolves its own fill and its own edge
-	// stroke from the set rather than taking them as colours: the pane is
-	// the vocabulary's object and what it is painted with is the pattern's
-	// business, not this app's.
+	// Kept beside the derived Palette because patterns/pane resolves its own fill
+	// and its own edge stroke from the set rather than taking them as colours.
 	col tokens.PlatformColors
-	// typ and shaper carry the theme's Typography and its cached shaper —
-	// the app builds no shaper of its own, so the typefaces (Roboto, and
-	// Roboto Mono for code) come from the theme.
+	// The app builds no shaper of its own, so the typefaces come from the theme.
 	typ    tokens.Typography
 	shaper *text.Shaper
-	// den is the theme's Density: the control heights the components
-	// composed into this window are drawn to, the toolbar's bordered
-	// controls included. Read off the theme rather than written down here,
-	// so a window at another density moves its controls with it.
+	// Read off the theme rather than written down here, so a window at another
+	// density moves its controls with it.
 	den tokens.Density
-	// sp and rad are what the patterns and components composed into the
-	// transcript are handed: the user's card and the failed turn's alert
-	// resolve their insets, gaps and corners from the theme's own scales
-	// rather than from numbers this app would have to keep in step.
+	// The user's card and the failed turn's alert resolve their insets, gaps and
+	// corners from the theme's scales rather than from numbers this app would have
+	// to keep in step.
 	sp  tokens.SpacingScale
 	rad tokens.RadiusScale
 }
 
-// Chroma styles for the two appearance modes; built once, shared by every
-// message. FromTokens leaves Highlight nil, so assigning these is the app's
-// opt-in to syntax highlighting (the sitedocs recipe).
+// FromTokens leaves Highlight nil, so assigning these is the app's opt-in to
+// syntax highlighting.
 var (
 	mdHighlightLight = highlight.New("github")
 	mdHighlightDark  = highlight.New("github-dark")
 )
 
-// messageMarkdownStyle derives the chat-body markdown style for the current
-// platform colours and typography: the themed defaults plus the app's
-// opt-ins — chroma highlighting matched to the appearance, links opening in
-// the system browser, and the bundled image provider. Mono and CodeSize are
-// re-resolved from the theme's Code role, which keeps code spans and fences
-// in chat bodies rendering in the theme's mono face at its size.
-//
-// FromTokens is told the surface a message body is read on — the content
-// plane the transcript fills — and resolves every alpha-carrying name onto
-// it. The fills a reply can grow, a fenced block and an inline code chip,
-// keep FromTokens' own, which is markdown's business and not this app's.
-//
 // Applying a whole highlighter style (highlight.Apply) would hand the fence
-// that style's own background instead, and a plate fitted to a white page puts a fill
-// lighter than this light scheme's page under the block. So the chroma style
-// is taken for its colours only (highlight.New), matched to the appearance
-// the surface beneath reports.
+// that style's own background, and a plate fitted to a white page puts a fill
+// lighter than this light scheme's page under the block. So the chroma style is
+// taken for its colours only (highlight.New).
 func messageMarkdownStyle(c tokens.PlatformColors, typ tokens.Typography) markdown.Style {
 	md := markdown.FromTokens(c, typ, c.ControlBackground)
 	md.Mono = font.Typeface(typ.Code.Typeface)
 	md.CodeSize = unit.Sp(typ.Code.Size)
-	// The appearance is read off the content plane, which is the fill the
-	// transcript — and so every fence in it — actually rests on.
+	// The content plane is the fill the transcript, and so every fence in it,
+	// actually rests on.
 	if isDarkColor(c.ControlBackground) {
 		md.Highlight = mdHighlightDark
 	} else {
@@ -173,31 +139,21 @@ func messageMarkdownStyle(c tokens.PlatformColors, typ tokens.Typography) markdo
 	return md
 }
 
-// ContentLayer renders the page: the window's frame — the floating
-// conversation pane, the toolbar and the transcript beside them — with
-// the dialogs and the undo bar over it. The composition itself is frame.go's;
-// this is the wiring. The view state lives at subscription scope,
-// OUTSIDE the per-emission Map: the two scroll positions,
-// the sidebar clickables, and the prompt TextField, whose editor state is
-// Defer-scoped inside the component and subscribed exactly once by the
-// CombineLatest3 below. Constructing any of them per emission would reset
-// scroll or typing on every completion-stream delta.
+// The view state lives at subscription scope, outside the per-emission Map:
+// constructing it per emission would reset scroll or typing on every
+// completion-stream delta.
 func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], widths *shell.ArrangementMemory, bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
-	// This window's arbiters. They are plain values
-	// with no synchronisation, so the scope they are created at is the scope
-	// they are safe at: theme/window calls the build function once per
-	// window and this layer is composed exactly once inside it, which makes
-	// this function body the window. Every popover and dialog below is handed
-	// one of these — a second arbitrable LAYER would have to take them as
-	// parameters instead, because it would be composed beside this one rather
-	// than within it.
+	// The arbiters are plain values with no synchronisation, so they are safe only
+	// at the scope they are created at: theme/window calls the build function once
+	// per window, and this layer is composed exactly once inside it. A second
+	// arbitrable layer would have to take them as parameters, because it would be
+	// composed beside this one.
 	popArb := popover.NewArbiter()
 	dialogArb := dialog.NewArbiter()
 
 	histList := list.NewState()
 	msgDocs := newDocCache()
-	// The rail's keyboard and its rows' pointer targets, allocated once per
-	// window — this function body is the window — and read on every frame.
+	// Allocated once per window: this function body is the window.
 	rail := newRailState()
 
 	prompt := input.TextField(th, input.TextFieldProps{
@@ -225,9 +181,8 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			if err != nil {
 				panic(err)
 			}
-			// A second pair in the foreground the platform pairs with its
-			// selection pill: a row's marks stand on the pill once the row is
-			// the open one, and the chrome's own label is unreadable there.
+			// A row's marks stand on the pill once the row is the open one, and the
+			// chrome's own label is unreadable there.
 			removeOn, err := raster.Widget(icons.ContentClear, DeleteIconSize, DeleteIconSize, raster.WithColors(p.RowActive))
 			if err != nil {
 				panic(err)
@@ -241,33 +196,27 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 				panic(err)
 			}
 			md := messageMarkdownStyle(c, typ)
-			// The bar inside an overflowing fence or a wide table takes the
-			// same setting the transcript's own bar does, so a reader who
-			// asked for scroll bars always finds one standing there too.
+			// The bar inside an overflowing fence or a wide table takes the transcript
+			// bar's setting, so a reader who asked for scroll bars always finds one there
+			// too.
 			md.CodeScrollbar = scrollBarStyle(md.CodeScrollbar, bars)
 			md.TableScrollbar = scrollBarStyle(md.TableScrollbar, bars)
 			return themed{palette: p, col: c, bar: scrollBarStyle(scrollbar.FromTokens(c, c.ControlBackground), bars), avatar: avatar, remove: remove, edit: edit, removeOn: removeOn, editOn: editOn, add: add, md: md, typ: typ, shaper: typ.Shaper(), sp: sp, rad: rad, den: den}
 		})
 	})
 
-	// The window's own frame: the arrangement the shell draws, seated on
-	// the pane width this reader last left.
 	frame := newWindowFrame(widths)
 
 	var undoClick widget.Clickable
-	// The pane's own mark, held across frames beside the Toggle Sidebar
-	// button's one clickable, which the frame holds.
+	// The frame holds the Toggle Sidebar button's clickable; the pane's own mark is
+	// held here across frames.
 	var paneNewChat widget.Clickable
 
-	// The frame and the undo bar are composed per emission and read at
-	// frame time through atomic cells — the observable-over-static-slot
-	// hand-off. Folding them onto one stream means every model change
-	// re-emits the whole composition, which is the same-frame repaint.
+	// Folding the frame and the undo bar onto one stream makes every model change
+	// re-emit the whole composition, which is the same-frame repaint.
 	var frameCell, undoCell atomic.Value
 
-	// The model-menu popover (the picker chip + its surface) reaches
-	// the arrangement's overlay slot through a cell; its stream joins the
-	// final combine below so menu updates repaint.
+	// The menu's stream joins the final combine below so menu updates repaint.
 	var menuCell atomic.Value
 	menuSlot := func(gtx layout.Context) layout.Dimensions {
 		if w, ok := menuCell.Load().(layout.Widget); ok && w != nil {
@@ -295,16 +244,9 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 	renameObs := RenameDialog(th, modelObs, dialogArb)
 	menuObs := ModelMenu(th, modelObs, popArb, bars)
 
-	// The window's chords, each the one its platform already spends on that
-	// action, laid out from the one table the application menu is built from
-	// too. A focused text editor claims a chord it wants first, for
-	// its own editing; that is correct layering rather than a conflict, which
-	// is why these can be global at all.
-	//
-	// Where the menu carries the same chord, the menu answers it first and
-	// the key area below never sees it — the two post the same message, so
-	// which one answers is invisible. The area is laid out all the same: away
-	// from macOS the menu declaration is inert, and then this is the action's
+	// A focused text editor claims a chord it wants first, so these chords can be
+	// global. Where the menu carries the same chord, the menu answers it first;
+	// away from macOS the menu declaration is inert, and this area is the action's
 	// only route.
 	shortcuts := ChordAreas(func(gtx layout.Context, msg mvu.Message) {
 		mvu.MessageOp{Message: msg}.Add(gtx.Ops)
@@ -317,9 +259,8 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			renameW := next.First
 			menuCell.Store(next.Second)
 			return func(gtx layout.Context) layout.Dimensions {
-				// The window's content area is the available room the model
-				// menu's surface is placed in; each layer between here and
-				// the menu moves it by the offset it places its child at.
+				// Each layer between here and the model menu moves the available room by the
+				// offset it places its child at.
 				gtx = shell.WithAvailableRoom(gtx, image.Rectangle{Max: gtx.Constraints.Max})
 				// Declared before anything is offset, so a dialog's scrim
 				// composites over the frame beneath it rather than
@@ -345,19 +286,7 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 }
 
-// visibleHistory is what the chat pane draws: the current chat's own history
-// plus the two transient rows its in-flight exchange adds under it. Neither
-// is persisted, and neither exists for a chat whose stream is not the current
-// one — model.StreamFor is the whole test.
-//
-// The note reports a server-side tool ("Searching the web…") while one runs.
-// The empty arriving row covers the gap between the request going out and the
-// first token coming back: it appears as soon as the stream is registered and
-// stands down the instant the first AssistantDelta opens the assistant turn,
-// which is arriving in its own right from then on — that is the one condition
-// below, since a delta is the only thing that puts an assistant turn last. A
-// reasoning model can spend four seconds before its first token, and an inert
-// pane reads as a hung application.
+// Neither the note nor the arriving row is persisted.
 func visibleHistory(model Model) []Message {
 	id, streaming := model.StreamFor(model.CurrentChat.Name)
 	if !streaming {
@@ -377,17 +306,12 @@ func visibleHistory(model Model) []Message {
 	return history
 }
 
-// renameTarget keys the rebuild of the rename dialog's uncontrolled text
-// field: a new epoch means a fresh field seeded with the target's name.
+// A new epoch means a fresh field seeded with the target's name.
 type renameTarget struct {
 	epoch int
 	seed  string // current name without extension
 }
 
-// RenameDialog builds the rename-chat dialog stream: a patterns/dialog DECISION
-// whose body is an epoch-rebuilt components TextField and whose two answers are
-// Cancel and Rename. Validation is the reducer's job — an invalid RenameChat
-// is rejected and the dialog stays open; a valid one, or Escape, closes it.
 // Both model derivations are DistinctUntilChanged so completion-stream deltas
 // cannot rebuild the field mid-typing.
 func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], dialogArb *dialog.Arbiter) rx.Observable[layout.Widget] {
@@ -400,19 +324,17 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		}
 	}).Pipe(rx.DistinctUntilChanged(func(a, b renameTarget) bool { return a == b }))
 
-	// nameCell mirrors the field text (the field is uncontrolled), reseeded
-	// on each open so an untouched field submits the unchanged name.
-	// fieldTagCell carries the current field instance's focus tag (new per
-	// epoch) into the dialog's Tab cycle.
+	// The field is uncontrolled, so nameCell mirrors its text; reseeding it on each
+	// open makes an untouched field submit the unchanged name. Each epoch's field
+	// has a new focus tag, which fieldTagCell carries into the dialog's Tab cycle.
 	var nameCell, fieldTagCell atomic.Value
 	nameCell.Store("")
 
 	fieldObs := rx.SwitchMap(editObs, func(e renameTarget) rx.Observable[layout.Widget] {
 		nameCell.Store(e.seed)
-		// No editor Submit: the dialog is a decision and claims Return for
-		// its default action before the field is laid out, so an editor
-		// submit binding here could never fire. The decision's Confirm
-		// renames with the same text, from nameCell.
+		// No editor Submit: the dialog is a decision and claims Return for its default
+		// action before the field is laid out, so an editor submit binding here could
+		// never fire.
 		return input.TextField(th, input.TextFieldProps{
 			Placeholder: "Chat name",
 			Description: "chat name",
@@ -422,10 +344,8 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 	})
 
-	// The two answers this dialog accepts, each wired to both a footer
-	// button and one half of dialog.Decision so the keyboard and the footer
-	// answer identically. Their clickables join the Tab cycle via
-	// ActionFocusTags.
+	// Each answer is wired to both a footer button and one half of
+	// dialog.Decision, so the keyboard and the footer answer identically.
 	var cancelClick, submitClick widget.Clickable
 	cancel := func(gtx layout.Context) {
 		mvu.MessageOp{Message: CloseRename{}}.Add(gtx.Ops)
@@ -435,15 +355,10 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			mvu.MessageOp{Message: RenameChat{To: name}}.Add(gtx.Ops)
 		}
 	}
-	// The rename dialog stands on the window's own plane — the fill a
-	// floating surface takes on this platform — which is the zero value of
-	// the button's Surface, so neither action is told anything.
-	//
-	// Rename is what this dialog is for, so it keeps the Filled emphasis and
-	// Cancel stands beside it as the ordinary push button the platform draws
-	// there: the save panel's own "Cancel" is drawn in the push button's fill
-	// under controlText, which is the Tonal emphasis, while the default
-	// answer beside it is the filled one.
+	// The window's own plane is the zero value of the button's Surface, so neither
+	// action is told a surface. Cancel is Tonal because the save panel's own
+	// Cancel is drawn in the push button's fill under controlText; the default
+	// answer beside it is Filled.
 	cancelObs := button.Button(th, button.Props{
 		Title:     "Cancel",
 		Emphasis:  button.Tonal,
@@ -456,9 +371,8 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		OnClick:   rename,
 	})
 
-	// The dialog body and actions are static slots; the live field/button
-	// streams reach them through cells (the observable-over-static-slot
-	// hand-off).
+	// The dialog body and actions are static slots, so the live field and button
+	// streams reach them through cells.
 	var fieldCell, cancelCell, submitCell atomic.Value
 	slot := func(cell *atomic.Value) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
@@ -474,9 +388,8 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		slot(&fieldCell)(cg)
 		return layout.Dimensions{Size: cg.Constraints.Max}
 	}
-	// The footer states no size of its own: the dialog's footer owns the save
-	// dialog's measured push button width and lays every action out in it,
-	// and the button's height is the density's control height.
+	// The footer states no size of its own: the dialog's footer owns the measured
+	// push button width, and the button's height is the density's control height.
 	action := slot
 
 	dialogObs := dialog.Dialog(th, dialog.Props{
@@ -485,10 +398,8 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		Body:    body,
 		Arbiter: dialogArb,
 		Actions: []layout.Widget{action(&cancelCell), action(&submitCell)},
-		// The body declares its own focusable: the field. Being the body's
-		// first, it is what the dialog opens with the keyboard on, so typing
-		// starts immediately. Its tag is dynamic — each open rebuilds the
-		// field (new editor, new tag).
+		// The tag is dynamic: each open rebuilds the field with a new editor and a new
+		// tag.
 		DynamicFocusTags: func() []event.Tag {
 			if tag, ok := fieldTagCell.Load().(event.Tag); ok && tag != nil {
 				return []event.Tag{tag}
@@ -496,19 +407,12 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 			return nil
 		},
 		ActionFocusTags: []event.Tag{&cancelClick, &submitClick},
-		// A DECISION, not a pane: "what shall this chat be called?" has
-		// two answers and the footer is both of them. Declaring it drops the
-		// close X, makes the backdrop inert so a stray click cannot throw
-		// away a typed name, and binds Escape to Cancel and Return to
-		// Rename.
-		//
-		// Rename is not Destructive: it moves a history file to a new name,
-		// keeps its contents, and is undone by renaming back. Return
-		// therefore stays on the primary action.
+		// Rename is not Destructive: it moves a history file to a new name, keeps its
+		// contents, and is undone by renaming back.
 		Decision: &dialog.Decision{Confirm: rename, Cancel: cancel},
 	})
 
-	// Fold the live field/button streams onto the dialog stream so their
+	// The live field and button streams fold onto the dialog stream so their
 	// emissions repaint it.
 	return rx.Map(rx.CombineLatest4(dialogObs, fieldObs, cancelObs, submitObs),
 		func(next rx.Tuple4[layout.Widget, layout.Widget, layout.Widget, layout.Widget]) layout.Widget {
@@ -519,30 +423,13 @@ func RenameDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 }
 
-// ChatPane stacks the scrolling message history and the prompt field. The
-// model picker stands in the window's toolbar, beside the conversation's
-// title, so the pane begins at the transcript.
-//
-// The input bar is the last thing in the pane and so owns the window's
-// bottom edge on this side, with nothing standing under it and nothing
-// beside it: a bottom rhythm invented on one side of a window and answered
-// on neither is what a reader reads as two applications.
-//
-// It paints the transcript's own fill across the whole slot before any of
-// that. The arrangement already fills the content column with the same
-// colour, so this states it rather than repairing it: the transcript's fill
-// is the space around the turns as much as the turns themselves, and the
-// column goes on carrying it at any width the slot is given — including the
-// strip beyond ChatPaneWidth that the reading measure declines to occupy on
-// a wide window.
+// The transcript's fill is painted across the whole slot, the strip beyond
+// ChatPaneWidth included: the fill is the space around the turns as much as the
+// turns themselves.
 func ChatPane(t themed, chat []msgRow, hist *list.State, prompt layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		FillRect(gtx, image.Rectangle{Max: gtx.Constraints.Max}, 0, t.palette.Transcript)
 		gtx = typeset.WithFill(gtx, t.palette.Transcript)
-		// The transcript is a reading measure, and a reading measure that is
-		// narrower than the room it is given is CENTRED in it — left alone it
-		// hugs the leading edge, which with the pane away leaves a column of
-		// prose pinned to one side of an empty half.
 		avail := gtx.Constraints.Max
 		gtx.Constraints = ClampWidth(gtx, 0, ChatPaneWidth)
 		size := gtx.Constraints.Max
@@ -558,11 +445,6 @@ func ChatPane(t themed, chat []msgRow, hist *list.State, prompt layout.Widget) l
 					})
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				// The seam between the transcript and the composer: the
-				// composer stands off the surface the messages lie on, and
-				// what parts two things on one fill is a hairline. It is
-				// the transcript's only rule — one region, one edge, drawn
-				// where the content actually changes.
 				seam := gtx.Dp(1)
 				FillRect(gtx, image.Rectangle{
 					Min: image.Pt(gtx.Dp(12), 0),
@@ -579,23 +461,8 @@ func ChatPane(t themed, chat []msgRow, hist *list.State, prompt layout.Widget) l
 	}
 }
 
-// MessageRow renders one history entry. Every row is the pane's full width
-// and every row paints the transcript's fill across it — the platform's
-// content plane — rather than letting whatever is beneath show through, so a
-// fenced block inside an answer has a stated surface to stand on wherever the
-// row is composed.
-//
-// What stands on that fill is one of four things, and which one is read off
-// the kind of line and who it is from:
-//
-//   - the user's turn: a card on the trailing side, holding the words they
-//     typed;
-//   - the assistant's turn: a markdown document at the measure, indented
-//     past the avatar column — arriving or settled, the same document with
-//     less or more of it in;
-//   - a failed turn: an Error alert standing in the flow, at the document's
-//     own measure and in the document's place;
-//   - a system note: a centred text label.
+// Every row paints the transcript's fill across its full width, so a fenced
+// block inside an answer has a stated surface wherever the row is composed.
 func MessageRow(gtx layout.Context, t themed, row msgRow) layout.Dimensions {
 	msg := row.Msg
 	gtx = typeset.WithFill(gtx, t.palette.Transcript)
@@ -619,12 +486,8 @@ func MessageRow(gtx layout.Context, t themed, row msgRow) layout.Dimensions {
 	return dims
 }
 
-// turnColumn is the band every turn stands in: the answer's reading measure
-// plus the gutter the assistant's mark stands in, centred in whatever room
-// the row has. Both turns share it — the answer fills it past the gutter,
-// the prompt's card is set against its trailing edge — so however wide the
-// window is dragged the conversation stays one column with one trailing
-// edge, rather than two runs of text drifting apart across the pane.
+// Both turns share the band, so however wide the window is dragged the
+// conversation stays one column with one trailing edge.
 type turnColumn struct {
 	lead  int // the band's leading edge, in the row's own coordinates
 	width int // the band's width, the gutter included
@@ -638,9 +501,6 @@ func columnOf(gtx layout.Context) turnColumn {
 	return turnColumn{lead: inset + (avail-width)/2, width: width, top: inset}
 }
 
-// body is where a turn's own content sits and how wide it may be: past the
-// gutter for the assistant's, at the band's leading edge for everything
-// else.
 func (c turnColumn) body(gtx layout.Context, indented bool) (image.Point, int) {
 	if !indented {
 		return image.Pt(c.lead, c.top), c.width
@@ -649,22 +509,13 @@ func (c turnColumn) body(gtx layout.Context, indented bool) (image.Point, int) {
 	return image.Pt(c.lead+gutter, c.top), c.width - gutter
 }
 
-// rowHeight is what a row reports once its content has been laid out inside
-// the band: the content plus the air above and below.
 func rowHeight(gtx layout.Context, contentY int) layout.Dimensions {
 	return layout.Dimensions{Size: image.Pt(gtx.Constraints.Max.X, contentY+2*gtx.Dp(TurnInset))}
 }
 
-// arrivingText names the task of a turn before its first token arrives. It
-// ends with the ellipsis character U+2026, never with three full stops.
+// It ends with the ellipsis character U+2026, never with three full stops.
 const arrivingText = "Thinking…"
 
-// assistantTurn lays the answer out: a markdown document at the reading
-// measure, standing on the transcript with no card, the assistant's mark in
-// the gutter beside it. An answer still arriving is the same document with
-// what has come back so far. Before the first token there is no document:
-// the body is a progress row, [arrivingText] at its leading end and the
-// indeterminate indicator at its trailing end. The first delta removes both.
 func assistantTurn(gtx layout.Context, t themed, row msgRow) layout.Dimensions {
 	col := columnOf(gtx)
 	at, width := col.body(gtx, true)
@@ -686,8 +537,7 @@ func assistantTurn(gtx layout.Context, t themed, row msgRow) layout.Dimensions {
 	}
 	stack.Pop()
 
-	// The mark stands at the band's leading edge, on the row's own top line:
-	// taller than the line of prose beside it, it reads as centred on that
+	// Taller than the line of prose beside it, the mark reads as centred on that
 	// line rather than as hanging above it.
 	iconSize := gtx.Dp(AvatarSize)
 	avatar := gtx
@@ -699,11 +549,6 @@ func assistantTurn(gtx layout.Context, t themed, row msgRow) layout.Dimensions {
 	return rowHeight(gtx, max(dims.Size.Y, iconSize-2*gtx.Dp(TurnInset)))
 }
 
-// userTurn lays the prompt out: a card set against the band's trailing edge,
-// raised one step off the content with no hairline and no role, holding the
-// words in the Body role. Its width is its content's, up to UserCardMeasure
-// — a one-line prompt is a small card, and a pasted paragraph stops at the
-// measure rather than running the length of the band.
 func userTurn(gtx layout.Context, t themed, msg Message) layout.Dimensions {
 	col := columnOf(gtx)
 	at, width := col.body(gtx, false)
@@ -730,10 +575,8 @@ func userTurn(gtx layout.Context, t themed, msg Message) layout.Dimensions {
 	return rowHeight(gtx, card.Constraints.Max.Y)
 }
 
-// failedTurn lays the failure out: an Error alert standing in the flow where
-// the answer would have been, at the answer's own measure. It carries a
-// status icon of its own, so the assistant's mark is not drawn beside it —
-// one line of the conversation has one leading sign.
+// The alert carries a status icon of its own, so the assistant's mark is not
+// drawn beside it: one line of the conversation has one leading sign.
 func failedTurn(gtx layout.Context, t themed, msg Message) layout.Dimensions {
 	col := columnOf(gtx)
 	at, width := col.body(gtx, true)
@@ -753,14 +596,9 @@ func failedTurn(gtx layout.Context, t themed, msg Message) layout.Dimensions {
 	return rowHeight(gtx, dims.Size.Y)
 }
 
-// systemNote lays the application's own line about the exchange out: a text
-// label in the System font role, centred across the COLUMN OF TEXT rather than
-// across the band — the band carries the mark's gutter on its leading side,
-// so a line centred in it lands a half-gutter left of everything above it
-// and reads as a misalignment rather than as a centred line. A text label
-// carries no status and no role of its own, so it takes the neutral
-// foreground of the surface it sits on rather than a colour this view chose
-// for it.
+// Centred across the column of text rather than across the band: the band
+// carries the mark's gutter on its leading side, so a line centred in it lands
+// a half-gutter left of everything above it.
 func systemNote(gtx layout.Context, t themed, msg Message) layout.Dimensions {
 	col := columnOf(gtx)
 	at, width := col.body(gtx, true)
@@ -776,22 +614,15 @@ func systemNote(gtx layout.Context, t themed, msg Message) layout.Dimensions {
 	return rowHeight(gtx, dims.Size.Y)
 }
 
-// railState is the rail's keyboard and its rows' pointer targets, allocated
-// once per window and read on every frame.
+// A row's target is a gesture.Click and not a widget.Clickable because a
+// Clickable registers a focus filter of its own: with a filter per row Tab walks
+// the rows one by one and the arrows go dead, where the platform's sidebar takes
+// the keys once. The row's own two marks are gestures because a Clickable would
+// register a focus filter of its own.
 //
-// The rail is ONE focus target. A list is a focusable wherever it stands, so
-// the column takes the keys on the list's own tag, the arrows walk the
-// conversations, Return opens the one the cursor stands on and a click hands
-// the rail the keys. A row's target is a gesture.Click and not a
-// widget.Clickable because a Clickable registers a focus filter of its own:
-// with a filter per row Tab walks the rows one by one and the arrows go dead
-// the moment it does, where the platform's sidebar takes the keys once and
-// hands Tab on to what stands after it. The row's own two marks are
-// gestures for the same reason.
-//
-// The cursor is held by the conversation's NAME rather than by a position,
-// so deleting or renaming one never leaves the keys on a row the reader did
-// not walk to.
+// The cursor is held by the conversation's name rather than by a position, so
+// deleting or renaming one never leaves the keys on a row the reader did not
+// walk to.
 type railState struct {
 	list   *list.State
 	cursor string
@@ -809,8 +640,8 @@ func newRailState() *railState {
 	}
 }
 
-// clickFor is one row's pointer target, kept by name across frames so adding
-// or deleting a conversation never re-binds a target to the wrong row.
+// Kept by name across frames so adding or deleting a conversation never
+// re-binds a target to the wrong row.
 func clickFor(m map[string]*gesture.Click, name string) *gesture.Click {
 	c, ok := m[name]
 	if !ok {
@@ -820,10 +651,8 @@ func clickFor(m map[string]*gesture.Click, name string) *gesture.Click {
 	return c
 }
 
-// settle puts the cursor on a conversation the rail actually shows: the one
-// it stands on while the list still carries it, and otherwise the
-// conversation on screen — a reader who puts the keys on the rail without
-// having walked them starts from the conversation in front of them.
+// A reader who puts the keys on the rail without having walked them starts from
+// the conversation in front of them.
 func (s *railState) settle(chats ChatList, current string) {
 	at := chatIndex(chats, s.cursor)
 	if at < 0 {
@@ -836,16 +665,15 @@ func (s *railState) settle(chats ChatList, current string) {
 	s.list.Select(at)
 }
 
-// record writes back where the keys left the cursor, by name: the list moves
-// an index, and the index is only meaningful against the list it moved in.
+// By name: the list moves an index, and the index is only meaningful against
+// the list it moved in.
 func (s *railState) record(chats ChatList) {
 	if at := s.list.Selected(); at >= 0 && at < len(chats) {
 		s.cursor = chats[at]
 	}
 }
 
-// chatIndex answers where a conversation stands in the rail, or -1 when the
-// rail no longer carries it.
+// -1 means the rail no longer carries the conversation.
 func chatIndex(chats ChatList, name string) int {
 	if name == "" {
 		return -1
@@ -858,10 +686,9 @@ func chatIndex(chats ChatList, name string) int {
 	return -1
 }
 
-// keys drains the rail's Return and answers the conversation it opened, if
-// any. The list consumes the arrows and Home/End; opening a conversation is
-// this window's semantics and not the list's, so it is filtered on the
-// list's own tag and answered here rather than acted on.
+// The list consumes the arrows and Home/End; opening a conversation is this
+// window's semantics and not the list's, so Return is filtered on the list's
+// own tag and answered here.
 func (s *railState) keys(gtx layout.Context, chats ChatList) (string, bool) {
 	opened, activated := "", false
 	for _, name := range []key.Name{key.NameReturn, key.NameEnter} {
@@ -882,11 +709,8 @@ func (s *railState) keys(gtx layout.Context, chats ChatList) (string, bool) {
 	return opened, activated
 }
 
-// layout lays the rail's conversations out and answers its keys.
-//
-// post is where an answer goes: the live rail's is the message op, and a
-// test's is a recorder, which is how the keys' and the rows' bindings are
-// read back without a window to post them to.
+// post is where an answer goes: the live rail's is the message op, and a test's
+// is a recorder.
 func (s *railState) layout(
 	gtx layout.Context,
 	t themed,
@@ -899,10 +723,7 @@ func (s *railState) layout(
 	if name, ok := s.keys(gtx, chats); ok {
 		post(gtx, SelectChat{Name: name})
 	}
-	// Which of the platform's two pills a row has: the accent one on the
-	// row the keys stand on while the rail holds them, the grey one on the
-	// conversation on screen while the keys are elsewhere. The rail is one
-	// focus target, so its own tag is the whole answer.
+	// The rail is one focus target, so its own tag says which pill a row has.
 	holds := gtx.Focused(s.list.Focus())
 	dims := list.LayoutSelectableScrollbar(gtx, s.list, t.bar, list.AnchorFor(t.bar), chats,
 		func(gtx layout.Context, name string, selected bool) layout.Dimensions {
@@ -911,10 +732,8 @@ func (s *railState) layout(
 			open := func(gtx layout.Context) {
 				s.list.Select(at)
 				s.cursor = name
-				// A row's target is a pointer gesture and takes no keyboard
-				// of its own, so the click asks for the rail's: the arrows
-				// then walk from the row the reader landed on, and that row
-				// has the accent pill.
+				// A row's target is a pointer gesture and takes no keyboard of its own, so the
+				// click asks for the rail's.
 				gtx.Execute(key.FocusCmd{Tag: s.list.Focus()})
 				post(gtx, SelectChat{Name: name})
 			}
@@ -925,29 +744,10 @@ func (s *railState) layout(
 	return dims
 }
 
-// postMessage is the live sink: an answer reaches the loop as this frame's
-// message op.
 func postMessage(gtx layout.Context, msg mvu.Message) {
 	mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 }
 
-// SidebarPane is what the conversation rail hands the shell's pane: the one
-// mark that acts on the list the pane is showing, and the conversations
-// under it. The strip the mark stands in, the Toggle Sidebar button last of
-// it and the pane's own width are the arrangement's.
-//
-// There is no wordmark and no section heading: the menu bar and the Dock
-// carry this application's identity, and a list with exactly one section does
-// not announce itself. There is no head slot either — this pane has no field
-// above its rows — and no footer, so the rows run from under the strip to
-// the pane's own foot.
-//
-// New chat goes with the pane: it adds to the list the pane shows, so it
-// waits for the pane, and while the pane is away the window offers it
-// nowhere. Only the toggle travels, as this platform's sidebars do.
-//
-// Everything the pane can answer — a row, the strip's own mark — answers
-// through post, the one sink the caller hands it.
 func SidebarPane(t themed, chats ChatList, current string, streaming map[string]bool, rail *railState, newChat *widget.Clickable, post func(layout.Context, mvu.Message)) shell.PaneColumn {
 	return shell.PaneColumn{
 		Marks: []layout.Widget{
@@ -961,19 +761,12 @@ func SidebarPane(t themed, chats ChatList, current string, streaming map[string]
 	}
 }
 
-// windowButtonsEnd reports the trailing edge of the window's three control
-// buttons, and is the one place this app asks the window about them. The edge
-// is read from the buttons themselves rather than worked out from the
-// placement that put them there: their size and spacing are the platform's,
-// and a number written down here would drift with the next release of it.
-//
-// A render with no window behind it is told zero — which is every render in
-// the test suite, and every platform that keeps its own decorations, where
-// there are no such buttons to clear. It is a variable so that a test can
-// state a measurement it has no window to take.
+// The edge is read from the buttons themselves: their size and spacing are the
+// platform's, and a number written down here would drift with the next release
+// of it. A render with no window behind it is told zero. It is a variable so
+// that a test can state a measurement it has no window to take.
 var windowButtonsEnd = desktop.LeadingInset
 
-// IconButton lays a square icon inside a clickable with a pointer cursor.
 func IconButton(gtx layout.Context, click *widget.Clickable, size unit.Dp, draw func(gtx layout.Context, sizePx int)) layout.Dimensions {
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		sz := gtx.Dp(size)
@@ -983,10 +776,6 @@ func IconButton(gtx layout.Context, click *widget.Clickable, size unit.Dp, draw 
 	})
 }
 
-// UndoBar renders the transient bottom-centre undo affordance while a
-// delete's undo window is open. It is fully model-driven: the bar exists
-// exactly while model.Pending names a chat, and the reducer closes the
-// window (UndoDelete or the ConfirmDelete timer).
 func UndoBar(t themed, pending PendingDelete, undo *widget.Clickable) layout.Widget {
 	if pending.Name == "" {
 		return func(layout.Context) layout.Dimensions { return layout.Dimensions{} }
@@ -1033,9 +822,6 @@ func UndoBar(t themed, pending PendingDelete, undo *widget.Clickable) layout.Wid
 
 		pos := image.Pt((max.X-dims.Size.X)/2, max.Y-dims.Size.Y-gtx.Dp(UndoBarMargin))
 		defer op.Offset(pos).Push(gtx.Ops).Pop()
-		// A surface that appears and leaves is the window's own plane under
-		// the platform's shadow, and the platform draws no edge around one:
-		// the shadow is what says it floats.
 		bounds := image.Rectangle{Max: dims.Size}
 		radius := gtx.Dp(UndoBarRadius)
 		depth.Shadow(gtx, bounds, radius, t.col.FloatingShadow)
@@ -1045,22 +831,16 @@ func UndoBar(t themed, pending PendingDelete, undo *widget.Clickable) layout.Wid
 	}
 }
 
-// ChatRow renders a single chat entry in the sidebar with hover and
-// selection states, and rename/delete icons revealed while the row is
-// active. open is what a click on the row does: it hands the rail the keys
-// and opens the conversation; post is where the two marks' answers go.
-//
-// unemphasized picks which of the platform's two pills the row has: the
-// grey one while the rail does not hold the keyboard, the accent one while
-// it does. On the grey pill the row's own two marks keep the chrome's
-// ordinary label — the grey stands a few of 255 off the rail it is on, so
-// what reads on the rail reads on the pill.
+// open is what a click on the row does; post is where the two marks' answers
+// go. On the grey pill the row's marks keep the chrome's ordinary label: the
+// grey stands a few of 255 off the rail, so what reads on the rail reads on
+// the pill.
 func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, streaming bool, row, ren, del *gesture.Click, open func(gtx layout.Context), post func(gtx layout.Context, msg mvu.Message)) layout.Dimensions {
 	p := t.palette
 
-	// The row's marks sit over the row's own target, so both take the same
-	// press: a mark's click suppresses the row's, which is what keeps
-	// deleting a conversation from also opening it.
+	// The row's marks sit over the row's own target, so both take the same press;
+	// a mark's click suppresses the row's, which keeps deleting a conversation from
+	// also opening it.
 	iconClicked := false
 	for {
 		e, ok := del.Update(gtx.Source)
@@ -1098,16 +878,12 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 	}
 
 	displayName := strings.TrimSuffix(name, filepath.Ext(name))
-	// Title-case the first letter for a cleaner look.
 	if len(displayName) > 0 {
 		displayName = strings.ToUpper(displayName[:1]) + displayName[1:]
 	}
 
-	// The icons' input areas occlude the row's, so hovering an icon must
-	// still count as hovering the row (else the icons would flicker away).
-	// Hover reveals the row's icons and nothing else: a sidebar row does not
-	// tint under the pointer on this platform, which the reference captures
-	// measure.
+	// The icons' input areas occlude the row's, so hovering an icon must still
+	// count as hovering the row (else the icons would flicker away).
 	hovered := row.Hovered() || del.Hovered() || ren.Hovered()
 	textColor := p.Row
 	if selected {
@@ -1117,9 +893,6 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 		}
 	}
 
-	// The rail draws the platform's sidebar row, which patterns/sidebar
-	// measures at 32 dp — taller than a content list's row and not the
-	// same number.
 	gtx.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(sidebar.RowHeight)))
 	surface := p.Sidebar
 	if selected {
@@ -1131,12 +904,6 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 	gtx = typeset.WithFill(gtx, surface)
 	{
 		m := op.Record(gtx.Ops)
-		// The rail lists conversations, so its rows stand in the sidebar's
-		// own columns: the document mark at SymbolInset — a conversation is
-		// a file in this window's own folder, named by its own title — and
-		// the name at TitleInset. Nothing stands at the count's column: a
-		// conversation holds no count, and what is at the trailing end here
-		// is the row's own two controls.
 		symbolColor := p.RowSymbol
 		if selected {
 			symbolColor = textColor
@@ -1155,10 +922,6 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 						return dims
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						// The indicator takes room only while this chat has
-						// a completion in flight. While it draws, a long
-						// title is truncated before it. It keeps the gap the
-						// two controls keep between them.
 						if !streaming {
 							return layout.Dimensions{}
 						}
@@ -1167,10 +930,8 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 						return dims
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						// The slots are always reserved so revealing the
-						// icons never shifts the layout; the symbols and
-						// their pointer targets exist only while the row is
-						// active.
+						// The slots are always reserved so revealing the icons never shifts the
+						// layout.
 						iconSize := gtx.Dp(DeleteIconSize)
 						gap := gtx.Dp(6)
 						size := image.Pt(2*iconSize+gap, iconSize)
@@ -1193,10 +954,8 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 		)
 		foreground := m.Stop()
 
-		// The pane's chrome shows through a row at rest; the open
-		// conversation has the platform's sidebar pill, which
-		// patterns/sidebar draws — inset from the rail's edges and rounded —
-		// so this window paints no selection of its own.
+		// patterns/sidebar draws the open conversation's pill, so this window paints
+		// no selection of its own.
 		if selected {
 			sidebar.PaintSelection(gtx, dims.Size, t.col, unemphasized)
 		}
@@ -1207,10 +966,8 @@ func ChatRow(gtx layout.Context, t themed, name string, selected, unemphasized, 
 	}
 }
 
-// rowMark draws one of a row's trailing marks and registers its pointer
-// target over the box it fills. The target is a gesture and not a clickable
-// for the reason the row's own is: the rail is one focus target, and a
-// clickable here would stand a Tab stop inside it.
+// The target is a gesture and not a clickable: the rail is one focus target,
+// and a clickable here would put a Tab stop inside it.
 func rowMark(gtx layout.Context, click *gesture.Click, draw layout.Widget) layout.Dimensions {
 	dims := draw(gtx)
 	area := clip.Rect{Max: dims.Size}.Push(gtx.Ops)
@@ -1220,10 +977,8 @@ func rowMark(gtx layout.Context, click *gesture.Click, draw layout.Widget) layou
 	return dims
 }
 
-// drawChatSymbol paints a conversation row's symbol in the square the
-// sidebar's rows keep for one, at the column the platform draws it in. The
-// mark is the document: a conversation is one piece of content, the way a
-// note is.
+// The document mark: a conversation is one piece of content, the way a note
+// is.
 func drawChatSymbol(gtx layout.Context, t themed, fg color.NRGBA) {
 	mark := vgicons.Mark(vgicons.Document)
 	if mark == nil {
@@ -1237,22 +992,19 @@ func drawChatSymbol(gtx layout.Context, t themed, fg color.NRGBA) {
 	mark(gtx, box, fg)
 }
 
-// avatarMark is the assistant's avatar symbol. It is a symbol on the
-// content, so it is drawn in the transcript's text colour.
 func avatarMark(p Palette) (layout.Widget, error) {
 	return raster.Widget(ChatGPT, AvatarSize, AvatarSize, raster.WithColors(p.TurnText))
 }
 
 var ChatGPT = func() []byte {
-	// generate ivg data bytes on the fly for the logo.
 	enc := &encode.Encoder{}
-	// dlog := &ivg.DestinationLogger{Destination: enc}
 	dlog := enc
 	gen := &generate.Generator{Destination: dlog}
-	// Palette that can be referenced from CReg array, gets overidden with colors from by externally set palette.
+	// The CReg array references this palette; an externally set palette overrides
+	// its colours.
 	pal := ivg.DefaultPalette
-	pal[0] = color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff} // white
-	pal[1] = color.RGBA{A: 0xff}                            // black
+	pal[0] = color.RGBA{R: 0xff, G: 0xff, B: 0xff, A: 0xff}
+	pal[1] = color.RGBA{A: 0xff}
 	gen.Reset(ivg.ViewBox{MinX: 0, MinY: 0, MaxX: 2406, MaxY: 2406}, pal)
 	gen.SetCReg(0, true, ivg.PaletteIndexColor(0)) // CReg[0] => palette[0] (white) selected via adj 2
 	gen.SetCReg(0, true, ivg.PaletteIndexColor(1)) // CReg[1] => palette[1] (black) selected via adj 1
@@ -1266,7 +1018,6 @@ var ChatGPT = func() []byte {
 	return icon
 }()
 
-// ClampWidth limits the layout.Context's min and max width to low and high.
 // A min above the max is pulled down to it, and the current width is pulled
 // into the resulting range.
 func ClampWidth(gtx layout.Context, low, high unit.Dp) layout.Constraints {

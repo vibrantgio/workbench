@@ -13,13 +13,8 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// TestTheTranscriptsRowsReachTheTrailingEdgeWhereTheBarFades lays the
-// transcript out once per setting, narrower than the turns' band so that the
-// band runs from the row's inset to the row's inset, with more of the user's
-// turns than fit. Each turn's card is set against the band's trailing edge,
-// which is where the row ends less the turn's inset. At Always the bar has a
-// lane of its own and the cards end before it, a lane's width further in than
-// at When scrolling, where the bar lies over the rows' trailing edge.
+// The window is narrower than the turns' band, so the band runs from the row's
+// inset to the row's inset.
 func TestTheTranscriptsRowsReachTheTrailingEdgeWhereTheBarFades(t *testing.T) {
 	size := image.Pt(400, 320)
 	chat := make([]msgRow, 8)
