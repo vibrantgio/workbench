@@ -39,9 +39,9 @@ import (
 const (
 	Pad      unit.Dp = 20 // window margin
 	Gap      unit.Dp = 14 // between the title row and the first group
-	Radius   unit.Dp = 12 // the picture's mat, a swatch card, the code plate
-	Hairline unit.Dp = 1  // a resting outline
-	Ring     unit.Dp = 2  // the drag highlight
+	Radius   unit.Dp = 12
+	Hairline unit.Dp = 1 // a resting outline
+	Ring     unit.Dp = 2 // the drag highlight
 
 	// MEASURED: the plain title bar band that TextEdit's window buttons are
 	// centred in, `textedit-titlebar.png` in the stored reference.
@@ -230,11 +230,6 @@ func WindowTheme(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]) r
 	})
 }
 
-// The field stands in the theme colour group's box, so its fill is the box's:
-// the platform draws a field as a hairline around the surface beneath it, as
-// the save dialog's field measures in both appearances (`save-dialog-light.png`
-// and `save-dialog-dark.png`). Left unsaid, the field would fill with
-// TextBackground, which is not the plane this one stands on.
 func HexField(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]) rx.Observable[layout.Widget] {
 	return hexField(th, modelObs, nil)
 }

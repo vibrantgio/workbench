@@ -61,7 +61,7 @@ type Palette struct {
 	Hover            stdcolor.NRGBA // a row or a card under the pointer
 	Accent           stdcolor.NRGBA // the theme colour in force
 	AccentForeground stdcolor.NRGBA // what reads on the selection
-	Selection        stdcolor.NRGBA // the chosen row's or card's fill
+	Selection        stdcolor.NRGBA // the chosen row's fill
 	ChosenRing       stdcolor.NRGBA // the ring round the chosen swatch
 	Problem          stdcolor.NRGBA // a drop that produced nothing
 }

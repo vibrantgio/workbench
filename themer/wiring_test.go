@@ -132,9 +132,6 @@ func fieldFill(t *testing.T, live tokens.PlatformColors, m Model) stdcolor.RGBA 
 	return img.RGBAAt(fieldSize.X-14, fieldSize.Y/2)
 }
 
-// The interior is the group box's fill and not the text background: the field
-// stands in the theme colour group's box, and the platform fills a field with
-// the surface it stands on inside its edge.
 func TestTheColourFieldIsDrawnInTheAppearanceTheSwitchIsOn(t *testing.T) {
 	for _, c := range []struct {
 		name   string
