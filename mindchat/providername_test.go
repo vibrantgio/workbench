@@ -8,14 +8,13 @@ import (
 	"image"
 	"testing"
 
+	"github.com/vibrantgio/patterns/settings"
+
 	"gioui.org/io/event"
 	gioinput "gioui.org/io/input"
-	"gioui.org/io/key"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/unit"
-
-	"github.com/vibrantgio/components/golden"
 )
 
 func editName(m Model, text string) Model {
@@ -25,7 +24,7 @@ func editName(m Model, text string) Model {
 
 func openedOnOpenAI(t *testing.T) Model {
 	t.Helper()
-	m, _ := Update(demoModel(), OpenSettings{})
+	m, _ := Update(demoModel(), settings.Message{})
 	if p, _ := m.SelectedProvider(); p.Name != "OpenAI" {
 		t.Fatalf("the settings opened on %q, want OpenAI", p.Name)
 	}
@@ -61,9 +60,6 @@ func TestAnEmptyProviderNameDoesNotApplyAndShowsNoReason(t *testing.T) {
 		if m.Settings.WriteGen != gen {
 			t.Errorf("%q started a write of the file", text)
 		}
-		if settingsBodyHeight(m.Settings) != SettingsBodyHeight {
-			t.Errorf("%q gave the Name row a sentence", text)
-		}
 		checkFile(t, m)
 	}
 }
@@ -81,9 +77,6 @@ func TestTheNameOfAnotherProviderDoesNotApplyAndShowsTheReason(t *testing.T) {
 		if m.DefaultProvider != "OpenAI" {
 			t.Errorf("%q moved the default provider to %q", text, m.DefaultProvider)
 		}
-		if settingsBodyHeight(m.Settings) != SettingsBodyHeight+SettingsCaptionRow {
-			t.Errorf("%q gave the Name row no sentence", text)
-		}
 		checkFile(t, m)
 	}
 }
@@ -92,7 +85,7 @@ func TestTheEndOfTheEditPutsBackTheLastName(t *testing.T) {
 	ends := map[string]func(Model) Model{
 		"keyboard leaves":  func(m Model) Model { m, _ = Update(m, EndNameEdit{}); return m },
 		"another provider": func(m Model) Model { m, _ = Update(m, SelectProvider{Index: 1}); return m },
-		"dialog closes":    func(m Model) Model { m, _ = Update(m, CloseSettings{}); return m },
+		"window opens":     func(m Model) Model { m, _ = Update(m, settings.Message{}); return m },
 	}
 	for name, end := range ends {
 		for _, text := range []string{"", "xAI"} {
@@ -102,7 +95,7 @@ func TestTheEndOfTheEditPutsBackTheLastName(t *testing.T) {
 			if m.Settings.NameHeld != NameApplied {
 				t.Errorf("%s with %q: the field still holds a text that did not apply", name, text)
 			}
-			if m.Settings.Open && epochs == [2]int{m.Settings.Epoch, m.Settings.NameEpoch} {
+			if epochs == [2]int{m.Settings.Epoch, m.Settings.NameEpoch} {
 				t.Errorf("%s with %q: the Name field is not seeded again with the last name", name, text)
 			}
 			if m.Providers[0].Name != "OpenAI" {
@@ -129,9 +122,6 @@ func TestANameThatAppliesAgainRemovesTheBadge(t *testing.T) {
 	}
 	if p, _ := m.SelectedProvider(); p.Name != "xAI 2" {
 		t.Errorf("the provider is named %q, want xAI 2", p.Name)
-	}
-	if settingsBodyHeight(m.Settings) != SettingsBodyHeight {
-		t.Error("the Name row keeps its sentence")
 	}
 
 	// A change of case of the provider's own name is no other provider's.
@@ -182,8 +172,7 @@ func TestTheFileNeverHoldsAnEmptyNameOrANameTwice(t *testing.T) {
 		EditProvider{Field: FieldName, Text: "x"},
 		EditProvider{Field: FieldName, Text: "xA"},
 		EditProvider{Field: FieldName, Text: "xAI"},
-		CloseSettings{},
-		OpenSettings{},
+		settings.Message{},
 		AddProvider{},
 		EditProvider{Field: FieldName, Text: "OPENAI"},
 		EditProvider{Field: FieldName, Text: ""},
@@ -221,30 +210,5 @@ func typedInto(w layout.Widget, size image.Point, events ...event.Event) layout.
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Source = r.Source()
 		return w(gtx)
-	}
-}
-
-// TestTheNameTakenGolden records the dialog while its Name field holds the
-// name of another provider: the Error badge beside the field and the
-// sentence under the row.
-func TestTheNameTakenGolden(t *testing.T) {
-	saved := windowButtonsEnd
-	defer func() { windowButtonsEnd = saved }()
-	windowButtonsEnd = func() unit.Dp { return buttonsEndDp }
-
-	m := settingsWithKey("")
-	m = editName(m, "xAI")
-	if m.Settings.NameHeld != NameTaken {
-		t.Fatalf("held as %d, want NameTaken", m.Settings.NameHeld)
-	}
-	for _, tc := range schemes {
-		name := "window-settings-name-taken-" + tc.name
-		t.Run(name, func(t *testing.T) {
-			w := typedInto(withWindowControls(frame(t, tc.c, m)), windowSize,
-				key.EditEvent{Range: key.Range{Start: 0, End: len("OpenAI")}, Text: "xAI"},
-				key.SelectionEvent{Start: len("xAI"), End: len("xAI")},
-			)
-			golden.Render(t, name, windowSize, w)
-		})
 	}
 }

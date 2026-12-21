@@ -122,7 +122,7 @@ type Provider struct {
 
 type Config struct {
 	LastChat string
-	// Providers is the API endpoint catalogue the settings dialog edits;
+	// Providers is the API endpoint catalogue the Settings window edits;
 	// DefaultProvider/DefaultModel name the model new prompts use unless
 	// the chat carries its own override.
 	Providers       []Provider
@@ -176,14 +176,6 @@ type CloseRename struct{}
 type RenameChat struct {
 	To string
 }
-
-// OpenSettings opens the settings dialog and fetches each keyed provider's
-// models, so that the pickers show a fresh list.
-type OpenSettings struct{}
-
-// CloseSettings closes the settings dialog. Every change has applied
-// already, so closing keeps it.
-type CloseSettings struct{}
 
 type AddProvider struct{}
 

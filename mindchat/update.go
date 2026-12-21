@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/vibrantgio/patterns/settings"
+
 	"github.com/vibrantgio/mvu"
 )
 
@@ -30,6 +32,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		}
 		model.DefaultProvider = message.DefaultProvider
 		model.DefaultModel = message.DefaultModel
+		model.Settings.Selected = max(slices.IndexFunc(model.Providers, func(p Provider) bool { return p.Name == model.DefaultProvider }), 0)
 		// First run (or a config predating providers): seed the catalogue
 		// from the OPENAI_API_KEY environment so existing setups keep
 		// working; it persists on the next config save.
@@ -368,23 +371,15 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		model.SidebarHidden = !model.SidebarHidden
 		return model, mvu.DoNothing()
 
-	case OpenSettings:
-		selected := 0
-		for i, p := range model.Providers {
-			if p.Name == model.DefaultProvider {
-				selected = i
-			}
-		}
-		// The generations carry over, so that a timer from an earlier
-		// opening never matches a later edit.
-		model.Settings = SettingsState{
-			Open:      true,
-			Epoch:     model.Settings.Epoch + 1,
-			Selected:  selected,
-			NameEpoch: model.Settings.NameEpoch,
-			EditGen:   model.Settings.EditGen,
-			WriteGen:  model.Settings.WriteGen,
-			Errors:    map[string]string{},
+	case settings.Message:
+		// The window shows each key's check, so each window that opens or
+		// comes to the front checks the keys again. A name that did not
+		// apply leaves the Name field here, because the window that closed
+		// drew no frame after the field lost the keyboard.
+		model.Settings.Errors = map[string]string{}
+		if model.Settings.NameHeld != NameApplied {
+			model.Settings.NameHeld = NameApplied
+			model.Settings.NameEpoch++
 		}
 		var commands []mvu.Command
 		for _, p := range model.Providers {
@@ -394,19 +389,8 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		}
 		return model, mvu.DoConcurrent(commands...)
 
-	case CloseSettings:
-		if !model.Settings.Open {
-			return model, mvu.DoNothing()
-		}
-		model.Settings.Open = false
-		model.Settings.NameHeld = NameApplied
-		// A write that waits for the typing to stop would come after the
-		// user has left; this write takes its place.
-		model.Settings.WriteGen++
-		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
-
 	case SelectProvider:
-		if !model.Settings.Open || message.Index < 0 || message.Index >= len(model.Providers) || message.Index == model.Settings.Selected {
+		if message.Index < 0 || message.Index >= len(model.Providers) || message.Index == model.Settings.Selected {
 			return model, mvu.DoNothing()
 		}
 		model.Settings.Selected = message.Index
@@ -417,7 +401,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	case ApplyTemplate:
 		s := model.Settings
 		p, ok := model.SelectedProvider()
-		if !s.Open || !ok || message.Index < 0 || message.Index >= len(ProviderTemplates) {
+		if !ok || message.Index < 0 || message.Index >= len(ProviderTemplates) {
 			return model, mvu.DoNothing()
 		}
 		tpl := ProviderTemplates[message.Index]
@@ -443,9 +427,6 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		return model, mvu.DoConcurrent(commands...)
 
 	case AddProvider:
-		if !model.Settings.Open {
-			return model, mvu.DoNothing()
-		}
 		model.Providers = append(slices.Clone(model.Providers), Provider{Name: FreshProviderName(model.Providers)})
 		model.Settings.Selected = len(model.Providers) - 1
 		model.Settings.Epoch++
@@ -455,7 +436,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	case RemoveProvider:
 		s := model.Settings
 		removed, ok := model.SelectedProvider()
-		if !s.Open || !ok {
+		if !ok {
 			return model, mvu.DoNothing()
 		}
 		model.Providers = slices.Delete(slices.Clone(model.Providers), s.Selected, s.Selected+1)
@@ -477,7 +458,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	case EditProvider:
 		s := model.Settings
 		p, ok := model.SelectedProvider()
-		if !s.Open || !ok {
+		if !ok {
 			return model, mvu.DoNothing()
 		}
 		var commands []mvu.Command
@@ -548,7 +529,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	case ToggleWebSearch:
 		s := model.Settings
 		p, ok := model.SelectedProvider()
-		if !s.Open || !ok {
+		if !ok {
 			return model, mvu.DoNothing()
 		}
 		p.WebSearch = !p.WebSearch
@@ -556,16 +537,13 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case SetDefaultModel:
-		if !model.Settings.Open {
-			return model, mvu.DoNothing()
-		}
 		model.DefaultProvider = message.Provider
 		model.DefaultModel = message.Model
 		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case RefreshModels:
 		p, ok := model.SelectedProvider()
-		if !model.Settings.Open || !ok || p.APIKey == "" {
+		if !ok || p.APIKey == "" {
 			return model, mvu.DoNothing()
 		}
 		model.Settings = clearKeyCheck(model.Settings, p.Name)
@@ -584,8 +562,11 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 				command = SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 			}
 		}
-		if model.Settings.Open && slices.ContainsFunc(model.Providers, func(p Provider) bool { return p.Name == message.Provider }) {
+		if slices.ContainsFunc(model.Providers, func(p Provider) bool { return p.Name == message.Provider }) {
 			errors := maps.Clone(model.Settings.Errors)
+			if errors == nil {
+				errors = map[string]string{}
+			}
 			errors[message.Provider] = message.Err
 			model.Settings.Errors = errors
 		}

@@ -1,22 +1,9 @@
-// settings.go owns the settings dialog the application menu's Settings… and
-// its Cmd-comma open, which is where this platform keeps it: the provider
-// catalogue editor (the providers well with +/− beside a form of Name, Base
-// URL and API key rows, where the key is auto-checked by a debounced /models
-// fetch and its verdict shown beside the field) and the GLOBAL default-model
-// row at the form's foot, whose upward-dropping picker field offers every
-// provider's models. Every row carries its label beside it in one
-// right-aligned column, as the platform's own save sheet lays its rows out.
-// It follows the rename-dialog recipe (patterns/dialog + epoch-rebuilt
-// uncontrolled components fields + cell hand-offs into the dialog's static
-// slots). Each edit applies to the model when the user makes it, so the
-// dialog is a dismissible one with no Save and no Cancel.
 package main
 
 import (
 	"fmt"
 	"image"
 	"image/color"
-	"strconv"
 	"strings"
 
 	"golang.org/x/exp/shiny/materialdesign/icons"
@@ -48,7 +35,7 @@ import (
 	raster "github.com/vibrantgio/ivg/raster/gio"
 	"github.com/vibrantgio/mvu"
 	"github.com/vibrantgio/mvu/desktop"
-	"github.com/vibrantgio/patterns/dialog"
+	"github.com/vibrantgio/patterns/settings"
 	"github.com/vibrantgio/patterns/shell"
 	"github.com/vibrantgio/textdraw"
 	"github.com/vibrantgio/theme/theme"
@@ -56,34 +43,27 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// settingsThemed pairs one theme emission's palette with the icons
-// the dialog body draws (prebuilt per emission, like view.go's themed), plus
-// the theme's Typography and its cached shaper for the body's own text.
+// settingsThemed is one value of the Settings window's theme with the icons
+// built in its colours, because a rasterisation built with a colour cannot
+// take another.
 type settingsThemed struct {
 	palette Palette
-	// colors is the platform's own set, kept beside the palette because the
-	// shared controls the body reaches for — the segmented control — are
-	// handed the platform's names rather than this app's derivations.
+	// The segmented control takes the platform's colour names, not this
+	// application's palette.
 	colors tokens.PlatformColors
 	bar    scrollbar.Style
 	typ    tokens.Typography
 	shaper *text.Shaper
-	// add and remove are the design system's own marks rather than
-	// prebuilt rasterisations: the bordered pair they stand in colours its
-	// own mark from the fill each segment ends up at, and a rasterisation
-	// built with a colour cannot take another.
+	// The bordered pair colours its marks from the fill of each segment, so
+	// the marks are painters and not rasterisations.
 	add     marks.Painter
 	remove  marks.Painter
 	refresh layout.Widget
 	boxOn   layout.Widget
 	boxOff  layout.Widget
 
-	// The key-check verdict, as the two symbol badges it is: a disc in the
-	// system colour the status names, with the sign centred in it. Both are
-	// the badge's own, resolved against the plane it stands on.
-	// badgeStyle is the type role behind them, kept so the row can reserve
-	// the badge's box while there is no verdict to draw — a disc measures
-	// the same box the bare sign does, so the row holds either unmoved.
+	// badgeStyle sizes the badge's box while no verdict is in it, so the
+	// key row does not move when a check completes.
 	badgeStyle tokens.TextStyle
 	verdictOK  layout.Widget
 	verdictBad layout.Widget
@@ -98,56 +78,29 @@ type settingsTarget struct {
 	hasProvider      bool
 }
 
-// settingsFields carries the three live field layout.Widgets of one epoch.
+// settingsFields holds the three text fields of one epoch.
 type settingsFields struct {
 	name, url, key layout.Widget
 }
 
-func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], dialogArb *dialog.Arbiter, bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
-	openObs := rx.Map(modelObs, func(m Model) bool { return m.Settings.Open }).
-		Pipe(rx.DistinctUntilChanged(func(a, b bool) bool { return a == b }))
-
-	targetObs := rx.Map(modelObs, func(m Model) settingsTarget {
-		t := settingsTarget{epoch: m.Settings.Epoch, nameEpoch: m.Settings.NameEpoch}
-		if p, ok := m.SelectedProvider(); ok {
-			t.name, t.url, t.key, t.hasProvider = p.Name, p.BaseURL, p.APIKey, true
-		}
-		return t
-	})
-
-	// The fields' focus tags, in Tab order, for the dialog's focus cycle.
-	var nameTag, urlTag, keyTag atomic.Value
-
-	field := func(seed, placeholder, description string, mask rune, f ProviderField, tag *atomic.Value) rx.Observable[layout.Widget] {
-		return input.TextField(th, input.TextFieldProps{
-			Placeholder: placeholder,
-			Description: description,
-			Seed:        seed,
-			Mask:        mask,
-			FocusTag:    func(t event.Tag) { tag.Store(t) },
-			OnChange: func(gtx layout.Context, text string) {
-				mvu.MessageOp{Message: EditProvider{Field: f, Text: text}}.Add(gtx.Ops)
-			},
-		})
+// SettingsGroups returns the application's groups of the Settings window, in
+// their order. models must give its latest model to each new subscriber,
+// because each window that the Settings item opens subscribes again.
+func SettingsGroups(models rx.Observable[Model], bars desktop.ScrollBarSetting) []settings.Group {
+	return []settings.Group{
+		{Title: "Providers", Content: func(th rx.Observable[theme.Theme]) rx.Observable[layout.Widget] {
+			return providersContent(th, models, bars)
+		}},
+		{Title: "Default Model", Content: func(th rx.Observable[theme.Theme]) rx.Observable[layout.Widget] {
+			return defaultModelContent(th, models, bars)
+		}},
 	}
-	nameObs := rx.SwitchMap(targetObs.Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool {
-		return a.epoch == b.epoch && a.nameEpoch == b.nameEpoch
-	})), func(t settingsTarget) rx.Observable[layout.Widget] {
-		return field(t.name, "Name", "provider name", 0, FieldName, &nameTag)
-	})
-	urlKeyObs := rx.SwitchMap(targetObs.Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool {
-		return a.epoch == b.epoch
-	})), func(t settingsTarget) rx.Observable[rx.Tuple2[layout.Widget, layout.Widget]] {
-		return rx.CombineLatest2(
-			field(t.url, "https://api.openai.com/v1", "provider base URL", 0, FieldBaseURL, &urlTag),
-			field(t.key, "API key", "provider API key", '•', FieldAPIKey, &keyTag),
-		)
-	})
-	fieldsObs := rx.Map(rx.CombineLatest2(nameObs, urlKeyObs), func(next rx.Tuple2[layout.Widget, rx.Tuple2[layout.Widget, layout.Widget]]) settingsFields {
-		return settingsFields{name: next.First, url: next.Second.First, key: next.Second.Second}
-	})
+}
 
-	themedObs := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[settingsThemed] {
+// settingsThemedOf builds the icons and the badges from th, which is the
+// Settings window's theme: its shaper is the window's own.
+func settingsThemedOf(th rx.Observable[theme.Theme], bars desktop.ScrollBarSetting) rx.Observable[settingsThemed] {
+	return rx.SwitchMap(th, func(t theme.Theme) rx.Observable[settingsThemed] {
 		return rx.Map(rx.CombineLatest2(t.Platform, t.Typography), func(ct rx.Tuple2[tokens.PlatformColors, tokens.Typography]) settingsThemed {
 			c, typ := ct.First, ct.Second
 			p := PaletteFrom(c)
@@ -160,10 +113,6 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 			}
 			style := badge.Style(typ, tokens.Comfortable)
 			verdict := func(g badge.Symbol, status badge.Status) layout.Widget {
-				// A symbol badge — no title — standing as a disc: the system
-				// colour the status names fills a circle the line box across,
-				// with the sign centred in it. The dialog stands on the
-				// window's own plane, which is the badge's zero Surface.
 				return badge.Render(typ.Shaper(), "", g, status, c, tokens.Spacing,
 					tokens.Radius, style, badge.RenderState{Disc: true})
 			}
@@ -184,29 +133,151 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 			}
 		})
 	})
+}
 
-	// Interaction state at construction scope (subscribed once): the
-	// provider rows', template chips' and chrome buttons' clickables, and the
-	// provider list's scroll position.
-	provClicks := map[int]*widget.Clickable{}
-	tplClicks := make([]*widget.Clickable, len(ProviderTemplates))
-	for i := range tplClicks {
-		tplClicks[i] = new(widget.Clickable)
+// providersState is the interaction state of one Providers group. Each
+// window makes its own, and only that window's goroutine uses it.
+type providersState struct {
+	provClicks                     map[int]*widget.Clickable
+	tplClicks                      []*widget.Clickable
+	add, remove, refresh, webClick widget.Clickable
+	rows                           *list.State
+	name                           *nameFocusWatch
+}
+
+// providersContent is the Providers group: the list of providers above the
+// fields of the selected provider.
+func providersContent(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
+	targetObs := rx.Map(modelObs, func(m Model) settingsTarget {
+		t := settingsTarget{epoch: m.Settings.Epoch, nameEpoch: m.Settings.NameEpoch}
+		if p, ok := m.SelectedProvider(); ok {
+			t.name, t.url, t.key, t.hasProvider = p.Name, p.BaseURL, p.APIKey, true
+		}
+		return t
+	})
+
+	var nameTag atomic.Value
+	field := func(seed, placeholder, description string, mask rune, f ProviderField, focusTag func(event.Tag)) rx.Observable[layout.Widget] {
+		return input.TextField(th, input.TextFieldProps{
+			Placeholder: placeholder,
+			Description: description,
+			Seed:        seed,
+			Mask:        mask,
+			FocusTag:    focusTag,
+			OnChange: func(gtx layout.Context, text string) {
+				mvu.MessageOp{Message: EditProvider{Field: f, Text: text}}.Add(gtx.Ops)
+			},
+		})
 	}
-	var addClick, removeClick, refreshClick, webClick widget.Clickable
-	provList := list.NewState()
-	nameWatch := &nameFocusWatch{tag: &nameTag}
+	nameObs := rx.SwitchMap(targetObs.Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool {
+		return a.epoch == b.epoch && a.nameEpoch == b.nameEpoch
+	})), func(t settingsTarget) rx.Observable[layout.Widget] {
+		return field(t.name, "Name", "provider name", 0, FieldName, func(tag event.Tag) { nameTag.Store(tag) })
+	})
+	urlKeyObs := rx.SwitchMap(targetObs.Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool {
+		return a.epoch == b.epoch
+	})), func(t settingsTarget) rx.Observable[rx.Tuple2[layout.Widget, layout.Widget]] {
+		return rx.CombineLatest2(
+			field(t.url, "https://api.openai.com/v1", "provider base URL", 0, FieldBaseURL, nil),
+			field(t.key, "API key", "provider API key", '•', FieldAPIKey, nil),
+		)
+	})
+	fieldsObs := rx.Map(rx.CombineLatest2(nameObs, urlKeyObs), func(next rx.Tuple2[layout.Widget, rx.Tuple2[layout.Widget, layout.Widget]]) settingsFields {
+		return settingsFields{name: next.First, url: next.Second.First, key: next.Second.Second}
+	})
 
-	// The global default-model picker is the form variant — a
-	// components/picker field, the same control the Name and BaseURL fields
-	// beside it are. It prefers to drop UPWARD because the field is the
-	// dialog's last row: the action row stands below the trigger.
-	//
-	// The field takes its props once per subscription and keeps its own open
-	// state, so the subscription is keyed: on the option list and the pick, so
-	// a fetch that lands while the dialog stands is offered, and on the
-	// dialog's epoch, so a settings dialog that opens again opens closed.
-	defaultPickerObs := rx.SwitchMap(
+	st := &providersState{
+		provClicks: map[int]*widget.Clickable{},
+		tplClicks:  make([]*widget.Clickable, len(ProviderTemplates)),
+		rows:       list.NewState(),
+		name:       &nameFocusWatch{tag: &nameTag},
+	}
+	for i := range st.tplClicks {
+		st.tplClicks[i] = new(widget.Clickable)
+	}
+	return rx.Map(rx.CombineLatest3(settingsThemedOf(th, bars), modelObs, fieldsObs), func(next rx.Tuple3[settingsThemed, Model, settingsFields]) layout.Widget {
+		t, m, f := next.First, next.Second, next.Third
+		return func(gtx layout.Context) layout.Dimensions {
+			return providersGroup(gtx, t, m, f, st)
+		}
+	})
+}
+
+// providersGroup lays out the list of providers and the form under it. It is
+// SettingsProvidersHeight tall in every state, so the Settings window keeps
+// one height while the user types.
+func providersGroup(gtx layout.Context, t settingsThemed, m Model, f settingsFields, st *providersState) layout.Dimensions {
+	s := m.Settings
+	selected, hasProvider := m.SelectedProvider()
+	for i := range m.Providers {
+		if _, ok := st.provClicks[i]; !ok {
+			st.provClicks[i] = new(widget.Clickable)
+		}
+	}
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsProvidersHeight))
+	gtx.Constraints = layout.Exact(size)
+	cols := formColumns(gtx, t)
+	rowGap := layout.Rigid(layout.Spacer{Height: SettingsRowGap}.Layout)
+	fieldSlot := func(w layout.Widget) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			cg := gtx
+			cg.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsFieldHeight)))
+			w(cg)
+			return layout.Dimensions{Size: cg.Constraints.Max}
+		}
+	}
+
+	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints = layout.Exact(image.Pt(size.X, gtx.Dp(SettingsWellHeight)))
+			return providerColumn(gtx, t, m, st.provClicks, &st.add, &st.remove, st.rows)
+		}),
+		layout.Rigid(layout.Spacer{Height: SettingsWellGap}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if !hasProvider {
+				// The list says that it is empty, so the form's room stays
+				// blank and the window keeps its height.
+				return layout.Dimensions{Size: image.Pt(size.X, gtx.Dp(SettingsFormHeight))}
+			}
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(formRow(t, cols, "", SettingsSegmentsHeight, func(gtx layout.Context) layout.Dimensions {
+					return providerSegments(gtx, t, selected, st.tplClicks)
+				})),
+				rowGap,
+				layout.Rigid(formRow(t, cols, "Name:", SettingsFieldHeight, func(gtx layout.Context) layout.Dimensions {
+					return nameRow(gtx, t, s.NameHeld, fieldSlot(f.name), st.name)
+				})),
+				layout.Rigid(formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
+					if s.NameHeld != NameTaken {
+						return layout.Dimensions{Size: gtx.Constraints.Max}
+					}
+					return captionLine(gtx, t, NameTakenText, t.palette.Error)
+				})),
+				rowGap,
+				layout.Rigid(formRow(t, cols, "Base URL:", SettingsFieldHeight, fieldSlot(f.url))),
+				rowGap,
+				layout.Rigid(formRow(t, cols, "API key:", SettingsFieldHeight, func(gtx layout.Context) layout.Dimensions {
+					return keyRow(gtx, t, s, selected, fieldSlot(f.key), &st.refresh)
+				})),
+				layout.Rigid(formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
+					return statusLine(gtx, t, s, selected)
+				})),
+				layout.Rigid(formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
+					return webSearchRow(gtx, t, selected.WebSearch, &st.webClick)
+				})),
+			)
+		}),
+	)
+	return layout.Dimensions{Size: size}
+}
+
+// defaultModelContent is the Default Model group: one form row with the
+// picker of the default model.
+func defaultModelContent(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
+	// The field keeps its own open state for each subscription, so a value
+	// of the model that changes neither the options nor the pick must not
+	// build a new field under the pointer.
+	pickerObs := rx.SwitchMap(
 		rx.Map(modelObs, defaultPickerKeyOf).Pipe(rx.DistinctUntilChanged(func(a, b defaultPickerKey) bool { return a.id == b.id })),
 		func(k defaultPickerKey) rx.Observable[layout.Widget] {
 			entries := k.entries
@@ -214,224 +285,40 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 				Description: "Default model",
 				Options:     titlesOf(entries),
 				Selected:    k.selected,
-				Drop:        picker.DropUp,
-				// A real provider catalogue is forty to sixty rows, and what
-				// bounds the menu is the window's available room rather than
-				// a number this app picks: the picker caps the plane to what
-				// the side it drops on leaves and scrolls the rows inside it.
+				// The field is the window's last row.
+				Drop: picker.DropUp,
+				// A catalogue holds forty to sixty models, so the window
+				// and not a number of this application bounds the menu.
 				AvailableRoom: attachment.AvailableRoom,
-				// The menu the field drops scrolls inside that room, and
-				// its bar follows the reader's "Show scroll bars" setting
-				// as the dialog's own column does.
-				Scrollbar: scrollBarsSpent(bars),
-				// The two things a trigger with no value can be saying.
-				Placeholder: "Choose model…",
-				NoOptions:   "No models",
-				Disabled:    rx.Of(len(entries) == 0),
+				Scrollbar:     scrollBarsSpent(bars),
+				Placeholder:   "Choose model…",
+				NoOptions:     "No models",
+				Disabled:      rx.Of(len(entries) == 0),
 				OnSelect: func(gtx layout.Context, i int) {
 					e := entries[i]
 					mvu.MessageOp{Message: SetDefaultModel{Provider: e.provider, Model: e.model}}.Add(gtx.Ops)
 				},
 			})
 		})
-
-	var fieldCells struct{ name, url, key atomic.Value }
-	type sizedBody struct {
-		w layout.Widget
-		h unit.Dp
-	}
-	bodyObs := rx.Map(rx.CombineLatest3(themedObs, modelObs, defaultPickerObs), func(next rx.Tuple3[settingsThemed, Model, layout.Widget]) sizedBody {
-		t, m, defaultPicker := next.First, next.Second, next.Third
-		return sizedBody{h: settingsBodyHeight(m.Settings), w: settingsBody(t, m, defaultPicker,
-			provClicks, tplClicks, &addClick, &removeClick, &refreshClick, &webClick,
-			provList, nameWatch, &fieldCells.name, &fieldCells.url, &fieldCells.key)}
-	})
-
-	closeSettings := func(gtx layout.Context) {
-		mvu.MessageOp{Message: CloseSettings{}}.Add(gtx.Ops)
-	}
-
-	// The dialog's body is a static slot; the live streams reach it through
-	// cells (the observable-over-static-slot hand-off).
-	var bodyCell atomic.Value
-	slot := func(cell *atomic.Value) layout.Widget {
+	return rx.Map(rx.CombineLatest2(settingsThemedOf(th, bars), pickerObs), func(next rx.Tuple2[settingsThemed, layout.Widget]) layout.Widget {
+		t, field := next.First, next.Second
 		return func(gtx layout.Context) layout.Dimensions {
-			if w, ok := cell.Load().(layout.Widget); ok && w != nil {
-				return w(gtx)
-			}
-			return layout.Dimensions{Size: gtx.Constraints.Max}
+			size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SelectRowHeight))
+			gtx.Constraints = layout.Exact(size)
+			cols := formColumns(gtx, t)
+			formRow(t, cols, "Default model:", SelectRowHeight, blankRow)(gtx)
+			// The picker is drawn after the row, because the menu that it
+			// drops floats over the window. The menu is placed against the
+			// window's edges, so the field takes the available room at its
+			// own offset.
+			at := image.Pt(cols.label+cols.gap, 0)
+			defer op.Offset(at).Push(gtx.Ops).Pop()
+			fg := attachment.AvailableRoomAt(gtx, at)
+			fg.Constraints = layout.Exact(image.Pt(max(size.X-at.X, 0), size.Y))
+			field(fg)
+			return layout.Dimensions{Size: size}
 		}
-	}
-	var bodyHeight atomic.Value
-	body := func(gtx layout.Context) layout.Dimensions {
-		h, _ := bodyHeight.Load().(unit.Dp)
-		cg := gtx
-		cg.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(h)))
-		slot(&bodyCell)(cg)
-		return layout.Dimensions{Size: cg.Constraints.Max}
-	}
-	dialogObs := dialog.Dialog(th, dialog.Props{
-		Open:    openObs,
-		Title:   "Settings",
-		Body:    body,
-		Arbiter: dialogArb,
-		OnClose: closeSettings,
-		// The provider fields are the body's own focusables, in the order it
-		// lays them out, so the dialog opens with the keyboard on the first
-		// of them — the Name field. Their tags are dynamic: each epoch
-		// rebuilds the fields (new editors, new tags).
-		DynamicFocusTags: func() []event.Tag {
-			var tags []event.Tag
-			for _, cell := range []*atomic.Value{&nameTag, &urlTag, &keyTag} {
-				if tag, ok := cell.Load().(event.Tag); ok && tag != nil {
-					tags = append(tags, tag)
-				}
-			}
-			return tags
-		},
 	})
-
-	// Fold the live body and field streams onto the dialog stream so
-	// their emissions repaint it.
-	return rx.Map(rx.CombineLatest3(dialogObs, fieldsObs, bodyObs),
-		func(next rx.Tuple3[layout.Widget, settingsFields, sizedBody]) layout.Widget {
-			fieldCells.name.Store(next.Second.name)
-			fieldCells.url.Store(next.Second.url)
-			fieldCells.key.Store(next.Second.key)
-			bodyCell.Store(next.Third.w)
-			bodyHeight.Store(next.Third.h)
-			return next.First
-		})
-}
-
-// settingsBody lays the dialog body for one (theme, settings) emission: the
-// provider column (its own shaded pane: list + add/remove) beside the
-// selected provider's pane — the template bar, the Name/BaseURL fields,
-// the API-key row (field + check verdict + refresh) and a status line
-// spelling the check out — with the GLOBAL default-model row spanning the
-// bottom under both. The default-model picker is drawn LAST, over the body,
-// at the trailing edge of that row.
-func settingsBody(t settingsThemed, m Model, defaultPicker layout.Widget,
-	provClicks map[int]*widget.Clickable, tplClicks []*widget.Clickable,
-	addClick, removeClick, refreshClick, webClick *widget.Clickable,
-	provList *list.State, nameWatch *nameFocusWatch,
-	nameCell, urlCell, keyCell *atomic.Value,
-) layout.Widget {
-	s := m.Settings
-	selected, hasProvider := m.SelectedProvider()
-	for i := range m.Providers {
-		if _, ok := provClicks[i]; !ok {
-			provClicks[i] = new(widget.Clickable)
-		}
-	}
-
-	fieldSlot := func(cell *atomic.Value) layout.Widget {
-		return func(gtx layout.Context) layout.Dimensions {
-			cg := gtx
-			cg.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsFieldHeight)))
-			if w, ok := cell.Load().(layout.Widget); ok && w != nil {
-				w(cg)
-			}
-			return layout.Dimensions{Size: cg.Constraints.Max}
-		}
-	}
-
-	return func(gtx layout.Context) layout.Dimensions {
-		size := gtx.Constraints.Max
-		gtx.Constraints = layout.Exact(size)
-		cols := formColumns(gtx, t)
-		wellW := gtx.Dp(SettingsListWidth)
-		wellGap := gtx.Dp(SettingsWellGap)
-		pickerRow := gtx.Dp(SelectRowHeight)
-		rowGap := layout.Rigid(layout.Spacer{Height: SettingsRowGap}.Layout)
-
-		layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints = layout.Exact(image.Pt(wellW, gtx.Constraints.Max.Y))
-				return providerColumn(gtx, t, m, provClicks, addClick, removeClick, provList)
-			}),
-			layout.Rigid(layout.Spacer{Width: SettingsWellGap}.Layout),
-			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-				if !hasProvider {
-					// Nothing is selected because the catalogue is empty, and
-					// what the catalogue is missing is said in the well beside
-					// this side, where the rows would stand. So the form side
-					// says nothing of its own and keeps only the row the
-					// default-model picker is drawn over.
-					return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-						layout.Flexed(1, blankRow),
-						layout.Rigid(formRow(t, cols, "Default model:", SelectRowHeight, blankRow)),
-					)
-				}
-				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-					// The templates stand on the fields' column, as every
-					// other row of this form does: the sheet lays one column
-					// of labels against one column of controls, and a
-					// segmented control divides whatever width that column
-					// gives it.
-					layout.Rigid(formRow(t, cols, "", SettingsSegmentsHeight, func(gtx layout.Context) layout.Dimensions {
-						return providerSegments(gtx, t, selected, tplClicks)
-					})),
-					rowGap,
-					layout.Rigid(formRow(t, cols, "Name:", SettingsFieldHeight, func(gtx layout.Context) layout.Dimensions {
-						return nameRow(gtx, t, s.NameHeld, fieldSlot(nameCell), nameWatch)
-					})),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						if s.NameHeld != NameTaken {
-							return layout.Dimensions{}
-						}
-						return formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
-							return captionLine(gtx, t, NameTakenText, t.palette.Error)
-						})(gtx)
-					}),
-					rowGap,
-					layout.Rigid(formRow(t, cols, "Base URL:", SettingsFieldHeight, fieldSlot(urlCell))),
-					rowGap,
-					layout.Rigid(formRow(t, cols, "API key:", SettingsFieldHeight, func(gtx layout.Context) layout.Dimensions {
-						return keyRow(gtx, t, s, selected, fieldSlot(keyCell), refreshClick)
-					})),
-					// The key check's own sentence, directly under the row it
-					// reports on.
-					layout.Rigid(formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
-						return statusLine(gtx, t, s, selected)
-					})),
-					layout.Rigid(formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
-						return webSearchRow(gtx, t, selected.WebSearch, webClick)
-					})),
-					rowGap,
-					// The row the picker below is drawn into: its form label, and
-					// the height the trigger takes. It follows the row above
-					// it at the same measured air every other row does: the
-					// body is the sum of its rows ([SettingsBodyHeight]), so
-					// nothing pins this row to a foot it would otherwise
-					// stand clear of.
-					layout.Rigid(formRow(t, cols, "Default model:", SelectRowHeight, blankRow)),
-				)
-			}),
-		)
-
-		// The picker reports its TRIGGER, open or closed — the menu it drops
-		// floats and takes no room — so it is drawn last, over the row the
-		// form reserved for it: on the fields' own column, in the row's own
-		// height, so the closed control stands where every field above it
-		// stands.
-		//
-		// The mover moves the available room and the Surfaces to the
-		// field's offset. The field's menu is placed against the window's
-		// edges, not the body's, and scrolls inside itself where the window
-		// cannot hold it.
-		fieldX := wellW + wellGap + cols.label + cols.gap
-		fieldW := size.X - fieldX
-		if fieldW < 0 {
-			fieldW = 0
-		}
-		at := image.Pt(fieldX, size.Y-pickerRow)
-		defer op.Offset(at).Push(gtx.Ops).Pop()
-		dg := attachment.AvailableRoomAt(gtx, at)
-		dg.Constraints = layout.Exact(image.Pt(fieldW, pickerRow))
-		defaultPicker(dg)
-		return layout.Dimensions{Size: size}
-	}
 }
 
 // settingsRowLabels are the form's labels, written as the platform writes a
@@ -663,10 +550,8 @@ func webSearchRow(gtx layout.Context, t settingsThemed, on bool, click *widget.C
 	})
 }
 
-// defaultPickerKey is what the dialog's default-model field is a function of:
-// the option list, the pick, and the dialog epoch the field belongs to — with
-// the identity the deduplication compares on, so a Model emission that changes
-// none of the three does not rebuild a running field under the pointer.
+// defaultPickerKey holds the options and the pick of the default-model
+// field, and id is what the deduplication compares.
 type defaultPickerKey struct {
 	id       string
 	entries  []menuEntry
@@ -692,17 +577,14 @@ func defaultPickerKeyOf(m Model) defaultPickerKey {
 		}
 	}
 	return defaultPickerKey{
-		id:       strconv.Itoa(m.Settings.Epoch) + "\x00" + identityOf(entries, selected),
+		id:       identityOf(entries, selected),
 		entries:  entries,
 		selected: selected,
 	}
 }
 
-// providerColumn is the providers well: the "Providers" caption, the
-// selectable provider rows, and the add/remove pair standing on the well's
-// last row — on its own shaded pane so the catalogue reads as a distinct
-// surface from the form beside it. It runs the body's whole height, so the
-// form's own foot is the only thing under it.
+// providerColumn is the list of providers on its own pane, with the
+// add/remove pair under the rows.
 func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 	provClicks map[int]*widget.Clickable, addClick, removeClick *widget.Clickable, rows *list.State,
 ) layout.Dimensions {
@@ -723,11 +605,6 @@ func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 		indices[i] = i
 	}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			r := image.Rect(0, 0, gtx.Constraints.Max.X, gtx.Dp(SettingsCaptionRow))
-			fillText(gtx, t.shaper, roleText(t.typ.Caption1), r, 0, 0.5, p.FloatingHeading, "Providers")
-			return layout.Dimensions{Size: r.Max}
-		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			if len(indices) == 0 {
 				return providerWellEmpty(gtx, t)
@@ -738,10 +615,6 @@ func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 				})
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			// The well's last row. Its box ends on the pane's own inner
-			// foot, so the air under it is the same SettingsPaneInset the
-			// caption at the head stands off the top by, and the well's ends
-			// are square to the rows between them.
 			return layout.Inset{Top: SettingsPaneInset}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return addRemovePair(gtx, t, addClick, removeClick)
 			})
@@ -926,13 +799,4 @@ func (w *nameFocusWatch) check(gtx layout.Context, held NameHeld) {
 		mvu.MessageOp{Message: EndNameEdit{}}.Add(gtx.Ops)
 	}
 	w.focused = focused
-}
-
-// The Name row's sentence has no reserved row: an empty row would stand as
-// a gap between the Name and Base URL rows that no other two rows have.
-func settingsBodyHeight(s SettingsState) unit.Dp {
-	if s.NameHeld == NameTaken {
-		return SettingsBodyHeight + SettingsCaptionRow
-	}
-	return SettingsBodyHeight
 }

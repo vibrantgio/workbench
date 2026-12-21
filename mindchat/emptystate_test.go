@@ -43,15 +43,15 @@ func wellThemed(c tokens.PlatformColors) settingsThemed {
 	}
 }
 
-// wellSize is the frame the providers well stands in inside the dialog
-// body: the well's own width, the body's own height.
-var wellSize = image.Pt(int(SettingsListWidth), int(SettingsBodyHeight))
+// wellSize is the frame of the list of providers in the Providers group.
+// The Settings window gives the content of a group 328 dp.
+var wellSize = image.Pt(328, int(SettingsWellHeight))
 
 // TestTheEmptyProviderWellCentresItsLineInTheRowsFrame holds the sheet's
 // empty state to the platform's placement for a field: the line centres
 // both ways in the frame the well's rows would have occupied — not the
-// well's whole box, which carries the "Providers" caption above those rows
-// and the add/remove pair below them — and it is set at the size those
+// well's whole box, which carries the add/remove pair below those rows —
+// and it is set at the size those
 // rows are set at, not at a content column's reading.
 //
 // The line is read off a render of the well itself inside that rectangle,
@@ -166,7 +166,7 @@ func wellScene(th settingsThemed, s Model, c tokens.PlatformColors) layout.Widge
 }
 
 // wellRowsRegion is the rectangle the well's rows stand in, in the well's
-// own frame: the pane's inset on every side, the caption row off the top,
+// own frame: the pane's inset on every side,
 // and the add/remove pair with its own air off the foot. It is the flex's
 // arithmetic restated, with the pair's height measured rather than
 // assumed, since the segmented control reports its own.
@@ -177,7 +177,7 @@ func wellRowsRegion(t *testing.T, th settingsThemed) image.Rectangle {
 		return addRemovePair(gtx, th, new(widget.Clickable), new(widget.Clickable))
 	}).Y
 	return image.Rect(
-		inset, inset+int(SettingsCaptionRow),
+		inset, inset,
 		wellSize.X-inset, wellSize.Y-inset-inset-pair,
 	)
 }

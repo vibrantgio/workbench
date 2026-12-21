@@ -73,7 +73,7 @@ func (model Model) Config() Config {
 	}
 }
 
-// SettingsState is the settings dialog's view of the providers, which it
+// SettingsState is the Settings window's view of the providers, which it
 // edits in place. Typing must never reseed the field under the cursor, so
 // a keystroke does not bump Epoch. Only the settle timer that carries the
 // latest EditGen checks the key, and only the one that carries the latest
@@ -84,7 +84,6 @@ func (model Model) Config() Config {
 // name that applied again while the field that took the keyboard keeps its
 // editor.
 type SettingsState struct {
-	Open      bool
 	Epoch     int
 	NameEpoch int
 	Selected  int

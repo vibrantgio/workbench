@@ -162,15 +162,6 @@ const (
 	buttonsEndDp     = buttonLeadDp + buttonDiameterDp + 2*buttonPitchDp
 )
 
-// defaultPickerCentre is where the settings dialog's default-model trigger
-// stands in this window: the dialog is 560 dp wide and centred, the trigger
-// runs from the form's field column to the body's trailing edge, and its row
-// is the last one in the form. Read off the rendered frame rather than
-// recomputed from the dialog's internals — x 514-771, y 487-510 in
-// window-settings-light.png — and asserted by the open capture differing from
-// the closed one.
-var defaultPickerCentre = f32.Pt(642, 499)
-
 var buttonHues = []color.NRGBA{
 	{R: 0xff, G: 0x5f, B: 0x57, A: 0xff},
 	{R: 0xfe, G: 0xbc, B: 0x2e, A: 0xff},
@@ -223,12 +214,9 @@ func TestWholeWindowRender(t *testing.T) {
 	}
 }
 
-// TestWholeWindowPickerRender draws the window's two pickers where a reader
-// meets them — the header menu standing open over the transcript, and the
-// settings dialog at its default-model row — in both schemes. Both are
-// compositions rather than controls: what the header menu has to clear is the
-// transcript under it, and what the dialog's row has to clear is the action
-// row below it.
+// TestWholeWindowPickerRender draws the header menu open over the
+// transcript, in both schemes, because what the menu must clear is the
+// transcript under it.
 func TestWholeWindowPickerRender(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -236,64 +224,12 @@ func TestWholeWindowPickerRender(t *testing.T) {
 
 	menuOpen := demoModel()
 	menuOpen.ModelMenu = true
-	settings, _ := Update(demoModel(), OpenSettings{})
 
 	for _, tc := range schemes {
 		t.Run(tc.name+"-header-menu", func(t *testing.T) {
 			renderWindow(t, tc.name+"-header-menu", tc.c, menuOpen)
 		})
-		t.Run(tc.name+"-settings", func(t *testing.T) {
-			renderWindow(t, tc.name+"-settings", tc.c, settings)
-		})
-		t.Run(tc.name+"-settings-open", func(t *testing.T) {
-			closed := dumpFrame(t, "", withWindowControls(frame(t, tc.c, settings)))
-			w := withWindowControls(frame(t, tc.c, settings))
-			open := dumpFrame(t, tc.name+"-settings-open", clicked(w, windowSize, defaultPickerCentre))
-			if n := golden.PixelDiff(closed, open); n == 0 {
-				t.Errorf("clicking the default-model trigger at %v changed nothing: the menu did not open, or the point missed it", defaultPickerCentre)
-			}
-		})
 	}
-}
-
-// TestWholeWindowVerdictRender draws the settings dialog with the selected
-// provider's key already answered for — the one state the key-check verdict
-// is drawn in, and the one the dialogs rendered above cannot show, since a
-// dialog opened on a keyless catalogue reserves the verdict's box and leaves
-// it empty.
-func TestWholeWindowVerdictRender(t *testing.T) {
-	saved := windowButtonsEnd
-	defer func() { windowButtonsEnd = saved }()
-	windowButtonsEnd = func() unit.Dp { return buttonsEndDp }
-
-	verdicts := []struct {
-		name string
-		m    Model
-	}{
-		{"key-ok", settingsWithKey("")},
-		{"key-bad", settingsWithKey("HTTP 401: invalid_api_key")},
-	}
-	for _, tc := range schemes {
-		for _, v := range verdicts {
-			t.Run(tc.name+"-"+v.name, func(t *testing.T) {
-				renderWindow(t, tc.name+"-settings-"+v.name, tc.c, v.m)
-			})
-		}
-	}
-}
-
-// settingsWithKey opens the settings dialog on a catalogue whose selected
-// provider carries a key the /models fetch has already answered for: an
-// empty failure is the live key, a non-empty one the failed key. The
-// verdict's status is read off that answer, so this is what decides which
-// disc the key row draws.
-func settingsWithKey(failure string) Model {
-	m, _ := Update(demoModel(), OpenSettings{})
-	sel, _ := m.SelectedProvider()
-	sel.APIKey = "sk-demo-key"
-	m.Providers = withProvider(m.Providers, m.Settings.Selected, sel)
-	m.Settings.Errors = map[string]string{sel.Name: failure}
-	return m
 }
 
 // renderPane draws one scheme in one pane state and writes it out when the
@@ -477,30 +413,4 @@ func crop(img *image.RGBA, r image.Rectangle) *image.RGBA {
 	out := image.NewRGBA(image.Rectangle{Max: r.Size()})
 	draw.Draw(out, out.Bounds(), img, r.Min, draw.Src)
 	return out
-}
-
-// TestTheSettingsDialogGolden records the settings dialog standing open over
-// the window it interrupts, in both schemes. It is the only stored picture of
-// the dialog as a composition — the providers well beside the form, the
-// labels in their column, the templates as one control and the default-model
-// row at the foot — and the only one that can show the sheet against the
-// window it stands on: one render at the size the window opens at, compared
-// whole.
-//
-// The catalogue is posed with the selected provider's key already answered
-// for, because the verdict disc is part of what the composition is judged on
-// and a dialog opened on a keyless catalogue reserves its box and leaves it
-// empty.
-func TestTheSettingsDialogGolden(t *testing.T) {
-	saved := windowButtonsEnd
-	defer func() { windowButtonsEnd = saved }()
-	windowButtonsEnd = func() unit.Dp { return buttonsEndDp }
-
-	m := settingsWithKey("")
-	for _, tc := range schemes {
-		name := "window-settings-" + tc.name
-		t.Run(name, func(t *testing.T) {
-			golden.Render(t, name, windowSize, withWindowControls(frame(t, tc.c, m)))
-		})
-	}
 }

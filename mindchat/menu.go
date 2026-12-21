@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 
+	"github.com/vibrantgio/patterns/settings"
+
 	"gioui.org/io/key"
 	"gioui.org/layout"
 
@@ -52,7 +54,7 @@ var MenuCommands = []MenuCommand{
 	{Chord: Chord{Key: "\\", Msg: ToggleSidebar{}}, Menu: "View", Title: "Hide/Show Conversations"},
 	// Where this platform keeps settings, and the only place the
 	// application offers them.
-	{Chord: Chord{Key: ",", Msg: OpenSettings{}}, Menu: desktop.ApplicationMenu, Title: "Settings…"},
+	{Chord: Chord{Key: ",", Msg: settings.Message{}}, Menu: desktop.ApplicationMenu, Title: "Settings…"},
 }
 
 // WindowChords are the accelerators the window answers that the menu does
@@ -105,9 +107,16 @@ func ChordAreas(post func(gtx layout.Context, msg mvu.Message)) []layout.Widget 
 // desktop.NewMenuBar. The key crosses lowercased: a chord is named by the
 // key's own name here and in Gio ("N"), while a menu's key equivalent is the
 // character it stands for, and an upper-case one would ask for Shift as well.
-func MenuItems() []desktop.MenuItem {
+//
+// The library's Settings window owns its item, so the table's Settings row
+// gives the menu settingsItem.
+func MenuItems(settingsItem desktop.MenuItem) []desktop.MenuItem {
 	items := make([]desktop.MenuItem, 0, len(MenuCommands))
 	for _, c := range MenuCommands {
+		if _, ok := c.Msg.(settings.Message); ok {
+			items = append(items, settingsItem)
+			continue
+		}
 		items = append(items, desktop.MenuItem{
 			Menu:  c.Menu,
 			Title: c.Title,

@@ -27,7 +27,7 @@ import (
 // this app's invention: the transcript is the content, so it is drawn in
 // ControlBackground; the conversation pane is chrome, so it is drawn in the
 // chrome material a sidebar carries; a surface that appears and leaves — the
-// settings dialog, the model menu, the undo bar — is a floating surface and
+// rename dialog, the model menu, the undo bar — is a floating surface and
 // is drawn in the window's own plane under the platform's shadow. Every
 // alpha-carrying name is flattened onto the fill it lands on, in encoded
 // sRGB, so what Gio is handed is opaque.
@@ -55,7 +55,7 @@ type Palette struct {
 	RowSelectedUnfocused color.NRGBA
 	RowActiveUnfocused   color.NRGBA
 	// Accent is the platform's control accent: the Undo action's text and
-	// the settings dialog's checked box.
+	// the checked box in the Settings window.
 	Accent color.NRGBA
 	// Transcript is the transcript's fill: the content plane, which is what
 	// the platform gives a window's document area.
@@ -221,7 +221,7 @@ const (
 
 	RenameFieldHeight unit.Dp = 48
 
-	// Settings dialog geometry.
+	// The geometry of the Settings window's groups.
 
 	// SettingsSegmentsHeight is the height the templates' segmented control
 	// draws at: a bordered control standing in a SHEET'S BODY, which the
@@ -237,19 +237,24 @@ const (
 	// the set's own 24-unit box, whose symbol draws 19 of those units. The
 	// capture is on the list and this geometry stands until it.
 	SettingsAddRemoveHeight = SettingsSegmentsHeight
-	// SettingsBodyHeight is the dialog body's height: the form's rows and the
-	// measured air between them, summed. It is the sum and not a number of
-	// its own so that the body carries no slack — the providers well runs the
-	// body's whole height, so any room the form does not spend stands as a
-	// void above the form's last row and the two columns stop finishing
-	// together.
-	SettingsBodyHeight = SettingsSegmentsHeight +
-		4*SettingsRowGap +
+	// SettingsListRows is the number of providers that the list shows
+	// before it scrolls. Provenance: DERIVED. No measurement gives the
+	// height, and four rows keep the Settings window under the height of a
+	// small screen. The window does not grow when the user adds a provider.
+	SettingsListRows = 4
+	// SettingsWellHeight is the height of the list's pane: the rows, the
+	// add/remove pair and the pane's inset around them.
+	SettingsWellHeight = 3*SettingsPaneInset + SettingsListRows*SettingsRowHeight + SettingsAddRemoveHeight
+	// SettingsFormHeight is the sum of the form's rows and the air between
+	// them. The Name row's sentence has its row in every state, so the
+	// Settings window does not change its height while the user types.
+	SettingsFormHeight = SettingsSegmentsHeight +
+		3*SettingsRowGap +
 		3*SettingsFieldHeight +
-		2*SettingsCaptionRow +
-		SelectRowHeight
-	SettingsListWidth unit.Dp = 150
-	SettingsRowHeight unit.Dp = 28
+		3*SettingsCaptionRow
+	// SettingsProvidersHeight is the height of the Providers group's content.
+	SettingsProvidersHeight         = SettingsWellHeight + SettingsWellGap + SettingsFormHeight
+	SettingsRowHeight       unit.Dp = 28
 	// SettingsFieldHeight is one form row of the dialog: the height a text
 	// field draws itself at, so the row is the control and no slack.
 	// MEASURED, save-dialog-{light,dark}.png: the "Tags:" field's box runs y
@@ -277,13 +282,13 @@ const (
 	// in both appearances. It is the same eight the label column leaves
 	// before the field column, read between two controls instead.
 	SettingsControlGap unit.Dp = 8
-	// SettingsWellGap is the air between the providers well and the form
-	// beside it.
+	// SettingsWellGap is the air between the list of providers and the form
+	// under it.
 	SettingsWellGap    unit.Dp = 12
 	SettingsCaptionRow unit.Dp = 22
 	SettingsIconBtn    unit.Dp = 18
 	SettingsPaneInset  unit.Dp = 6
-	// SelectRowHeight is the settings dialog's default-model row: the height
+	// SelectRowHeight is the Settings window's default-model row: the height
 	// the closed picker trigger standing in it draws at, and no more, so the
 	// label beside it centres on the control and not on slack under it.
 	// MEASURED, save-dialog-{light,dark}.png: the "Where:" and "File
@@ -297,8 +302,8 @@ const (
 	// MenuWidth is the width of the header picker's floating surface.
 	MenuWidth unit.Dp = 260
 	// MenuMaxHeight is the tallest the HEADER's model menu draws before its
-	// rows start scrolling inside it. The settings dialog's field takes no
-	// number of its own: it is told the room its body leaves and the picker
+	// rows start scrolling inside it. The Settings window's field takes no
+	// number of its own: it takes the window's available room and the picker
 	// caps the plane to that.
 	//
 	// It is a share of the window rather than a count of rows: a catalogue

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vibrantgio/patterns/settings"
+
 	"github.com/reactivego/rx"
 
 	"github.com/vibrantgio/mvu"
@@ -51,15 +53,8 @@ func keptName(file string, until time.Time) string {
 }
 
 func TestTheFileHoldsAnEditWithNoSave(t *testing.T) {
-	file := runSettings(t, OpenSettings{}, EditProvider{Field: FieldName, Text: "Renamed"})
+	file := runSettings(t, settings.Message{}, EditProvider{Field: FieldName, Text: "Renamed"})
 	if got := keptName(file, time.Now().Add(EditSettleDelay+2*time.Second)); got != "Renamed" {
 		t.Fatalf("config file names %q, want the typed name once the typing stops", got)
-	}
-}
-
-func TestTheCloseWritesAnEditBeforeTheTypingSettles(t *testing.T) {
-	file := runSettings(t, OpenSettings{}, EditProvider{Field: FieldName, Text: "Renamed"}, CloseSettings{})
-	if got := keptName(file, time.Now().Add(EditSettleDelay/2)); got != "Renamed" {
-		t.Fatalf("config file names %q, want the typed name written at the close", got)
 	}
 }

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/vibrantgio/patterns/settings"
+
 	gioinput "gioui.org/io/input"
 	"gioui.org/io/key"
 	"gioui.org/layout"
@@ -50,7 +52,7 @@ func postedByChord(t *testing.T, name key.Name) []mvu.Message {
 // the two ever fires: the menu answers the key equivalent before the window
 // sees it.
 func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
-	items := MenuItems()
+	items := MenuItems(desktop.SettingsItem(settings.Message{}))
 	if len(items) != 3 {
 		t.Fatalf("the application menu declares %d items, want the 3 the window's actions need", len(items))
 	}
@@ -85,7 +87,7 @@ func TestSettingsStandsInTheApplicationsOwnMenu(t *testing.T) {
 		"Hide/Show Conversations": "View",
 		"Settings…":               desktop.ApplicationMenu,
 	}
-	for _, item := range MenuItems() {
+	for _, item := range MenuItems(desktop.SettingsItem(settings.Message{})) {
 		menu, ok := want[item.Title]
 		if !ok {
 			t.Fatalf("unexpected menu item %q", item.Title)
@@ -105,7 +107,7 @@ func TestSettingsStandsInTheApplicationsOwnMenu(t *testing.T) {
 // focused editor in the application — the layering OnShortcutKey exists to
 // preserve. The window still answers it.
 func TestUndoIsAWindowChordAndNotAMenuItem(t *testing.T) {
-	for _, item := range MenuItems() {
+	for _, item := range MenuItems(desktop.SettingsItem(settings.Message{})) {
 		if strings.EqualFold(item.Key, "z") {
 			t.Fatalf("the menu declares %q on Cmd-Z, which would take undo from every text editor", item.Title)
 		}

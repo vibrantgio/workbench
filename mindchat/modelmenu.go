@@ -119,7 +119,7 @@ func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], pop
 				Options:  titlesOf(entries),
 				Selected: k.selected,
 				// The header's catalogue is the same forty to sixty rows as
-				// the settings dialog's, and the popover that places this
+				// the Settings window's, and the popover that places this
 				// menu makes room for whatever it is handed: uncapped, a
 				// full catalogue is taller than the window it floats in.
 				MaxHeight: MenuMaxHeight,

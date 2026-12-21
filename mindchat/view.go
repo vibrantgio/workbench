@@ -293,7 +293,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 
 	renameObs := RenameDialog(th, modelObs, dialogArb)
-	settingsObs := SettingsDialog(th, modelObs, dialogArb, bars)
 	menuObs := ModelMenu(th, modelObs, popArb, bars)
 
 	// The window's chords, each the one its platform already spends on that
@@ -311,14 +310,12 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 	})
 
-	// Overlays: the undo bar and the dialogs draw over the frame (the
-	// settings dialog last — its scrim covers everything). partsObs joins
-	// the combine so every model emission re-emits the top layer; menuObs
-	// joins so the picker's chip and surface stay current.
-	return rx.Map(rx.CombineLatest4(renameObs, settingsObs, menuObs, partsObs),
-		func(next rx.Tuple4[layout.Widget, layout.Widget, layout.Widget, int]) layout.Widget {
-			renameW, settingsW := next.First, next.Second
-			menuCell.Store(next.Third)
+	// partsObs joins the combine so every model emission re-emits the top
+	// layer; menuObs joins so the picker's chip and surface stay current.
+	return rx.Map(rx.CombineLatest3(renameObs, menuObs, partsObs),
+		func(next rx.Tuple3[layout.Widget, layout.Widget, int]) layout.Widget {
+			renameW := next.First
+			menuCell.Store(next.Second)
 			return func(gtx layout.Context) layout.Dimensions {
 				// The window's content area is the available room the model
 				// menu's surface is placed in; each layer between here and
@@ -342,9 +339,6 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 				}
 				if renameW != nil {
 					renameW(gtx)
-				}
-				if settingsW != nil {
-					settingsW(gtx)
 				}
 				return dims
 			}

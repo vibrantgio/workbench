@@ -23,6 +23,7 @@ import (
 
 	"github.com/vibrantgio/mvu"
 	"github.com/vibrantgio/mvu/desktop"
+	"github.com/vibrantgio/patterns/settings"
 	"github.com/vibrantgio/patterns/shell"
 	"github.com/vibrantgio/theme/brand"
 	specsystem "github.com/vibrantgio/theme/system"
@@ -66,29 +67,34 @@ func MindChat() {
 		fmt.Fprintln(os.Stderr, "mindchat: the window will not remember its pane:", err)
 	}
 
-	// The application menu carries what the window does: New Chat, the
-	// conversations pane's switch, and Settings — which with the pane away
-	// has no control anywhere in the window and is the reason this exists.
-	// The items post the same messages as the window's own chords, from the
-	// same table (menu.go); away from macOS the declaration is inert and the
-	// chords carry the actions alone.
-	menu := desktop.NewMenuBar(mvuWin, MenuItems()...)
-
 	// The platform's "Show scroll bars" setting, read once here and handed
 	// to the composition: a window asks the platform when it is built,
 	// never on a frame.
 	bars := desktop.ScrollBars()
 
-	w := specwin.New(mvuWin, specsystem.LiveTheme(time.Second, brand.Kept().Options()...))
+	live := specsystem.LiveTheme(time.Second, brand.Kept().Options()...)
+	w := specwin.New(mvuWin, live)
+
+	// The Settings window exists before the loop, and the loop makes the
+	// models: the groups subscribe only when the window opens, after the
+	// loop has started.
+	var models rx.Observable[Model]
+	prefs := settings.New(live, SettingsGroups(rx.Defer(func() rx.Observable[Model] { return models }), bars)...)
+	// The items post the same messages as the window's own chords, from the
+	// same table (menu.go); away from macOS the declaration is inert and the
+	// chords carry the actions alone.
+	menu := desktop.NewMenuBar(mvuWin, MenuItems(prefs.Item())...)
 
 	update := func(m Model, msg mvu.Message) (Model, mvu.Command) {
 		switch msg := msg.(type) {
 		case shell.ArrangementMessage:
 			return m, widths.Update(msg)
+		case settings.Message:
+			prefs.Update(msg)
 		}
 		return Update(m, msg)
 	}
-	models, runner := mvu.Loop(rx.Merge(widths.Messages(mvuWin.Messages()), menu.Messages()), opensOn(Init, widths.Arrangement()), update)
+	models, runner := mvu.Loop(rx.Merge(widths.Messages(mvuWin.Messages()), menu.Messages(), prefs.Messages()), opensOn(Init, widths.Arrangement()), update)
 	defer func() { runner.Unsubscribe(); runner.Wait() }()
 
 	renderErr := w.Render(buildLayers(models, widths, bars)).Wait()

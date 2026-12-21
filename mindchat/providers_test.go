@@ -2,6 +2,8 @@ package main
 
 import (
 	"testing"
+
+	"github.com/vibrantgio/patterns/settings"
 )
 
 // providersModel is testModel with a two-provider catalogue, a default
@@ -35,18 +37,15 @@ func TestConfigKeepsPersistedProviders(t *testing.T) {
 	}
 }
 
-func TestOpenSettingsSelectsTheDefaultProvider(t *testing.T) {
-	m := providersModel()
-	m.DefaultProvider = "xAI"
-	next, _ := Update(m, OpenSettings{})
-	s := next.Settings
-	if !s.Open || s.Selected != 1 {
-		t.Fatalf("Settings = %+v, want open on the default provider's index 1", s)
+func TestTheConfigSelectsTheDefaultProvider(t *testing.T) {
+	next, _ := Update(Model{}, Config{Providers: providersModel().Providers, DefaultProvider: "xAI"})
+	if next.Settings.Selected != 1 {
+		t.Fatalf("Selected = %d, want the default provider's index 1", next.Settings.Selected)
 	}
 }
 
 func TestAddProviderSelectsFreshEntry(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	epoch := m.Settings.Epoch
 	next, _ := Update(m, AddProvider{})
 	if len(next.Providers) != 3 || next.Providers[2].Name != "Provider" {
@@ -59,7 +58,7 @@ func TestAddProviderSelectsFreshEntry(t *testing.T) {
 }
 
 func TestRemovingTheDefaultsProviderFallsBackToTheFirstProvider(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	next, _ := Update(m, RemoveProvider{}) // selected = OpenAI, the default
 	if len(next.Providers) != 1 || next.Providers[0].Name != "xAI" {
 		t.Fatalf("Providers = %+v, want only xAI left", next.Providers)
@@ -70,7 +69,7 @@ func TestRemovingTheDefaultsProviderFallsBackToTheFirstProvider(t *testing.T) {
 }
 
 func TestEditProviderRenameFollowsDefault(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	next, _ := Update(m, EditProvider{Field: FieldName, Text: "OpenRouter"})
 	if next.Providers[0].Name != "OpenRouter" {
 		t.Fatalf("Providers[0].Name = %q, want OpenRouter", next.Providers[0].Name)
@@ -80,26 +79,11 @@ func TestEditProviderRenameFollowsDefault(t *testing.T) {
 	}
 }
 
-func TestSetDefaultModelAppliesWhileTheDialogIsOpen(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+func TestSetDefaultModelAppliesWhenTheUserPicks(t *testing.T) {
+	m, _ := Update(providersModel(), settings.Message{})
 	next, _ := Update(m, SetDefaultModel{Provider: "xAI", Model: "grok-4"})
-	if !next.Settings.Open {
-		t.Fatalf("the pick closed the settings")
-	}
 	if next.DefaultProvider != "xAI" || next.DefaultModel != "grok-4" {
 		t.Fatalf("default = %q/%q, want xAI/grok-4", next.DefaultProvider, next.DefaultModel)
-	}
-}
-
-func TestAnEditFollowedByTheCloseKeepsTheChange(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
-	m, _ = Update(m, EditProvider{Field: FieldBaseURL, Text: "https://eu.api.openai.com/v1"})
-	next, _ := Update(m, CloseSettings{})
-	if next.Settings.Open {
-		t.Fatalf("settings still open after the close")
-	}
-	if next.Providers[0].BaseURL != "https://eu.api.openai.com/v1" {
-		t.Fatalf("Providers[0] = %+v, want the typed address kept after the close", next.Providers[0])
 	}
 }
 
@@ -122,7 +106,7 @@ func TestKeyStatusClassification(t *testing.T) {
 }
 
 func TestEditKeyResetsCheckAndArmsDebounce(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, ModelsFetched{Provider: "OpenAI", Models: []string{"gpt-5.5"}})
 	if got := m.Settings.KeyStatus(m.Providers[0]); got != KeyOK {
 		t.Fatalf("status = %v, want KeyOK after a successful fetch", got)
@@ -141,7 +125,7 @@ func TestEditKeyResetsCheckAndArmsDebounce(t *testing.T) {
 }
 
 func TestRenameMigratesKeyCheck(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, ModelsFetched{Provider: "OpenAI", Err: "401 unauthorized"})
 	next, _ := Update(m, EditProvider{Field: FieldName, Text: "OpenAI EU"})
 	if next.Settings.Errors["OpenAI EU"] != "401 unauthorized" {
@@ -153,7 +137,7 @@ func TestRenameMigratesKeyCheck(t *testing.T) {
 }
 
 func TestApplyTemplateResetsKeyCheck(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, ModelsFetched{Provider: "OpenAI", Err: "401 unauthorized"})
 	next, _ := Update(m, ApplyTemplate{Index: 3}) // Groq; the key stays as typed
 	s := next.Settings
@@ -166,7 +150,7 @@ func TestApplyTemplateResetsKeyCheck(t *testing.T) {
 }
 
 func TestModelsFetchedCachesTheModels(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	next, _ := Update(m, ModelsFetched{Provider: "xAI", Models: []string{"grok-4", "grok-5"}})
 	if len(next.Providers[1].Models) != 2 {
 		t.Fatalf("cache = %+v, want the fetched ids", next.Providers[1].Models)
@@ -177,7 +161,7 @@ func TestModelsFetchedCachesTheModels(t *testing.T) {
 }
 
 func TestModelsFetchedRecordsError(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	next, _ := Update(m, ModelsFetched{Provider: "xAI", Err: "401 unauthorized"})
 	if next.Settings.Errors["xAI"] != "401 unauthorized" {
 		t.Fatalf("Errors = %+v, want the fetch error recorded", next.Settings.Errors)
@@ -237,7 +221,7 @@ func TestHistLoadedAppliesOverride(t *testing.T) {
 }
 
 func TestApplyTemplatePrefillsSelectedProvider(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, AddProvider{})
 	epoch := m.Settings.Epoch
 	next, _ := Update(m, ApplyTemplate{Index: 2}) // OpenRouter
@@ -252,7 +236,7 @@ func TestApplyTemplatePrefillsSelectedProvider(t *testing.T) {
 }
 
 func TestApplyTemplateUniquifiesTakenName(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, AddProvider{})
 	next, _ := Update(m, ApplyTemplate{Index: 1}) // xAI, already a provider
 	if got := next.Providers[next.Settings.Selected].Name; got != "xAI 2" {
@@ -263,7 +247,7 @@ func TestApplyTemplateUniquifiesTakenName(t *testing.T) {
 // The default-model picker holds its own open state (it is a components/picker
 // field), so the Model carries the CHOICE and nothing about the menu.
 func TestSetDefaultModelPicksThePair(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, SetDefaultModel{Provider: "OpenAI", Model: "gpt-4o"})
 	if m.DefaultProvider != "OpenAI" || m.DefaultModel != "gpt-4o" {
 		t.Fatalf("default = %q/%q, want OpenAI/gpt-4o", m.DefaultProvider, m.DefaultModel)
@@ -343,7 +327,7 @@ func TestParseChatFileAllFormats(t *testing.T) {
 }
 
 func TestToggleWebSearchFlipsTheSelectedProvider(t *testing.T) {
-	m, _ := Update(providersModel(), OpenSettings{})
+	m, _ := Update(providersModel(), settings.Message{})
 	next, _ := Update(m, ToggleWebSearch{})
 	if !next.Providers[0].WebSearch {
 		t.Fatalf("WebSearch = false, want enabled after toggle")

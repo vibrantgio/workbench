@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vibrantgio/patterns/settings"
+
 	"gioui.org/f32"
 	gioinput "gioui.org/io/input"
 	"gioui.org/io/pointer"
@@ -274,7 +276,7 @@ func TestThePaneOffersNoSettingsControlAndTheMenusMessageOpensIt(t *testing.T) {
 			p.frame()
 		}
 	}
-	if postedOneOf(p.posted, OpenSettings{}) {
+	if postedOneOf(p.posted, settings.Message{}) {
 		t.Error("a press at the pane's foot opened settings; the footer's control is gone")
 	}
 
@@ -290,12 +292,8 @@ func TestThePaneOffersNoSettingsControlAndTheMenusMessageOpensIt(t *testing.T) {
 	if item.Key != "," {
 		t.Errorf("Settings… stands on %q, want the platform's comma", item.Key)
 	}
-	if _, ok := item.Msg.(OpenSettings); !ok {
-		t.Fatalf("Settings… posts %#v, want main.OpenSettings", item.Msg)
-	}
-	next, _ := Update(demoModel(), item.Msg)
-	if !next.Settings.Open {
-		t.Error("the menu's message left the settings dialog closed")
+	if _, ok := item.Msg.(settings.Message); !ok {
+		t.Fatalf("Settings… posts %#v, want the Settings window's message", item.Msg)
 	}
 }
 
