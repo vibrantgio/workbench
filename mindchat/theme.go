@@ -77,12 +77,11 @@ type Palette struct {
 	// push button is drawn in on this platform, which is what the reference
 	// measures a resting chip at. It does not tint under the pointer.
 	DialogChip color.NRGBA
-	// Toast is a surface that appears and leaves — the undo bar and the
-	// settings dialog alike. It is the window's own plane, which is what the
+	// Toast is a surface that appears and leaves, as the undo bar does. It is the window's own plane, which is what the
 	// platform fills a floating surface with; its shadow is the caller's.
 	Toast color.NRGBA
 	// Pane is the platform's grouped box: the fill a small inset region
-	// takes inside a dialog. It carries no hairline and no shadow.
+	// takes inside a form. It carries no hairline and no shadow.
 	Pane color.NRGBA
 	// FloatingText and FloatingHeading are the two text strengths over a
 	// floating surface, flattened onto the plane it fills with — which is not
@@ -224,8 +223,8 @@ const (
 	// The geometry of the Settings window's groups.
 
 	// SettingsSegmentsHeight is the height the templates' segmented control
-	// draws at: a bordered control standing in a SHEET'S BODY, which the
-	// platform draws at the dialog control's height and not the band's.
+	// draws at: a bordered control in a window's BODY, which the platform
+	// draws at the height of the save dialog's controls and not the band's.
 	// MEASURED, save-dialog-{light,dark}.png: every control on that sheet —
 	// the push buttons and both pop-ups — runs 24 px, where every bordered
 	// control in the five stored toolbar bands runs 36.
@@ -255,7 +254,7 @@ const (
 	// SettingsProvidersHeight is the height of the Providers group's content.
 	SettingsProvidersHeight         = SettingsWellHeight + SettingsWellGap + SettingsFormHeight
 	SettingsRowHeight       unit.Dp = 28
-	// SettingsFieldHeight is one form row of the dialog: the height a text
+	// SettingsFieldHeight is one form row: the height a text
 	// field draws itself at, so the row is the control and no slack.
 	// MEASURED, save-dialog-{light,dark}.png: the "Tags:" field's box runs y
 	// 243-269, 27 px, its edge rows included, in both appearances. The

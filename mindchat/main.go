@@ -81,7 +81,7 @@ func MindChat() {
 	var models rx.Observable[Model]
 	prefs := settings.New(live, SettingsGroups(rx.Defer(func() rx.Observable[Model] { return models }), bars)...)
 	// The items post the same messages as the window's own chords, from the
-	// same table (menu.go); away from macOS the declaration is inert and the
+	// same table (menu.go), except Settings, which is the library's item; away from macOS the declaration is inert and the
 	// chords carry the actions alone.
 	menu := desktop.NewMenuBar(mvuWin, MenuItems(prefs.Item())...)
 

@@ -326,8 +326,8 @@ func defaultModelContent(th rx.Observable[theme.Theme], modelObs rx.Observable[M
 // column is as wide as the widest of them and every row shares it.
 var settingsRowLabels = []string{"Name:", "Base URL:", "API key:", "Default model:"}
 
-// settingsColumns is the two columns the dialog's form stands in, as the save
-// dialog's rows do: the labels right-aligned in one column, the fields
+// settingsColumns is the two columns of the Providers group's form, as the
+// save dialog's rows are measured: the labels right-aligned in one column, the fields
 // beginning on one column beside it.
 //
 // MEASURED at 1x, save-dialog-{light,dark}.png, identical in both
@@ -423,7 +423,7 @@ func providerSegments(gtx layout.Context, t settingsThemed, prov Provider, tplCl
 		}
 	}
 	// No drop shadow: it is the chrome variant's, measured on a band, and
-	// this control stands in the sheet's body. What tells it from the sheet
+	// this control is in a group's body. What tells it from the fill it is on
 	// is its rim and the patch on the segment in force.
 	//
 	// The row hands over the fields' column exactly, and a segmented control
@@ -624,16 +624,15 @@ func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 }
 
 // settingsNoProvidersLine is what the providers well says when the
-// catalogue holds nothing. It is the sheet's own line and names no
+// catalogue holds nothing. It is the group's own line and names no
 // control: the add segment under the well is the action, and a line
 // spelling that control out would name a thing the reader can already see.
 const settingsNoProvidersLine = "No Providers"
 
 // providerWellEmpty draws the well's empty state in the frame the rows
-// would have occupied — not the well's whole box, which carries the
-// caption above those rows and the add/remove pair below them — at the
-// size the rows are set at, which is the sheet's reading rather than a
-// content column's.
+// would have occupied — not the well's whole box, which holds the
+// add/remove pair below them — at the size the rows are set at, which is
+// the Settings window's text size and not a content column's.
 //
 // Actions stay empty. The pair under the well is the platform's own
 // control for editing this list and it stands there whether the list has
@@ -655,8 +654,8 @@ func providerWellEmpty(gtx layout.Context, t settingsThemed) layout.Dimensions {
 // momentary segments, not two bare symbols. Two detached marks on the pane say
 // two unrelated things; the bordered pair says one list is being edited.
 //
-// It is the segmented control standing in a BODY, so it draws at the dialog
-// control's measured height ([SettingsAddRemoveHeight]) in the form's own
+// It is the segmented control in a BODY, so it draws at the height measured
+// on the save dialog's controls ([SettingsAddRemoveHeight]) in the form's own
 // shape — the push button's rounded rectangle — with each mark in the room
 // the Save panel's pop-up leaves its own, and it casts no shadow: the shadow
 // is the chrome variant's and was measured on a band. The seam and the rim
@@ -731,7 +730,7 @@ func providerRow(gtx layout.Context, t settingsThemed, prov Provider, selected b
 // the listed catalogue.
 func statusLine(gtx layout.Context, t settingsThemed, s SettingsState, prov Provider) layout.Dimensions {
 	p := t.palette
-	// A status caption, not a field's own text: the platform sets a sheet's
+	// A status caption, not a field's own text: the platform sets a form's
 	// captions in secondaryLabelColor, the same name the row labels beside
 	// them take. A failed check is the one that leaves it, for the system's
 	// red.
