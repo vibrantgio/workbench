@@ -15,9 +15,8 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// commandKey answers the key the command posting msg carries, out of the
-// window's own table. A message with no command in the table answers the
-// empty name, which every caller here fails on.
+// A message with no command in the table answers the empty name, which every
+// caller here fails on.
 func commandKey(msg mvu.Message) key.Name {
 	for _, c := range MenuCommands {
 		if c.Msg == msg {
@@ -27,7 +26,6 @@ func commandKey(msg mvu.Message) key.Name {
 	return ""
 }
 
-// driveChordFrame lays one frame of w out through a real input.Router.
 func driveChordFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Point) {
 	ops.Reset()
 	gtx := layout.Context{
@@ -40,9 +38,6 @@ func driveChordFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size imag
 	r.Frame(ops)
 }
 
-// postedByChord drives the real key areas the window lays out — the
-// layout.Widgets ChordAreas builds, not a copy of them — and returns every
-// message they posted for one press of name with the platform modifier.
 func postedByChord(t *testing.T, name key.Name) []mvu.Message {
 	t.Helper()
 
@@ -67,12 +62,8 @@ func postedByChord(t *testing.T, name key.Name) []mvu.Message {
 	return posted
 }
 
-// The bar carries the two acts this window performs, and each item posts the
-// message its own control posts: Add Feed… the pane mark's OpenAddFeed, and
-// Preferences… the accelerator's OpenPreferences. Reading the message out of
-// the declaration handed to the menu bar and out of the key area the window
-// lays out is the point — a menu that opened the dialog while the chord
-// printed beside it opened the preferences is what this forbids.
+// This test forbids a menu that opened the dialog while the chord printed
+// beside it opened the preferences.
 func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	items := MenuItems()
 	if len(items) != 2 {
@@ -98,11 +89,9 @@ func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	}
 }
 
-// What the bar holds, and where. Preferences… belongs to the application's
-// own menu on this platform — the only place this window offers it at all —
-// and Add Feed… to File beside it, which is where the platform keeps an act
-// that makes something new. Both chords are the platform's own: Command-N
-// for the new thing, Command-comma for the settings.
+// Preferences… belongs to the application's own menu on this platform, and Add
+// Feed… to File, which is where the platform keeps an act that makes something
+// new. Command-N and Command-comma are the platform's own chords.
 func TestTheBarHoldsAddFeedAndPreferencesWithTheirChords(t *testing.T) {
 	want := map[string]struct {
 		menu string
@@ -133,9 +122,6 @@ func TestTheBarHoldsAddFeedAndPreferencesWithTheirChords(t *testing.T) {
 	}
 }
 
-// Every chord the table declares is laid out as a key area as well: away
-// from macOS the menu declaration is inert, and the key area is then the
-// action's only route.
 func TestTheWindowLaysOutEveryChord(t *testing.T) {
 	if got, want := len(ChordAreas(func(layout.Context, mvu.Message) {})), len(MenuCommands); got != want {
 		t.Fatalf("the window lays out %d key areas, want one per chord (%d)", got, want)

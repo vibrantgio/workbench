@@ -1,11 +1,5 @@
 package main
 
-// The window's own scroll bars, read at the two settings the platform
-// answers with. The bar a reader sees is built from the colours alone and
-// then spent against the setting the window read when it was composed; what
-// that spending comes to is a bar that stands on a resting frame or one that
-// is not there at all, which is what these pixels are.
-
 import (
 	"image"
 	"testing"
@@ -23,20 +17,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheWindowSpendsTheScrollBarSetting lays the window's bar out on a
-// frame nothing has scrolled and nothing is pointing at, once per setting.
-//
-// With the reader's "always" setting the thumb is there: the bar stands for
-// as long as the content overflows. With either of the other two it is the
-// platform's overlay bar, which a resting frame holds nothing of.
 func TestTheWindowSpendsTheScrollBarSetting(t *testing.T) {
 	c := tokens.PlatformLight
-	// The rail's bar rides the pane's own fill, which is the window's one
-	// scrolling region.
 	rides := pane.Surface(c)
 	size := image.Pt(24, 400)
-	// The pixels the bar leaves on the fill it rides, on a frame with no
-	// scroll and no pointer behind it.
 	restingPixels := func(bars desktop.ScrollBarSetting) int {
 		style := scrollBarStyle(scrollbar.FromTokens(c, rides), bars)
 		state := scrollbar.NewState()

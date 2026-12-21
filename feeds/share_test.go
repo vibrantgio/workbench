@@ -1,12 +1,5 @@
 package main
 
-// The toolbar's Share: a bordered button at the trailing end of the share
-// over the article, titled with the platform's share symbol in the toolbar's
-// own label colour. A toolbar action is a button — never a word in the accent
-// and never a link — so what is held here is the button's own box, the colour
-// its symbol reads in, that no accent stands at its site, and that a press on
-// it posts the popover's message.
-
 import (
 	"image"
 	"image/color"
@@ -29,10 +22,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// shareButtonSite is where the window stands the button, stated from the
-// numbers the window and the platform give rather than read off a render:
-// the toolbar's own trailing gutter, the room the share reserves for the
-// button, and the toolbar control's measured height centred in the band.
+// The site is stated from the numbers the window and the platform give rather
+// than read off a render.
 func shareButtonSite() image.Rectangle {
 	var (
 		trail = int(shell.PlatformToolbar.Trail)
@@ -43,10 +34,8 @@ func shareButtonSite() image.Rectangle {
 	return image.Rect(windowSize.X-trail-shareCapDp, top, windowSize.X-trail, top+high)
 }
 
-// TestTheShareButtonIsDrawnInTheToolbarsLabelColour reads the symbol off a render
-// of the window: the colour furthest from the fill the button carries is the
-// toolbar label over that fill, which is what every other symbol in a
-// toolbar control reads in.
+// The colour furthest from the fill the button carries is the toolbar label
+// over that fill.
 func TestTheShareButtonIsDrawnInTheToolbarsLabelColour(t *testing.T) {
 	site := shareButtonSite()
 	for _, tc := range schemes {
@@ -64,11 +53,9 @@ func TestTheShareButtonIsDrawnInTheToolbarsLabelColour(t *testing.T) {
 	}
 }
 
-// TestTheShareButtonDrawsNoAccent is the other half of the ruling: the button
-// carries no blue at all, where the word it replaced was drawn in the accent
-// from end to end. The window's own blue sweep names every place this window
-// has a blue to draw, and the button's site is not among them; this reads the
-// site itself so the claim stands on its own.
+// The window's own blue sweep names every place this window has a blue to
+// draw, and the button's site is not among them; this test reads the site
+// itself so the claim stands on its own.
 func TestTheShareButtonDrawsNoAccent(t *testing.T) {
 	site := shareButtonSite()
 	for _, tc := range schemes {
@@ -88,14 +75,12 @@ func TestTheShareButtonDrawsNoAccent(t *testing.T) {
 	}
 }
 
-// sameColour answers whether two painted colours are the same, alpha aside: a
-// render carries the flattened result, so an accent with alpha of its own is
-// compared on what it paints.
+// Alpha is set aside: a render holds the flattened result, so an accent with
+// alpha of its own is compared on what it paints.
 func sameColour(a, b color.NRGBA) bool { return a.R == b.R && a.G == b.G && a.B == b.B }
 
-// shareButtonFrame drives the live Share control — sharePopover's own anchor,
-// with its own clickable — through a real input.Router, in the box the
-// window's overlay hands it: the toolbar row less its trailing gutter.
+// The frame gives the control the box the window's overlay hands it: the
+// toolbar row less its trailing gutter.
 type shareButtonFrame struct {
 	ops    op.Ops
 	r      gioinput.Router
@@ -139,8 +124,7 @@ func (b *shareButtonFrame) frame() {
 	b.r.Frame(&b.ops)
 }
 
-// click presses and releases at x on the band's centre line and lays out the
-// frame that takes it, then one more so the clickable's answer is drained.
+// The second frame drains the clickable's answer.
 func (b *shareButtonFrame) click(x int) []mvu.Message {
 	b.posted = nil
 	at := f32.Pt(float32(x)+0.5, float32(b.size.Y)/2)
@@ -153,11 +137,6 @@ func (b *shareButtonFrame) click(x int) []mvu.Message {
 	return b.posted
 }
 
-// TestTheShareButtonTakesTheToolbarControlsOwnBox walks the band and asks
-// where the button answers a press. What it answers over is the toolbar
-// control's box — the 24 dp mark with the platform's measured clear room on
-// each side — standing on the toolbar's own trailing gutter. A bare mark
-// would answer over 24 and a word over whatever it happened to set to.
 func TestTheShareButtonTakesTheToolbarControlsOwnBox(t *testing.T) {
 	b := newShareButtonFrame(t)
 	b.frame()
@@ -184,9 +163,6 @@ func TestTheShareButtonTakesTheToolbarControlsOwnBox(t *testing.T) {
 	}
 }
 
-// TestTheShareButtonPostsToggleShare is the button's one act: a press on it
-// posts the message that opens the popover, which is what the word it
-// replaced posted.
 func TestTheShareButtonPostsToggleShare(t *testing.T) {
 	b := newShareButtonFrame(t)
 	b.frame()

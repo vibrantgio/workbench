@@ -1,34 +1,3 @@
-// model.go defines the canonical MVU model for the feeds app, plus the
-// message types and the Update function that reduces them. Every interactive
-// callback (sidebar selection, section toggle, table sort, pagination) lands
-// a message that re-emits the layer observable on the same frame as the click.
-//
-// Messages:
-//   - SelectFeed{Feed FeedID}        — select a feed (filters the articles table, resets to page 1)
-//   - SelectArticle{Article ArticleID} — record the row-clicked article (drives the detail pane)
-//   - SetPage{Page int}              — navigate the articles table to a 1-indexed page
-//   - SetSort{Sort table.Sort}       — set the table sort key/direction
-//   - ToggleSection{Idx int}         — opens or closes rail section Idx
-//   - SelectTab{Idx int}             — switch the detail pane's Reader/Raw/Comments tab
-//   - ToggleShare{}                  — toggle the toolbar's Share popover
-//   - CloseShare{}                   — close the Share popover (destination click, outside press)
-//   - ToggleDeleteConfirm{Feed FeedID} — open a rail row's delete-confirm popover, or close it
-//   - CloseDeleteConfirm{}           — close the delete-confirm popover (outside press)
-//   - ToggleSidebar{}                — show or hide the rail's pane
-//   - SetQuery{Text string}          — set the articles-table search query (resets to page 1)
-//
-// Two of the messages are patterns', not this app's: notifications.Requested and
-// notifications.Expired. A toast request is an ordinary event that becomes an ordinary
-// message — landed by notifications.Notify(gtx, …) from the same callbacks that
-// already land this app's own messages — and the toast queue is model state
-// like everything else here.
-//
-// Update is pure: it takes the current Model and a message and returns the
-// next Model. The Command is DoNothing() everywhere except notifications.Requested,
-// which returns notifications.Expire — the timer that brings the toast's removal back
-// through Update as notifications.Expired. That is the app's only Command; feeds has
-// no async side-effects of its own yet.
-
 package main
 
 import (
@@ -39,45 +8,35 @@ import (
 	"github.com/vibrantgio/patterns/table"
 )
 
-// Model is the complete runtime state of the feeds app.
 type Model struct {
-	feeds           []feedGroup // mutable feed tree, seeded from hardCodedGroups()
+	feeds           []feedGroup
 	selectedFeed    FeedID
 	selectedArticle ArticleID
 	currentPage     int
 	sort            table.Sort
 	openSections    map[int]bool
-	selectedTab     int    // detail pane tab: 0 Reader, 1 Raw, 2 Comments
-	shareOpen       bool   // the toolbar's Share popover visibility
+	selectedTab     int // detail pane tab: 0 Reader, 1 Raw, 2 Comments
+	shareOpen       bool
 	confirmDelete   FeedID // the rail row whose delete-confirm popover stands open
-	query           string // the articles table's search query
-	addFeedOpen     bool   // "Add feed" dialog visibility
-	addFeedError    bool   // empty-URL submit raised the dialog alert
+	query           string
+	addFeedOpen     bool
+	addFeedError    bool // empty-URL submit raised the dialog alert
 
-	// sidebarHidden says the rail's pane has been sent away. It is the
-	// model's because the pane is dismissed by a message; how WIDE the
-	// pane and the list column stand is the shell's own arrangement and
-	// is not model state.
+	// The pane's presence is the model's because the pane is dismissed by a
+	// message; how wide the pane and the list column stand is the shell's own
+	// arrangement and is not model state.
 	sidebarHidden bool
 
-	// The Preferences dialog (⌘,/Ctrl-,) and the two reading preferences it
-	// edits. Both apply the moment they change — nothing here is a draft and
-	// there is nothing to confirm, which is why the surface that edits them is
-	// a dismissible dialog and not a decision dialog.
-	prefsOpen   bool // "Preferences" dialog visibility
-	rowsPerPage int  // articles table page size
-	unreadOnly  bool // restrict the table to unread articles
+	prefsOpen   bool
+	rowsPerPage int
+	unreadOnly  bool
 
-	// notes is the notification queue, oldest first. It is model
-	// state so a toast is reproducible from a message log and assertable
-	// through Update without a frame.
+	// The queue holds the oldest toast first. It is model state so a toast is
+	// reproducible from a message log and assertable through Update without a
+	// frame.
 	notes notifications.Queue
 }
 
-// initialModel returns the seed state: the default feed selected, the first
-// rail section open, Published-descending sort, page 1, the Reader tab,
-// the Share popover closed, the rail standing, and the default reading
-// preferences (every article, ten to a page).
 func initialModel() Model {
 	return Model{
 		feeds:        hardCodedGroups(),
@@ -90,129 +49,85 @@ func initialModel() Model {
 	}
 }
 
-// SelectFeed selects a feed. Switching feeds resets the table to page 1 so
-// the user never lands on an out-of-range page slice for the new feed.
+// Switching feeds resets the table to page 1 so the user never lands on an
+// out-of-range page slice for the new feed.
 type SelectFeed struct{ Feed FeedID }
 
-// SelectArticle records the article whose row was clicked. The detail pane
-// renders the selected article's header, body tabs, and comments
-// placeholder.
 type SelectArticle struct{ Article ArticleID }
 
-// SetPage navigates the articles table to the given 1-indexed page.
+// Page is 1-indexed.
 type SetPage struct{ Page int }
 
-// SetQuery sets the articles table's search query and resets to page 1 —
-// narrowing the run shrinks the result set, so the current page can fall out
-// of range. The search field lands one of these per keystroke, and one
-// carrying the empty text when its clear mark or Escape takes the query
-// back.
-//
-// The query is model state rather than frame state because two things
-// outside the frame need it: it is half of what the table shows, so a test
-// driving this app through messages could not otherwise see or set the
-// visible article set, and the page reset it forces is a model edit.
+// The message resets the table to page 1: narrowing the run shrinks the result
+// set, so the current page can fall out of range. The search field lands one
+// per keystroke, and one with the empty text when its clear mark or Escape
+// takes the query back. The query is model state because the page reset it
+// forces is a model edit, and a test that drives this app through messages
+// could not otherwise see or set the visible article set.
 type SetQuery struct{ Text string }
 
-// SetSort sets the table sort key and direction.
 type SetSort struct{ Sort table.Sort }
 
-// ToggleSection opens rail section Idx if it stands closed and closes it if
-// it stands open. Each section opens and closes on its own, as the
-// platform's mail and file windows do, so any number may stand open at once
-// and opening one closes none of the others. A heading emits exactly one
-// ToggleSection per click, so this reducer owns the open set and the rail
-// owns nothing but the drawing.
+// A heading emits exactly one ToggleSection per click, so this reducer owns
+// the open set and the rail owns nothing but the drawing.
 type ToggleSection struct{ Idx int }
 
-// SelectTab switches the detail pane's tab strip (0 Reader, 1 Raw,
-// 2 Comments). Out-of-range values are stored as-is; patterns/tabs renders
-// them as "no tab selected", which is its documented contract.
+// Idx 0 is Reader, 1 Raw and 2 Comments. Out-of-range values are stored as-is;
+// patterns/tabs renders them as "no tab selected".
 type SelectTab struct{ Idx int }
 
-// ToggleShare flips the toolbar's Share popover open/closed. The reducer owns
-// the flip so the anchor click callback needs no read-back mirror of the
-// current open state.
+// The reducer owns the flip so the anchor click callback needs no read-back
+// mirror of the current open state.
 type ToggleShare struct{}
 
-// CloseShare closes the Share popover. Emitted by destination clicks and by
-// the popover's OnDismiss (outside press / arbitration). Idempotent when the
-// popover is already closed.
+// Destination clicks and the popover's OnDismiss (outside press, arbitration)
+// emit this message.
 type CloseShare struct{}
 
-// ToggleDeleteConfirm opens the named feed row's delete-confirm popover, or
-// closes it when that row's confirm already stands open. Which row's confirm
-// is open is window state — what the reader sees — so the model holds it and
-// the rail reads it, rather than the row holding a flag the frame that takes
-// the click has already read past.
-//
-// One row at a time: the field names a single feed, which is the same answer
-// the popover arbiter gives, and opening one row's confirm closes whichever
-// row had it.
+// Which row's confirm is open is window state, so the model holds it and the
+// rail reads it, rather than the row holding a flag that the frame taking the
+// click has already read past. The field names a single feed, which is the
+// same answer the popover arbiter gives.
 type ToggleDeleteConfirm struct{ Feed FeedID }
 
-// CloseDeleteConfirm closes the delete-confirm popover. Emitted by the
-// popover's OnDismiss (outside press / arbitration). Idempotent when no
-// row's confirm is open.
+// The popover's OnDismiss (outside press, arbitration) emits this message.
 type CloseDeleteConfirm struct{}
 
-// ToggleSidebar sends the rail's pane away, or brings it back. It is the
-// one answer the shell's Toggle Sidebar button gives, wherever that button
-// stands.
+// This message is the one answer the shell's Toggle Sidebar button gives,
+// wherever that button stands.
 type ToggleSidebar struct{}
 
-// OpenAddFeed shows the "Add feed" dialog. It clears any stale alert flag so
-// a fresh open never starts with the empty-URL banner showing.
+// The open clears any stale alert flag so a fresh open never starts with the
+// empty-URL banner showing.
 type OpenAddFeed struct{}
 
-// CloseAddFeed hides the "Add feed" dialog (close button, backdrop press,
-// Escape, or a successful submit). Idempotent when already closed.
 type CloseAddFeed struct{}
 
-// SubmitFeed reduces the dialog's submit. An empty URL raises the dialog alert
-// and appends nothing; a non-empty URL synthesises a feed entry, appends it
-// to the first group, clears the alert, and closes the dialog. The success
-// toast is fired from the click callback (the reducer is pure); the reducer
-// owns the append/alert/close policy.
+// The success toast is fired from the click callback, because the reducer is
+// pure.
 type SubmitFeed struct{ URL string }
 
-// ConfirmDelete removes Feed from its group. If the deleted feed was the
-// selected one, selection falls back to the first remaining feed (and the
-// table resets to page 1, since the old slice no longer applies).
+// When the deleted feed was the selected one, the table resets to page 1,
+// since the old slice no longer applies.
 type ConfirmDelete struct{ Feed FeedID }
 
-// OpenPreferences shows the Preferences pane. Landed by the ⌘,/Ctrl-,
-// accelerator the app chrome binds — arrival is the app's business, not the
-// dialog's. Idempotent when already open.
 type OpenPreferences struct{}
 
-// ClosePreferences hides the Preferences dialog. Landed by its ghost
-// close X, an Escape press, and a backdrop click — all three of which the
-// dialog routes to Props.OnClose because the dismissible dialog purpose says every cheap
-// exit is offered. Idempotent when already closed.
 type ClosePreferences struct{}
 
-// SetRowsPerPage sets the articles table's page size. It resets to page 1:
-// a bigger page size shrinks the page count, so the current page can fall
-// out of range.
+// The message resets the table to page 1: a bigger page size shrinks the page
+// count, so the current page can fall out of range.
 type SetRowsPerPage struct{ Rows int }
 
-// ToggleUnreadOnly flips the unread-only reading preference. It resets to
-// page 1 for the same reason SetRowsPerPage does — hiding read articles
-// shrinks the result set.
+// The message resets the table to page 1: hiding read articles shrinks the
+// result set.
 type ToggleUnreadOnly struct{}
 
-// Update reduces a message into the next Model. It returns mvu.DoNothing()
-// for everything except a toast request, whose expiry timer is the app's one
-// Command.
 func Update(model Model, msg mvu.Message) (Model, mvu.Command) {
 	switch m := msg.(type) {
 	case notifications.Requested:
-		// The toast joins the model now and leaves it later, by message: the
-		// command is a cancellable timer that emits notifications.Expired when the
-		// toast's own Lifetime has run. Read the lifetime off the queued
-		// toast rather than re-deriving it, so the timer and the fade the
-		// stack paints cannot disagree.
+		// Read the lifetime off the queued toast rather than re-deriving it,
+		// so the timer and the fade the stack paints cannot disagree.
 		queue, t := model.notes.Add(m)
 		model.notes = queue
 		return model, notifications.Expire(t.ID, t.Lifetime)
@@ -220,7 +135,7 @@ func Update(model Model, msg mvu.Message) (Model, mvu.Command) {
 		model.notes = model.notes.Remove(m.ID)
 	case SelectFeed:
 		model.selectedFeed = m.Feed
-		model.currentPage = 1 // new feed: reset to the first page.
+		model.currentPage = 1
 	case SelectArticle:
 		model.selectedArticle = m.Article
 	case SetPage:
@@ -231,10 +146,9 @@ func Update(model Model, msg mvu.Message) (Model, mvu.Command) {
 	case SetSort:
 		model.sort = m.Sort
 	case ToggleSection:
-		// Each section stands on its own: the clicked one flips and every
-		// other is left where the reader put it. The map is copied rather
-		// than written through, because the model is a value every frame
-		// reads and a map shared with the last one would change under it.
+		// The map is copied rather than written through, because the model is
+		// a value every frame reads and a map shared with the last one would
+		// change under it.
 		next := make(map[int]bool, len(model.openSections)+1)
 		for i, on := range model.openSections {
 			if on && i != m.Idx {
@@ -269,8 +183,7 @@ func Update(model Model, msg mvu.Message) (Model, mvu.Command) {
 		model.addFeedError = false
 	case SubmitFeed:
 		if strings.TrimSpace(m.URL) == "" {
-			// Empty submit: raise the alert, keep the dialog open, append
-			// nothing. URL validation beyond non-empty is out of scope.
+			// URL validation beyond non-empty is out of scope.
 			model.addFeedError = true
 			break
 		}
@@ -289,8 +202,6 @@ func Update(model Model, msg mvu.Message) (Model, mvu.Command) {
 	case ClosePreferences:
 		model.prefsOpen = false
 	case SetRowsPerPage:
-		// Applied live, with no Save: the table repaginates on the next
-		// frame, underneath the still-open pane.
 		if m.Rows > 0 {
 			model.rowsPerPage = m.Rows
 			model.currentPage = 1
@@ -302,12 +213,8 @@ func Update(model Model, msg mvu.Message) (Model, mvu.Command) {
 	return model, mvu.DoNothing()
 }
 
-// appendFeed synthesises a feed entry from a submitted URL and puts it in the
-// first group, where the rail's name order places it; the group set is fixed,
-// so new feeds join an existing group rather than spawning a section. The
-// title is the URL itself and the FeedID is derived from it so the entry is
-// addressable. groups is copied before mutation so the previous Model's slice
-// is never aliased.
+// The group set is fixed, so new feeds join an existing group rather than
+// spawning a section.
 func appendFeed(groups []feedGroup, url string) []feedGroup {
 	url = strings.TrimSpace(url)
 	out := cloneGroups(groups)
@@ -320,9 +227,7 @@ func appendFeed(groups []feedGroup, url string) []feedGroup {
 	return out
 }
 
-// deleteFeed removes the entry with the given FeedID from whichever group
-// holds it, leaving the (possibly now-empty) group in place so the section
-// count stays fixed. groups is copied before mutation.
+// The group stays in place, possibly empty, so the section count stays fixed.
 func deleteFeed(groups []feedGroup, id FeedID) []feedGroup {
 	out := cloneGroups(groups)
 	for gi := range out {
@@ -337,8 +242,7 @@ func deleteFeed(groups []feedGroup, id FeedID) []feedGroup {
 	return out
 }
 
-// firstFeedID returns the first feed of the first non-empty group, or the
-// empty FeedID if every group is empty (nothing left to select).
+// The result is the empty FeedID if every group is empty.
 func firstFeedID(groups []feedGroup) FeedID {
 	for _, g := range groups {
 		if len(g.Entries) > 0 {
@@ -348,8 +252,8 @@ func firstFeedID(groups []feedGroup) FeedID {
 	return ""
 }
 
-// cloneGroups deep-copies the group slice and each group's entry slice so a
-// reducer mutation never aliases the previous Model's feed tree.
+// The copy is deep so a reducer mutation never aliases the previous Model's
+// feed tree.
 func cloneGroups(groups []feedGroup) []feedGroup {
 	out := make([]feedGroup, len(groups))
 	for i, g := range groups {

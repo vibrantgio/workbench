@@ -26,20 +26,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// railKeyFrameSize is the column the rail's keyboard is driven in below. The
-// keys are the rail's and not any row's, so nothing about the reading depends
-// on what the column is wide or tall enough to draw.
+// The keys are the rail's and not any row's, so nothing about the reading
+// depends on what the column is wide or tall enough to draw.
 var railKeyFrameSize = image.Pt(200, 400)
 
-// TestTheRailsArrowsWalkItsRowsAndReturnOpensOne drives the rail's keys
-// through a real input.Router and reads the row they stand on.
-//
-// A list is a focusable wherever it stands, so the rail takes the keyboard on
-// one tag of its own and the arrows walk its feed rows across the sections
-// that stand open — the second section is collapsed here, so the walk carries
-// none of its rows, and no section's heading is a stop. Return does not move:
-// it answers the feed the cursor stands on, which is what the column turns
-// into a SelectFeed.
 func TestTheRailsArrowsWalkItsRowsAndReturnOpensOne(t *testing.T) {
 	groups := hardCodedGroups()
 	open := map[int]bool{0: true, 2: true}
@@ -120,9 +110,9 @@ func TestTheRailsArrowsWalkItsRowsAndReturnOpensOne(t *testing.T) {
 	}
 }
 
-// railFoldFrame drives the rail's keys through a real input.Router and keeps
-// the sections' disclosure as the window does: a key's answer flips the
-// section it names, and the next frame walks the run that flip leaves.
+// The frame keeps the sections' disclosure as the window does: a key's answer
+// flips the section it names, and the next frame walks the run that flip
+// leaves.
 type railFoldFrame struct {
 	t       *testing.T
 	keys    *railKeys
@@ -175,7 +165,6 @@ func (f *railFoldFrame) frame() {
 	f.router.Frame(ops)
 }
 
-// focus settles the keyboard on the rail.
 func (f *railFoldFrame) focus() {
 	f.t.Helper()
 	f.frame() // registers the tag and asks for the keyboard
@@ -188,7 +177,6 @@ func (f *railFoldFrame) press(name key.Name) {
 	f.frame()
 }
 
-// firstFeed is the first feed the given section carries.
 func (f *railFoldFrame) firstFeed(section int) FeedID {
 	f.t.Helper()
 	if section >= len(f.groups) || len(f.groups[section].Entries) == 0 {
@@ -197,7 +185,6 @@ func (f *railFoldFrame) firstFeed(section int) FeedID {
 	return f.groups[section].Entries[0].ID
 }
 
-// lastFeed is the last feed the given section carries.
 func (f *railFoldFrame) lastFeed(section int) FeedID {
 	f.t.Helper()
 	if section >= len(f.groups) || len(f.groups[section].Entries) == 0 {
@@ -220,14 +207,6 @@ func (f *railFoldFrame) readsOpen(what string, section int, want bool) {
 	}
 }
 
-// TestLeftCollapsesARailSectionAndLandsOnTheNearestRow drives the platform's
-// sidebar keys over the rail through a real input.Router and reads the
-// sections' disclosure and the cursor after each.
-//
-// The platform's sidebar never stops its arrows on a section's heading, so
-// there is nothing under the cursor for Right to open: Left collapses the
-// section the cursor stands in and lands on the nearest row the rail still
-// shows, and a section a pointer collapsed is reopened by a pointer alone.
 func TestLeftCollapsesARailSectionAndLandsOnTheNearestRow(t *testing.T) {
 	f := newRailFoldFrame(t)
 	f.focus()
@@ -268,9 +247,6 @@ func TestLeftCollapsesARailSectionAndLandsOnTheNearestRow(t *testing.T) {
 	}
 }
 
-// TestLeftLandsOnTheRowAboveTheCollapsedSection reads the other landing: a
-// section with rows above it in the run hands the cursor the last of them,
-// which is the nearest row the rail still shows.
 func TestLeftLandsOnTheRowAboveTheCollapsedSection(t *testing.T) {
 	f := newRailFoldFrame(t)
 	f.focus()
@@ -286,9 +262,6 @@ func TestLeftLandsOnTheRowAboveTheCollapsedSection(t *testing.T) {
 	f.readsCursor("Left on a row of the second section", f.lastFeed(0))
 }
 
-// TestRightOnARailRowIsIgnored reads what Right no longer does. A row holds
-// nothing to open — the rail's only disclosures are its headings', and the
-// arrows never stop on one — so the key leaves the rail exactly as it was.
 func TestRightOnARailRowIsIgnored(t *testing.T) {
 	f := newRailFoldFrame(t)
 	f.focus()
@@ -310,9 +283,6 @@ func TestRightOnARailRowIsIgnored(t *testing.T) {
 	}
 }
 
-// TestReturnOnARailRowOpensItsFeed reads Return over the rail: every stop of
-// the walk is a feed row, so Return always goes with the stop and never
-// flips a section's disclosure.
 func TestReturnOnARailRowOpensItsFeed(t *testing.T) {
 	f := newRailFoldFrame(t)
 	f.focus()
@@ -329,11 +299,6 @@ func TestReturnOnARailRowOpensItsFeed(t *testing.T) {
 	f.readsCursor("Return on a feed row", f.firstFeed(0))
 }
 
-// TestAClickOnARailRowHandsTheRailTheKeys reads the composed window in both
-// appearances: a click on a feed row puts the keyboard on the rail, so the
-// row the cursor stands on has the accent pill, and an arrow then walks
-// that pill to the row below while the open feed falls back to the grey one.
-//
 // A gioui.org/widget.Clickable does not take the keyboard when it is clicked,
 // so the row asks for it; without that request the arrows would land wherever
 // the reader last tabbed and the rail would answer nothing.
@@ -399,9 +364,8 @@ func TestAClickOnARailRowHandsTheRailTheKeys(t *testing.T) {
 	}
 }
 
-// railTabFrame lays the rail's own column out and, after it, one more
-// focusable of its own — the control that stands next in the window's
-// reading order. It answers where the keyboard is after each frame.
+// One more focusable after the rail stands for the control that is next in the
+// window's reading order.
 type railTabFrame struct {
 	keys     *railKeys
 	router   *gioinput.Router
@@ -417,8 +381,8 @@ type railTabFrame struct {
 	onSentinel bool
 }
 
-// newRailTabFrame builds the rail with its real rows: the click targets under
-// test are the rows' own, so a stub run of rows would answer nothing.
+// The click targets under test are the rows' own, so a stub run of rows would
+// answer nothing.
 func newRailTabFrame(t *testing.T) *railTabFrame {
 	t.Helper()
 	groups := hardCodedGroups()
@@ -460,8 +424,6 @@ func (f *railTabFrame) frame() {
 	}
 	drawRailColumn(gtx, tokens.PlatformLight, tokens.DefaultTypography, desktop.ScrollBarsWhenScrolling,
 		f.sections, f.headings, f.open, f.scroll, f.kb)
-	// The next focusable after the rail, standing where the window's own
-	// next control stands: what Tab must reach once the rail lets go.
 	area := clip.Rect{Max: image.Pt(1, 1)}.Push(gtx.Ops)
 	event.Op(gtx.Ops, &f.sentinel)
 	area.Pop()
@@ -480,23 +442,17 @@ func (f *railTabFrame) tab() {
 	f.frame()
 }
 
-// railTabFrameSize is tall enough for every row the fixture's open sections
-// carry, so nothing in the reading below turns on a row being scrolled out.
+// The size is tall enough for every row the fixture's open sections hold, so
+// nothing in the reading below turns on a row being scrolled out.
 var railTabFrameSize = image.Pt(200, 800)
 
-// railTabStops is how many forward focus moves the column is given to reach
-// the rail. The bound is loose so a focusable added in front of the rail
-// fails the assertion rather than this loop.
+// The bound is loose so a focusable added in front of the rail fails the
+// assertion rather than this loop.
 const railTabStops = 20
 
-// TestTabLeavesTheRailForTheNextFocusable drives forward focus moves through
-// a real input.Router over the rail's own column.
-//
-// A list is one focusable wherever it stands: the rail takes the keys on its
-// one tag, and the very next move hands them on to what stands after it, as
-// the platform's sidebar does. A focus filter per row — which is what a
-// widget.Clickable registers — would instead walk Tab through the rows one by
-// one, and the arrows would go dead the moment it did.
+// A focus filter per row, which is what a widget.Clickable registers, would
+// walk Tab through the rows one by one, and the arrows would go dead the
+// moment it did.
 func TestTabLeavesTheRailForTheNextFocusable(t *testing.T) {
 	f := newRailTabFrame(t)
 	f.frame() // registers the tags
@@ -522,16 +478,13 @@ func TestTabLeavesTheRailForTheNextFocusable(t *testing.T) {
 	}
 }
 
-// TestTheArrowsStillWalkAfterTabLeaves reads the other half: the rail's rows
-// are walked by the arrows and not by Tab, so a rail the keys have come back
-// to still answers them.
 func TestTheArrowsStillWalkAfterTabLeaves(t *testing.T) {
 	f := newRailTabFrame(t)
 	f.frame()
 	for !f.onRail {
 		f.tab()
 	}
-	f.tab() // away
+	f.tab()
 	f.router.MoveFocus(key.FocusBackward)
 	f.frame()
 	if !f.onRail {
@@ -544,9 +497,6 @@ func TestTheArrowsStillWalkAfterTabLeaves(t *testing.T) {
 	}
 }
 
-// TestARailHeadingAnswersThePointer reads the heading's own target after it
-// stopped being a focusable: the block that collapses a section is operated
-// by the pointer, so a press over it has to reach the heading's gesture.
 func TestARailHeadingAnswersThePointer(t *testing.T) {
 	f := newRailTabFrame(t)
 	f.frame() // registers the tags

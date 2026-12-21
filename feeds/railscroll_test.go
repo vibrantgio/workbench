@@ -20,9 +20,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// railRows is one section's rows as the scroll test stands them: n rows, each
-// one block of the rail's column at the sidebar's own row height, which is
-// the contract feedEntryRows keeps.
+// Each row is one block of the rail's column at the sidebar's own row height,
+// which is the contract feedEntryRows keeps.
 func railRows(n int) railRowSet {
 	return railRowSet{
 		Count: func() int { return n },
@@ -33,11 +32,6 @@ func railRows(n int) railRowSet {
 	}
 }
 
-// TestRailScrollsToItsFoot lays the rail out shorter than its sections and
-// scrolls it. A rail with every section open is taller than the window it
-// stands in, and a column whose foot never comes into view has entries the
-// reader cannot open — so the rail's column is a scroll area, and a real
-// pointer.Scroll delivered through an input.Router has to move it.
 func TestRailScrollsToItsFoot(t *testing.T) {
 	sections := []railSection{
 		{Title: "News", Rows: railRows(12)},
@@ -75,7 +69,6 @@ func TestRailScrollsToItsFoot(t *testing.T) {
 		t.Fatalf("precondition: the rail starts at %+v, want its leading edge", pos)
 	}
 
-	// A wheel over the rail's column.
 	at := f32.Pt(float32(size.X)/2, float32(size.Y)-10)
 	scrollBy := func(dy float32) {
 		r.Queue(pointer.Event{
@@ -109,14 +102,6 @@ func TestRailScrollsToItsFoot(t *testing.T) {
 	}
 }
 
-// TestTheRailRevealsTheCursorsOwnRow walks the rail's keys to the foot of a
-// section taller than the window and reads where the column stopped.
-//
-// The column scrolls by blocks, and a row is one of them: revealing the row
-// the cursor stands on is what brings that row into view. A block holding a
-// section's whole run instead would be revealed by its head, so a cursor at
-// the foot of a long section would leave the reader looking at the section's
-// first rows and not at the row the arrows walked to.
 func TestTheRailRevealsTheCursorsOwnRow(t *testing.T) {
 	const rows = 12
 	run := make([]railRow, rows)
@@ -172,10 +157,9 @@ func TestTheRailRevealsTheCursorsOwnRow(t *testing.T) {
 		t.Fatalf("End put the cursor on %q, want the last row %q", keys.cursor, run[len(run)-1].ID)
 	}
 
-	// The last row is the column's last block, the heading standing first
-	// and one block per row after it. The reading is taken against that
-	// rather than against railRowBlock's answer, so a wrong answer there
-	// fails the reading instead of moving it.
+	// The reading is taken against the column's last block rather than against
+	// railRowBlock's answer, so a wrong answer there fails the reading instead
+	// of moving it.
 	at := len(blocks) - 1
 	if got, ok := railRowBlock(blocks, run, keys.cursor); !ok || got != at {
 		t.Errorf("railRowBlock puts the last row at block %d (found %v), want the column's last block %d", got, ok, at)

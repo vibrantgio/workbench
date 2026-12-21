@@ -15,21 +15,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// railFocusMoves is how many forward focus moves the window is given to land
-// the keyboard on a rail row. The rail's rows stand near the head of the op
-// tree, so it takes two; the bound is loose so a control added in front of
-// them fails the assertion below rather than this loop.
+// The bound is loose so a control added in front of the rail's rows fails the
+// assertion below rather than this loop.
 const railFocusMoves = 12
 
-// TestTheRailDrawsThePlatformsTwoPills reads both pill states off the
-// composed window in both appearances: the open feed has the grey pill
-// while nothing has put the keyboard on the rail, and the accent pill once
-// a forward focus move lands there.
-//
-// Both are measured — the accent pill off voicememos-sidebar-{light,dark}.png
-// and the grey one off finder-sidebar-unfocused-{light,dark}.png — and
-// patterns/sidebar draws both, so what this reads is that this window's own
-// rail takes the pattern's two states rather than one.
 func TestTheRailDrawsThePlatformsTwoPills(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {

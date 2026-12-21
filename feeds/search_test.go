@@ -19,14 +19,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// searchFieldSize is the room the toolbar's share gives the field: the
-// stated width (frame.go) at the toolbar's own depth.
+// The size is the room the toolbar's share gives the field: the stated width
+// (frame.go) at the toolbar's own depth.
 var searchFieldSize = image.Pt(searchFieldWDp, 52)
 
-// driveSearchField materialises the field the window lays out and returns a
-// frame driver and the messages it has posted so far. The field is the live
-// one — articlesSearch's, with its own editor, its clear mark and its
-// Escape — not a copy of it.
 func driveSearchField(t *testing.T) (func(), *[]mvu.Message, *gioinput.Router) {
 	t.Helper()
 
@@ -63,9 +59,8 @@ func driveSearchField(t *testing.T) (func(), *[]mvu.Message, *gioinput.Router) {
 	return frame, &posted, r
 }
 
-// typeIntoSearchField presses in the field to take the keyboard and types
-// one string into it, a frame per step, so the field reports each edit the
-// way a reader's typing does.
+// The typing goes a frame per step, so the field reports each edit the way a
+// reader's typing does.
 func typeIntoSearchField(frame func(), r *gioinput.Router, s string) {
 	frame()
 	mid := f32.Pt(float32(searchFieldSize.X)/2, float32(searchFieldSize.Y)/2)
@@ -78,10 +73,6 @@ func typeIntoSearchField(frame func(), r *gioinput.Router, s string) {
 	frame()
 }
 
-// Escape takes the query back and says so. A search field standing on chrome
-// has nothing to close, so Escape does what the clear mark does: it empties
-// the field and reports the empty query, which is what brings the table back
-// to its whole run. The keyboard stays in the field.
 func TestEscapeClearsTheSearchFieldAndReportsTheEmptyQuery(t *testing.T) {
 	frame, posted, r := driveSearchField(t)
 
@@ -121,8 +112,6 @@ func TestEscapeClearsTheSearchFieldAndReportsTheEmptyQuery(t *testing.T) {
 	}
 }
 
-// The query the reducer keeps is the one the field reported, and setting it
-// takes the table back to page one — the two halves one message carries.
 func TestSetQueryKeepsTheQueryAndResetsToPageOne(t *testing.T) {
 	m := initialModel()
 	m, _ = Update(m, SetPage{Page: 2})

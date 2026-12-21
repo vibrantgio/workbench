@@ -27,19 +27,15 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// bandMargin is the width of the marked band drawn around the window in
-// the capture: a tooltip surface placed past the window's edge paints into
-// it.
+// The band is drawn around the window in the capture; a tooltip surface placed
+// past the window's edge paints into it.
 const bandMargin = 64
 
-// bandMarker is the band's colour, one the window and the tooltip never
-// paint.
+// The window and the tooltip never paint this colour.
 var bandMarker = color.NRGBA{R: 0xff, G: 0x00, B: 0xff, A: 0xff}
 
-// surfaceBox returns the box of the tooltip's surface in window
-// coordinates: every pixel that differs between the two captures and is
-// the surface's fill. The edge and the shadow around the surface are not
-// its pixels, so the window can cut them and leave the surface whole.
+// The box is in window coordinates. The edge and the shadow around the surface
+// are not its pixels, so the window can cut them and leave the surface whole.
 // Inside the window a fill pixel over content of the same colour does not
 // differ; in the band every fill pixel differs from the marker.
 func surfaceBox(waiting, shown *image.RGBA, fill color.NRGBA) image.Rectangle {
@@ -56,15 +52,9 @@ func surfaceBox(waiting, shown *image.RGBA, fill color.NRGBA) image.Rectangle {
 	return box.Sub(image.Pt(bandMargin, bandMargin))
 }
 
-// TestUnreadTooltipIsDrawnWholeAtTheWindowsTrailingEdge lays the list
-// column's rows, as the window builds them, against the window's trailing
-// edge, the way the arrangement places a column: the window's content area
-// is set as the available room at the root, and the column is laid out at
-// its offset with the area moved by it. The Unread header is then the
-// control at the window's trailing edge, and the surface of its tooltip,
-// wider than the header, stands inside the window with at least one column
-// of room on each side. The window is captured inside a marked band, so a
-// surface that runs past the window's edge is read in the band.
+// The column is laid out the way the arrangement places a column: the window's
+// content area is set as the available room at the root, and the column is
+// laid out at its offset with the area moved by it.
 func TestUnreadTooltipIsDrawnWholeAtTheWindowsTrailingEdge(t *testing.T) {
 	m := initialModel()
 	th := rx.Of(theme.Default())
