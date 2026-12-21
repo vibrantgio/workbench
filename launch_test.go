@@ -7,9 +7,6 @@ import (
 	"testing"
 )
 
-// TestRosterCoversEveryApp checks that every entry names a directory beside
-// this command holding a module of its own, and that every such directory has
-// an entry.
 func TestRosterCoversEveryApp(t *testing.T) {
 	entries, err := os.ReadDir(".")
 	if err != nil {
@@ -35,8 +32,8 @@ func TestRosterCoversEveryApp(t *testing.T) {
 	}
 }
 
-// TestRosterNamesAreDistinct guards the Model's key: Name is what a status is
-// stored under, so two apps sharing one would share a lifecycle.
+// Name is what a status is stored under, so two apps sharing one would share a
+// lifecycle.
 func TestRosterNamesAreDistinct(t *testing.T) {
 	seen := make(map[string]bool, len(Apps))
 	for _, app := range Apps {
@@ -47,9 +44,6 @@ func TestRosterNamesAreDistinct(t *testing.T) {
 	}
 }
 
-// TestReleasedLaunchNamesTheAppsOwnRelease covers the first case for every
-// entry in the roster: a released build asks Go for the app's own latest
-// release, by module path, independent of the working directory.
 func TestReleasedLaunchNamesTheAppsOwnRelease(t *testing.T) {
 	const root = "/somewhere/workbench"
 	for _, app := range Apps {
@@ -66,9 +60,6 @@ func TestReleasedLaunchNamesTheAppsOwnRelease(t *testing.T) {
 	}
 }
 
-// TestCheckoutLaunchRunsTheAppNextDoor covers the second case for every entry:
-// a build from source runs the copy in the checkout, from inside the app's own
-// directory so that the app's go.mod anchors the build.
 func TestCheckoutLaunchRunsTheAppNextDoor(t *testing.T) {
 	const root = "/somewhere/workbench"
 	for _, app := range Apps {
@@ -85,9 +76,8 @@ func TestCheckoutLaunchRunsTheAppNextDoor(t *testing.T) {
 	}
 }
 
-// TestReleasedAndCheckoutDiffer pins that the two cases are not the same
-// command, so a released build cannot silently run a checkout and a checkout
-// cannot silently fetch a release.
+// A released build must not silently run a checkout, and a checkout must not
+// silently fetch a release.
 func TestReleasedAndCheckoutDiffer(t *testing.T) {
 	app := Apps[0]
 	if released, checkout := appInvocation(app, "v1.0.0", "/somewhere/workbench"), appInvocation(app, "(devel)", "/somewhere/workbench"); slices.Equal(released.Args, checkout.Args) {
@@ -113,17 +103,15 @@ func TestIsRelease(t *testing.T) {
 	}
 }
 
-// TestOwnVersionIsThisBuild pins what the released case is decided from. A
-// test binary is built from source, so its own version must read as one.
+// A test binary is built from source, so its own version must read as one.
 func TestOwnVersionIsThisBuild(t *testing.T) {
 	if v := ownVersion(); isRelease(v) {
 		t.Errorf("a test binary reports version %q, which reads as a release", v)
 	}
 }
 
-// TestLaunchInvocationInThisCheckout runs the resolution for real: a test
-// binary is built from source and runs in the checkout, so it is exactly the
-// second case, and the answer must point at the app next door.
+// A test binary is built from source and runs in the checkout, so it is exactly
+// the second case, and the answer must point at the app next door.
 func TestLaunchInvocationInThisCheckout(t *testing.T) {
 	root, err := workbenchRoot()
 	if err != nil {
@@ -148,10 +136,8 @@ func TestLaunchInvocationInThisCheckout(t *testing.T) {
 	}
 }
 
-// TestWorkbenchRootWalksUpToTheCheckout builds a checkout-shaped tree in a
-// temporary directory — a root module and an app module under it — and starts
-// inside the app, which is the awkward case: the app's own go.mod is nearer
-// and must not answer.
+// It starts inside the app, which is the awkward case: the app's own go.mod is
+// nearer and must not answer.
 func TestWorkbenchRootWalksUpToTheCheckout(t *testing.T) {
 	root := t.TempDir()
 	writeModule(t, root, rootModule)
@@ -171,9 +157,6 @@ func TestWorkbenchRootWalksUpToTheCheckout(t *testing.T) {
 	}
 }
 
-// TestWorkbenchRootRefusesAnAppAlone confirms the walk cannot mistake an app
-// for the checkout: a module named for one of the apps, with nothing above it,
-// is not an answer.
 func TestWorkbenchRootRefusesAnAppAlone(t *testing.T) {
 	dir := t.TempDir()
 	writeModule(t, dir, rootModule+"/todos")
@@ -191,8 +174,8 @@ func writeModule(t *testing.T, dir, path string) {
 	}
 }
 
-// resolve follows symlinks, because a temporary directory on macOS is reached
-// by one and os.Getwd reports the other side of it.
+// A temporary directory on macOS is reached by a symlink, and os.Getwd reports
+// the other side of it.
 func resolve(t *testing.T, dir string) string {
 	t.Helper()
 	real, err := filepath.EvalSymlinks(dir)

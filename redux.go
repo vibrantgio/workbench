@@ -12,8 +12,6 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// Update folds launch lifecycle messages into the Model. Launch is the only
-// message with a side effect: it returns the streaming launch command below.
 func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	switch msg := message.(type) {
 	case Launch:
@@ -36,7 +34,6 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 	return model, mvu.DoNothing()
 }
 
-// Init returns the seed Model; nothing is running at startup.
 func Init() (Model, mvu.Command) {
 	return Model{}, mvu.DoNothing()
 }
@@ -50,9 +47,6 @@ func findApp(name string) (App, bool) {
 	return App{}, false
 }
 
-// launchCommand starts app with `go` and streams two messages through the MVU
-// loop: Started once the process spawns, then Exited with Ended set when it
-// ends. A start failure sends one Exited with Ended clear and the error.
 func launchCommand(app App) mvu.Command {
 	var cmd *exec.Cmd
 	var stderr bytes.Buffer
@@ -86,10 +80,8 @@ func launchCommand(app App) mvu.Command {
 	})}
 }
 
-// exitDetail is the error text of a process that ended with an error: all of
-// its stderr as the process wrote it, with only the trailing white space
-// removed. Both `go run` compile failures and app panics write their whole
-// account there. The exit error itself is the text only when stderr is empty.
+// Both `go run` compile failures and app panics write their whole account to
+// stderr.
 func exitDetail(err error, stderr *bytes.Buffer) string {
 	if text := strings.TrimRightFunc(stderr.String(), unicode.IsSpace); text != "" {
 		return text

@@ -1,12 +1,3 @@
-// Command workbench is the front door to the example apps: a hero screen whose
-// backdrop is a live seen 3D triangular field, colour-keyed to the live
-// components theme, with the apps floating on it as patterns cards. Clicking
-// Launch runs one and tracks its process through the MVU loop.
-//
-// Each app keeps a module of its own beside this one. A nested module stands
-// outside its parent by Go's rules, so building this command never builds an
-// app and releasing it never releases one; a launch therefore names the app's
-// own latest release rather than anything this build was compiled alongside.
 package main
 
 import (
@@ -25,9 +16,8 @@ import (
 	specwin "github.com/vibrantgio/theme/window"
 )
 
-// winW, winH size the window to the app grid: wide enough for a full row of
-// cells with a margin either side, tall enough for the hero plus every row the
-// roster fills.
+// Wide enough for a full row of cells with a margin either side, tall enough for
+// the hero plus every row the roster fills.
 const winW, winH = unit.Dp(1340), unit.Dp(966)
 
 func main() {
@@ -36,25 +26,20 @@ func main() {
 }
 
 func run() {
-	// On macOS FullSizeContent extends the content behind a transparent title
-	// bar so the background fill and the field reach the window's top edge; on every
-	// other platform it returns no options. app.Title stays even though the
-	// treatment hides the title text — Mission Control, the Dock and VoiceOver
-	// still read it.
+	// app.Title stays even though the full-size content hides the title text:
+	// Mission Control, the Dock and VoiceOver still read it.
 	mvuWin := mvu.NewWindow(append(desktop.FullSizeContent(),
 		app.Title("Vibrant Gio Workbench"),
 		app.Size(winW, winH),
 	)...)
-	// Gio re-hides the standard window buttons on every configuration rebuild,
-	// so ShowWindowButtons re-asserts them on the mvu OnConfigure seam.
-	// Post-construction options must go through mvuWin.Option — never
-	// mvuWin.Window().Option — or the buttons vanish.
+	// Gio re-hides the standard window buttons on every configuration rebuild.
+	// Post-construction options must go through mvuWin.Option, never
+	// mvuWin.Window().Option, or the buttons vanish.
 	desktop.ShowWindowButtons(mvuWin)
 
 	w := specwin.New(mvuWin, specsystem.LiveTheme(time.Second))
 
-	// The menu bar holds the window's actions (menu.go). Away from macOS the
-	// declaration is inert.
+	// Away from macOS the menu bar declaration is inert.
 	menu := desktop.NewMenuBar(mvuWin, MenuItems()...)
 
 	models, runner := mvu.Loop(rx.Merge(mvuWin.Messages(), menu.Messages()), Init, Update)

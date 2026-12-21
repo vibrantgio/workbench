@@ -15,18 +15,14 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// windowFrameSize is the size the window opens at, and the only size these
-// renders are recorded at.
 var windowFrameSize = image.Pt(int(winW), int(winH))
 
-// sharpRadius keeps the renders comparable between machines: anti-aliased
-// rounded corners vary slightly between GPU contexts, which is enough to fail
-// a pixel-exact diff on a page of groups and buttons.
+// Anti-aliased rounded corners vary slightly between GPU contexts, which is
+// enough to fail a pixel-exact diff on a page of groups and buttons.
 var sharpRadius = tokens.RadiusScale{}
 
-// staticThemed is one theme emission frozen into the snapshot the view
-// consumes, with the pinned shaper — Roboto and nothing the machine happens to
-// own — that a stored render has to shape with.
+// A stored render has to shape with the pinned shaper: Roboto and nothing the
+// machine happens to own.
 func staticThemed(colors tokens.PlatformColors) themed {
 	typ := tokens.DefaultTypography
 	return themed{
@@ -39,18 +35,14 @@ func staticThemed(colors tokens.PlatformColors) themed {
 	}
 }
 
-// page is the window as a single layout.Widget: the window's own plane with
-// the hero and the app grid on it. The animated 3D field the running window
-// floats these on is driven by the clock, so it has no one frame to store and
-// is omitted; the plane it is keyed to stands in for it.
+// The animated 3D field is driven by the clock, so it has no one frame to
+// store; the plane it is keyed to stands in for it.
 func page(tok themed, model Model) layout.Widget {
 	return golden.OnWindow(tok.color, golden.Stack(backdrop.Widget(windowPlane(tok.color)), pageContent(tok, model)))
 }
 
-// pageContent is the window's content layer alone — the hero over the app
-// grid, with the theme-driven pieces resolved from the frozen snapshot and no
-// plane under them. It is separate from page so the whole-window render can
-// put the strip inset between the plane and the page.
+// It is separate from page so the whole-window render can put the strip inset
+// between the plane and the page.
 func pageContent(tok themed, model Model) layout.Widget {
 	props := HeroProps
 	props.Shaper = tok.shaper
@@ -61,8 +53,6 @@ func pageContent(tok themed, model Model) layout.Widget {
 	return View(tok, heroW, clicks, model)
 }
 
-// TestWindowGolden records or diffs the window in both colour schemes, with
-// every app in the roster and none of them running.
 func TestWindowGolden(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
@@ -77,9 +67,8 @@ func TestWindowGolden(t *testing.T) {
 	}
 }
 
-// TestSchemesDiffer confirms the two schemes are two renders rather than one
-// drawn twice, which a pair of goldens recorded from the same tokens would
-// otherwise hide.
+// A pair of goldens recorded from the same tokens would hide two schemes that
+// are one render drawn twice.
 func TestSchemesDiffer(t *testing.T) {
 	light := golden.Capture(t, windowFrameSize, page(staticThemed(tokens.PlatformLight), Model{}))
 	dark := golden.Capture(t, windowFrameSize, page(staticThemed(tokens.PlatformDark), Model{}))

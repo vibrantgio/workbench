@@ -13,8 +13,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// requestedWakeup draws one frame of w through a router, as the window does,
-// and returns the wakeup that frame asked for.
 func requestedWakeup(w layout.Widget, r *input.Router) (time.Time, bool) {
 	ops := new(op.Ops)
 	gtx := layout.Context{

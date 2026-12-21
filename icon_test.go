@@ -14,10 +14,6 @@ import (
 	"github.com/vibrantgio/components/golden"
 )
 
-// TestAppIconsAreDrawnInTheTextColour renders every application's icon on the
-// window's own plane in both schemes. Every pixel the icon draws is a mix of
-// the plane and the text colour, the text colour itself is among them, and no
-// pixel is the accent.
 func TestAppIconsAreDrawnInTheTextColour(t *testing.T) {
 	for _, sc := range windowSchemes {
 		t.Run(sc.name, func(t *testing.T) {
@@ -54,8 +50,8 @@ func TestAppIconsAreDrawnInTheTextColour(t *testing.T) {
 	}
 }
 
-// between reports whether every channel of c lies within one 255th of the
-// span from a to b, which is where every mix of the two lands.
+// Every mix of a and b lands within one 255th of the span from a to b in each
+// channel.
 func between(c, a, b color.NRGBA) bool {
 	in := func(v, lo, hi uint8) bool {
 		if lo > hi {
@@ -66,9 +62,6 @@ func between(c, a, b color.NRGBA) bool {
 	return in(c.R, a.R, b.R) && in(c.G, a.G, b.G) && in(c.B, a.B, b.B)
 }
 
-// TestLaunchButtonIsTheDefaultButton renders the launch button at rest in
-// both schemes: its fill is read from the platform's default button fill, and
-// its title is drawn in the text colour the token is paired with.
 func TestLaunchButtonIsTheDefaultButton(t *testing.T) {
 	for _, sc := range windowSchemes {
 		t.Run(sc.name, func(t *testing.T) {

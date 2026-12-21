@@ -23,30 +23,24 @@ import (
 	"github.com/vibrantgio/seen/shape"
 )
 
-// The animated triangle field: a seen 3D triangular patch, tilted back,
-// displaced per-vertex by time-evolving simplex noise, and coloured from a
-// fixed spatial hue field keyed to the live components theme. The patch is
-// centred, so its symmetric overfill margins cover every window edge even
-// under noise displacement.
+// The patch is centred, so its symmetric overfill margins cover every window
+// edge even under noise displacement.
 
-// Field geometry and motion, tuned by eye at every window size from
-// 1000×680 up to a 3008×1692 (6K) display.
+// Tuned by eye at every window size from 1000×680 up to a 3008×1692 (6K)
+// display.
 const (
 	triangleSizePx = 70.0 // world size of one triangle; on-screen size is constant at every window size
 
-	// cameraDist and pushback decouple the field's scale from the window.
-	// The perspective distance is fixed (larger = flatter perspective)
-	// instead of following the window height, and the patch centre is
-	// pinned at a constant depth sized past the tilted patch's half-depth,
-	// so the near edge never crosses the near plane and regrowing the field
-	// never rescales it.
+	// The perspective distance is fixed instead of following the window height,
+	// and the patch centre is pinned at a constant depth past the tilted patch's
+	// half-depth, so the near edge never crosses the near plane and regrowing the
+	// field never rescales it.
 	cameraDist = 2200.0
 	pushback   = -700.0
 
-	// Over-fill margins: perspective foreshortens the tilted patch's far
-	// (top) edge, so the world must extend past the screen for that
-	// narrowed edge to still span the top corners — including under the
-	// ±noiseAmplitude vertex drift.
+	// Perspective foreshortens the tilted patch's far (top) edge, so the world
+	// must extend past the screen for that narrowed edge to still span the top
+	// corners, also under the ±noiseAmplitude vertex drift.
 	coverMarginX = 1.4
 	coverMarginY = 1.5
 	growStep     = 256.0 // dp of slack per regrow, so a resize drag rebuilds in chunks
@@ -59,8 +53,6 @@ const (
 	noiseAmplitude = 0.15
 )
 
-// fieldPalette is the resolved colour recipe for the triangle fills: a smooth
-// spatial hue field centred on hue, swinging ±spread, at fixed sat/lit.
 type fieldPalette struct {
 	hue    float64
 	spread float64
@@ -68,26 +60,24 @@ type fieldPalette struct {
 	lit    float64
 }
 
-// paletteFrom derives the field's palette from the platform's colour set: the
-// hue family follows the platform's accent, and the value range keeps the
-// field a faint backdrop — deep colours on a dark plane, pastel on a light one —
-// so the hero text and the groups floating on it stay readable.
+// The value range keeps the field a faint backdrop, deep colours on a dark
+// plane and pastel on a light one, so the hero text and the groups floating on
+// it stay readable.
 func paletteFrom(c tokens.PlatformColors) fieldPalette {
 	hue, _, _ := rgbToHSL(c.ControlAccent)
 	_, _, backLit := rgbToHSL(c.WindowBackground)
-	// sat 0.55 dark, 0.70 light are the owner's choice (2026-10-21);
-	// saturation is the whole knob, lightness is untouched.
+	// sat 0.55 dark and 0.70 light are the owner's choice; lightness is
+	// untouched.
 	if backLit < 0.5 {
 		return fieldPalette{hue: hue, spread: 0.10, sat: 0.55, lit: 0.30}
 	}
 	return fieldPalette{hue: hue, spread: 0.10, sat: 0.70, lit: 0.80}
 }
 
-// Field owns one seen scene and its animation. All fields except pending are
-// touched only on the events thread (construction happens before the first
-// frame; after that, mutation happens inside the animation tick and the
-// `seengio.Widget`'s resize callback). SetColors may be called from any rx
-// goroutine — it only stores into pending; the tick applies it.
+// Only the events thread touches the fields other than pending: construction
+// runs before the first frame, and later changes run in the animation tick and
+// the `seengio.Widget`'s resize callback. SetColors may be called from any rx
+// goroutine, because it only stores into pending.
 type Field struct {
 	ctx     *seengio.Context
 	scene   *seen.Scene
@@ -101,8 +91,8 @@ type Field struct {
 	hueField           *noise.Simplex3D
 }
 
-// NewField builds the animated field for the given window (the same
-// app.Window mvu's event loop pumps — seen invalidates it to drive frames).
+// window is the same app.Window that mvu's event loop pumps: seen invalidates
+// it to drive frames.
 func NewField(window *app.Window, width, height unit.Dp) *Field {
 	f := &Field{
 		ctx:      seengio.NewContext(window),
@@ -113,9 +103,8 @@ func NewField(window *app.Window, width, height unit.Dp) *Field {
 	f.scene.ShowBackfaces = true
 	f.fit(float64(width), float64(height))
 
-	// Animate: apply any newly-arrived palette, then displace each vertex with
-	// time-evolving 3D noise, indexed from the patch centre so regrowth never
-	// makes the ripple pattern jump.
+	// The noise is indexed from the patch centre, so regrowth never makes the
+	// ripple pattern jump.
 	noiser := noise.NewSimplex3D(0)
 	f.ctx.Animate().OnBefore(func(t, dt time.Duration) {
 		f.applyPending()
@@ -133,7 +122,6 @@ func NewField(window *app.Window, width, height unit.Dp) *Field {
 
 	view := seengio.Widget(f.ctx, func(w, h unit.Dp) {
 		f.scene.FitCenter(0, 0, float64(w), float64(h), cameraDist)
-		// Grow the field when the viewport outgrows what the patch covers.
 		if float64(w)*coverMarginX > f.coveredW || float64(h)*coverMarginY > f.coveredH {
 			f.fit(float64(w), float64(h))
 		}
@@ -149,21 +137,18 @@ func NewField(window *app.Window, width, height unit.Dp) *Field {
 	return f
 }
 
-// Widget returns the field as a plain background layout.Widget.
 func (f *Field) Widget() layout.Widget { return f.view }
 
-// SetColors re-keys the palette to a new platform colour set. Safe from any
-// goroutine; the animation tick applies it on the events thread.
+// Safe from any goroutine; the animation tick applies the palette on the events
+// thread.
 func (f *Field) SetColors(c tokens.PlatformColors) {
 	pal := paletteFrom(c)
 	f.pending.Store(&pal)
 }
 
-// applyPending installs a palette SetColors handed over, if one has arrived.
-// Recolouring belongs to the events thread, so the animation tick calls it
-// before displacing the patch. It is separately callable so a render taken
-// outside a running window — where no tick ever fires — can key the field to a
-// theme before capturing it.
+// The animation tick calls it before displacing the patch, because recolouring
+// belongs to the events thread. A render taken outside a running window, where
+// no tick ever fires, calls it to key the field to a theme before capturing it.
 func (f *Field) applyPending() {
 	if pal := f.pending.Swap(nil); pal != nil {
 		f.pal = *pal
@@ -171,9 +156,7 @@ func (f *Field) applyPending() {
 	}
 }
 
-// fit (re)builds the patch to cover w×h (plus margin and a growStep of slack)
-// at a constant triangle size, then makes it the scene's only object with a
-// fresh layer. Called once up front and again whenever the viewport grows.
+// Called once up front and again whenever the viewport grows.
 func (f *Field) fit(w, h float64) {
 	pw := w*coverMarginX + growStep
 	ph := h*coverMarginY + growStep
@@ -195,10 +178,10 @@ func (f *Field) fit(w, h float64) {
 	}
 	cx, cy := (minX+maxX)/2, (minY+maxY)/2
 
-	// Pin the patch centre at world (0, 0, pushback). The tilt is applied
-	// before the translation (T·R·S), so translate by the *rotated* centre and
-	// add the fixed pushback in Z: the centre stays at one constant depth
-	// however the field regrows, so regrowth never rescales the triangles.
+	// The tilt is applied before the translation (T·R·S), so translate by the
+	// rotated centre and add the fixed pushback in Z: the centre stays at one
+	// constant depth however the field regrows, so regrowth never rescales the
+	// triangles.
 	rot := quaternion.RotX(-0.35)
 	bx, by, bz := rot.Transform(cx*triangleSizePx, cy*triangleSizePx, 0)
 	p.SetScale(triangleSizePx, triangleSizePx, triangleSizePx)
@@ -210,24 +193,18 @@ func (f *Field) fit(w, h float64) {
 	f.recolor()
 
 	f.scene.Group.Children = []seen.Node{p}
-	// Fresh layer so the previous patch's cached fragments don't linger.
-	// nsort: view-dependent painter's order, exact for the current eye, and
-	// it never cuts a polygon unless an occlusion cycle is actually on
-	// screen — a height field has none, so the field renders seam-free at
-	// plain depth-sort cost every frame.
+	// A fresh layer, so the previous patch's cached fragments don't linger. nsort
+	// never cuts a polygon unless an occlusion cycle is on screen, and a height
+	// field has none, so the field renders seam-free at plain depth-sort cost.
 	f.ctx.SetLayers(nsort.NewLayerForScene(f.scene))
 }
 
-// recolor fills every face from the fixed hue field evaluated at the face's
-// stable position — its object-space barycentre minus the patch centre, the
-// same basis the Z-noise is indexed by — so a triangle keeps its colour
-// however the field regrows and only a theme change repaints.
-//
-// Keying colour to position rather than face-iteration order is load-bearing:
-// shape.Patch emits faces column-major, so growing the field in height remaps
-// every column's face indices.
 const colorFreq = 0.10 // spatial frequency; lower = larger colour regions
 
+// Colour is keyed to the face's stable position, the same basis the Z-noise is
+// indexed by, so a triangle keeps its colour however the field regrows. Face
+// order is no key: shape.Patch emits faces column-major, so growing the field
+// in height remaps every column's face indices.
 func (f *Field) recolor() {
 	faces := f.patch.Faces()
 	colorFaces(faces, f.halfNx, f.halfNy, f.pal, f.hueField)
@@ -242,7 +219,7 @@ func colorFaces(faces face.Faces, originX, originY float64, pal fieldPalette, hu
 		}
 		bx, by = bx/3-originX, by/3-originY
 		h := pal.hue + pal.spread*hueField.Noise(bx*colorFreq, by*colorFreq, 0)
-		h -= math.Floor(h) // wrap into [0,1)
+		h -= math.Floor(h)
 		faces[i].SetFill(seencolor.ColorHSL(h, pal.sat, pal.lit, 1.0))
 		faces[i].Dirty = true
 	}

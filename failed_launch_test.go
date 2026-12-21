@@ -17,7 +17,6 @@ import (
 	vgcolor "github.com/vibrantgio/theme/color"
 )
 
-// themerApp is the roster entry these tests fail.
 func themerApp(t *testing.T) App {
 	t.Helper()
 	app, ok := findApp("Themer")
@@ -27,15 +26,15 @@ func themerApp(t *testing.T) App {
 	return app
 }
 
-// compileError is a multi-line error text in the shape `go run` writes for a
-// compile failure, with a path long enough to wrap.
+// The shape `go run` writes for a compile failure, with a path long enough to
+// wrap.
 const compileError = "# github.com/vibrantgio/workbench/themer\n" +
 	"./themer.go:12:2: undefined: someIdentifierThatDoesNotExistAnywhereInThisModule\n" +
 	"./themer.go:40:9: cannot use x (variable of type int) as string value in return statement\n" +
 	"./themer.go:41:1: missing return"
 
-// TestEachFailurePathHasItsOwnTitle checks the two titles character for
-// character: the name between U+201C and U+201D, and U+2019 in can’t.
+// The titles are compared character for character: the name is between U+201C
+// and U+201D, and can’t holds U+2019.
 func TestEachFailurePathHasItsOwnTitle(t *testing.T) {
 	app := themerApp(t)
 	if got, want := failureTitle(app, Status{State: Failed}), "The application “Themer” can’t be opened."; got != want {
@@ -46,8 +45,6 @@ func TestEachFailurePathHasItsOwnTitle(t *testing.T) {
 	}
 }
 
-// TestTheReducerRecordsTheFailurePath folds each failure message into the
-// model: Status records which path failed and keeps the whole error text.
 func TestTheReducerRecordsTheFailurePath(t *testing.T) {
 	notOpened := `exec: "go": executable file not found in $PATH`
 	cases := []struct {
@@ -67,9 +64,6 @@ func TestTheReducerRecordsTheFailurePath(t *testing.T) {
 	}
 }
 
-// TestExitDetailKeepsTheWholeErrorText checks that the error text is all of
-// stderr, every line of it, and that the exit error is used only when stderr
-// is empty.
 func TestExitDetailKeepsTheWholeErrorText(t *testing.T) {
 	exit := errors.New("exit status 1")
 	if got := exitDetail(exit, bytes.NewBufferString(compileError+"\n\n")); got != compileError {
@@ -80,11 +74,6 @@ func TestExitDetailKeepsTheWholeErrorText(t *testing.T) {
 	}
 }
 
-// TestAFailedCardDrawsTheErrorAlertOutsideTheButton renders a failed card on
-// each path in both schemes. The alert's box is the span of its hairline. The
-// Error mark is drawn inside that box, the button's fill is drawn below it and
-// never inside it, and the card is the alert's depth taller than a card with
-// no failure.
 func TestAFailedCardDrawsTheErrorAlertOutsideTheButton(t *testing.T) {
 	app := themerApp(t)
 	for _, sc := range windowSchemes {
@@ -128,9 +117,6 @@ func TestAFailedCardDrawsTheErrorAlertOutsideTheButton(t *testing.T) {
 	}
 }
 
-// TestTheAlertShowsTheWholeErrorText measures the alert at the card's slot
-// width. Each line added to the error text makes the alert deeper, so no
-// line of the text is cut off or folded into an ellipsis.
 func TestTheAlertShowsTheWholeErrorText(t *testing.T) {
 	tok := staticThemed(windowSchemes[0].colors)
 	app := themerApp(t)
@@ -153,8 +139,6 @@ func TestTheAlertShowsTheWholeErrorText(t *testing.T) {
 	}
 }
 
-// TestALaunchThatRunsRemovesTheAlert starts a failed app again. The status
-// leaves Failed at once, and the card then has no alert.
 func TestALaunchThatRunsRemovesTheAlert(t *testing.T) {
 	app := themerApp(t)
 	tok := staticThemed(windowSchemes[0].colors)
@@ -172,10 +156,8 @@ func TestALaunchThatRunsRemovesTheAlert(t *testing.T) {
 	}
 }
 
-// alertBox is the alert's rectangle on a card cardH high: from the first to
-// the last row inside the card's own hairline that holds a run of the
-// hairline colour across most of the card's width. Text never draws such a
-// run, and the card's own hairline is on the rows and columns excluded.
+// Text never draws a run of the hairline colour across most of the card's
+// width, and the card's own hairline is on the rows and columns excluded.
 func alertBox(img *image.RGBA, edge color.NRGBA, cardH int) image.Rectangle {
 	w := int(CellW)
 	var box image.Rectangle
@@ -194,8 +176,6 @@ func alertBox(img *image.RGBA, edge color.NRGBA, cardH int) image.Rectangle {
 	return box
 }
 
-// spanOf is the smallest rectangle within r holding every pixel of img that
-// is exactly c.
 func spanOf(img *image.RGBA, c color.NRGBA, r image.Rectangle) image.Rectangle {
 	var span image.Rectangle
 	for y := r.Min.Y; y < r.Max.Y; y++ {

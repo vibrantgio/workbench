@@ -2,27 +2,23 @@ package main
 
 import "golang.org/x/exp/shiny/materialdesign/icons"
 
-// App is one launchable workbench example. Name doubles as the status key in
-// the Model; Dir is both the app's directory beside this command and the last
-// element of its module path.
+// Name is the key of the app's status in the Model. Dir is both the app's
+// directory beside this command and the last element of its module path.
 type App struct {
 	Name  string
 	Dir   string
 	Blurb string
-	Icon  []byte // IconVG data (see llms.txt §Icons)
+	Icon  []byte // IconVG data
 }
 
-// Module is the app's module path: the repository's path with the app's
-// directory appended, which is what Go fetches a release of.
 func (a App) Module() string { return rootModule + "/" + a.Dir }
 
-// rootModule is this command's own module path — the repository root, so that
-// the path names a program that can be fetched and run.
+// This command's own module path is the repository root, so that the path
+// names a program that can be fetched and run.
 const rootModule = "github.com/vibrantgio/workbench"
 
-// Apps is the launch catalogue, in the README's reading order. Every entry
-// must name a directory that exists beside this command, and every such app
-// must have an entry; this command itself is not one of them.
+// The order is the README's reading order. Every entry must name a directory
+// that exists beside this command, and every such app must have an entry.
 var Apps = []App{
 	{
 		Name:  "Todos",

@@ -11,10 +11,6 @@ import (
 	"github.com/vibrantgio/components/golden"
 )
 
-// TestARunningAppsRowDrawsTheNeutralBadge renders an app's name row on the
-// window's own plane in both schemes. While the app runs, the row draws the
-// Neutral badge's fill with its white text on it, and no pixel is the
-// accent. A stopped app's row draws no badge fill.
 func TestARunningAppsRowDrawsTheNeutralBadge(t *testing.T) {
 	for _, sc := range windowSchemes {
 		t.Run(sc.name, func(t *testing.T) {

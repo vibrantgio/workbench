@@ -5,8 +5,7 @@ import (
 	"math"
 )
 
-// rgbToHSL converts an NRGBA colour to HSL with every channel in [0, 1)/[0, 1].
-// Alpha is ignored.
+// h is in [0, 1), s and l are in [0, 1]. Alpha is ignored.
 func rgbToHSL(c color.NRGBA) (h, s, l float64) {
 	r := float64(c.R) / 255
 	g := float64(c.G) / 255
@@ -18,7 +17,7 @@ func rgbToHSL(c color.NRGBA) (h, s, l float64) {
 
 	d := max - min
 	if d == 0 {
-		return 0, 0, l // achromatic
+		return 0, 0, l
 	}
 	if l > 0.5 {
 		s = d / (2 - max - min)
