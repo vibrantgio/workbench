@@ -38,9 +38,8 @@ func LoadConfig(filename string, initial Config) mvu.Command {
 	return mvu.Command{Observable: loader}
 }
 
-// SaveConfig writes a temporary file and renames it over the config file.
-// The runtime runs commands at the same time, and two writes into one open
-// file can leave a mix of both.
+// A temporary file is renamed over the config file. The runtime runs commands
+// at the same time, and two writes into one open file can leave a mix of both.
 func SaveConfig(filename string, config Config) mvu.Command {
 	return mvu.Command{Observable: rx.Create(func(index int) (Next any, Err error, Done bool) {
 		file, err := os.CreateTemp(filepath.Dir(filename), filepath.Base(filename)+".*")
@@ -64,10 +63,8 @@ func SaveConfig(filename string, config Config) mvu.Command {
 	})}
 }
 
-// clientFor builds a Responses-dialect client for a provider: its API key,
-// and its base URL when set (the SDK appends /responses and /models under
-// it, so the catalogue's bases work verbatim for xAI, Groq and
-// OpenRouter); an empty BaseURL keeps the OpenAI default.
+// The SDK appends /responses and /models under the base URL, so the
+// catalogue's bases work verbatim for xAI, Groq and OpenRouter.
 func clientFor(provider Provider) openai.Client {
 	opts := []option.RequestOption{option.WithAPIKey(provider.APIKey)}
 	if provider.BaseURL != "" {
@@ -76,8 +73,7 @@ func clientFor(provider Provider) openai.Client {
 	return openai.NewClient(opts...)
 }
 
-// errText compresses an SDK error to one status-line-sized sentence — the
-// SDK's Error() dumps the whole request and response.
+// The SDK's Error() dumps the whole request and response.
 func errText(err error) string {
 	var apierr *openai.Error
 	if errors.As(err, &apierr) {
@@ -94,20 +90,15 @@ func errText(err error) string {
 	return s
 }
 
-// nonChatMarkers flags /models entries that cannot serve chat completions.
-// Both OpenAI and xAI list their whole catalogue — speech, image, video,
-// embedding and moderation models included — with no protocol-level way to
-// tell chat models apart (the discriminating fields are provider-specific),
-// so the picker filters on these id substrings instead. Conservative: an odd
-// chat model slipping through beats hiding a real one.
+// OpenAI and xAI list their whole catalogue, speech, image, video, embedding
+// and moderation models included, with no protocol-level way to tell chat
+// models apart. An odd chat model slipping through beats hiding a real one.
 var nonChatMarkers = []string{
 	"embed", "whisper", "tts", "dall-e", "moderation",
 	"transcribe", "diarize", "imagine", "-image", "-video",
 	"audio", "realtime", "babbage", "davinci",
 }
 
-// IsChatModel reports whether a /models id looks usable for chat
-// completions.
 func IsChatModel(id string) bool {
 	lower := strings.ToLower(id)
 	for _, marker := range nonChatMarkers {
@@ -118,10 +109,8 @@ func IsChatModel(id string) bool {
 	return true
 }
 
-// FetchModels lists the provider's /models and reports the chat-capable
-// ids (sorted) or the error, tagged with the provider NAME — results are
-// matched by name, so a provider renamed mid-flight simply drops the
-// stale result.
+// Results are matched by the provider's name, so a provider renamed
+// mid-flight drops the stale result.
 func FetchModels(provider Provider) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -147,8 +136,6 @@ func FetchModels(provider Provider) mvu.Command {
 	})
 }
 
-// wireLine is one line of the wire log: the request summary, a raw
-// provider event, the transport error, or the end-of-stream marker.
 type wireLine struct {
 	Time      time.Time       `json:"time"`
 	Kind      string          `json:"kind"` // request | event | error | done
@@ -162,10 +149,8 @@ type wireLine struct {
 	Error     string          `json:"error,omitempty"`
 }
 
-// wireLog appends raw exchange records to logs/wire-YYYY-MM-DD.jsonl, the
-// forensic record when an exchange goes wrong. A nil receiver (the
-// log could not be opened) drops writes silently — logging must never
-// break the exchange it records.
+// A nil receiver (the log could not be opened) drops writes silently:
+// logging must never break the exchange it records.
 type wireLog struct{ file *os.File }
 
 func openWireLog(dir string) *wireLog {
@@ -196,8 +181,7 @@ func (w *wireLog) close() {
 	}
 }
 
-// urlCitation extracts a url_citation annotation's fields; other
-// annotation kinds report ok=false.
+// Other annotation kinds report ok=false.
 func urlCitation(annotation any) (url, title string, ok bool) {
 	m, isMap := annotation.(map[string]any)
 	if !isMap {
@@ -211,13 +195,10 @@ func urlCitation(annotation any) (url, title string, ok bool) {
 	return url, title, url != ""
 }
 
-// RequestResponse streams a Responses API exchange for the given history
-// from the given provider and model, translating the semantic events into
-// stream-tagged reducer messages: text deltas, web-search status and
-// citations, and an explicit completed/failed/done tail so no ending —
-// however abnormal — can pass silently. Every raw event is appended to
-// the wire log. Only settled turns are sent to the model: a failed turn and
-// a note are the application's own record of the exchange, not part of it.
+// An explicit completed/failed/done tail makes sure that no ending, however
+// abnormal, passes silently. Only settled turns are sent to the model: a
+// failed turn and a note are the application's own record of the exchange,
+// not part of it.
 func RequestResponse(id int, provider Provider, modelID string, hist []Message, logdir, chat string) mvu.Command {
 	messages := slices.Clone(hist)
 	return mvu.Command{Observable: rx.Defer(func() rx.Observable[any] {
@@ -293,11 +274,7 @@ func RequestResponse(id int, provider Provider, modelID string, hist []Message, 
 					}
 					return StreamFailed{Stream: id, Err: msg}, nil, false
 				}
-				// Everything else (created, in_progress, item.done, …) is
-				// wire-log-only; keep draining.
 			}
-			// Transport drained: report a dying connection or failed
-			// request once, then the unconditional cleanup marker.
 			if err := stream.Err(); err != nil && !failedEmitted {
 				failedEmitted = true
 				wire.line(wireLine{Kind: "error", Stream: id, Error: errText(err)})
@@ -315,11 +292,8 @@ func RequestResponse(id int, provider Provider, modelID string, hist []Message, 
 	})}
 }
 
-// ParseChatFile replays any of the three chat file formats into memory:
-// the append-only JSONL event log, the legacy wrapped object, and the
-// legacy bare history array. A single JSON document with no event type is
-// the legacy object (events always carry one); anything else decodes as a
-// stream of ChatEvents whose unknown types are skipped.
+// A single JSON document with no event type is the legacy object (events
+// always carry one).
 func ParseChatFile(data []byte) (ChatFile, error) {
 	var cf ChatFile
 	trimmed := bytes.TrimSpace(data)
@@ -364,8 +338,8 @@ func ParseChatFile(data []byte) (ChatFile, error) {
 	return cf, nil
 }
 
-// LoadHist reads a chat's history; the result is tagged with the chat name
-// so a slow read can never be applied to a different conversation.
+// The result is tagged with the chat name so a slow read can never be
+// applied to a different conversation.
 func LoadHist(chat, filename string) mvu.Command {
 	return mvu.Command{Observable: rx.Create(func(index int) (Next any, Err error, Done bool) {
 		if index == 0 {
@@ -383,9 +357,8 @@ func LoadHist(chat, filename string) mvu.Command {
 	})}
 }
 
-// AppendChatEvent appends one timestamped event line to a chat's JSONL
-// history file, creating it if needed. It emits no message; the model was
-// already reduced when the command was issued.
+// It emits no message; the model was already reduced when the command was
+// issued.
 func AppendChatEvent(filename string, event ChatEvent) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		event.Time = time.Now()
@@ -398,8 +371,8 @@ func AppendChatEvent(filename string, event ChatEvent) mvu.Command {
 	})
 }
 
-// CreateChat touches a fresh chat's (empty) history file so renames and
-// deletes have a file to move from the moment the chat exists.
+// The empty file gives renames and deletes a file to move from the moment
+// the chat exists.
 func CreateChat(filename string) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		file, err := os.OpenFile(filename, os.O_CREATE|os.O_WRONLY, 0o644)
@@ -410,13 +383,12 @@ func CreateChat(filename string) mvu.Command {
 	})
 }
 
-// MigrateChats converts pre-JSONL chat files (*.json) to the append-only
-// *.jsonl format, parking the originals under chats/.migrated (directories
-// are invisible to the chat list, and the copies remain as backups). Runs
-// once at startup after RestoreTrash, so trash leftovers convert too.
-// Events are stamped with the source file's modtime — the legacy formats
-// carried no timestamps. A file that fails to parse is left untouched: it
-// never loaded before either, and converting could destroy evidence.
+// The originals are parked under chats/.migrated because directories are
+// invisible to the chat list, and the copies remain as backups. Runs once at startup after RestoreTrash, so
+// trash leftovers convert too. Events are stamped with the source file's
+// modtime, because the legacy formats carried no timestamps. A file that
+// fails to parse is left untouched: it never loaded before either, and
+// converting could destroy evidence.
 func MigrateChats(chatdir string) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		entries, err := os.ReadDir(chatdir)
@@ -481,21 +453,16 @@ func MigrateChats(chatdir string) mvu.Command {
 	})
 }
 
-// EnsureChatDir creates the chat directory (and the data directory above it,
-// on a machine where even that is new). It runs first in the startup
-// sequence, because nothing else in the application creates it and every
-// other command goes through it: Load Chat List reads it, Load History reads
-// a file inside it, and Append Prompt — the command that stands between the
-// composer accepting a first-time user's message and that message existing
-// anywhere — writes one. An existing directory is left exactly as it is.
+// It runs first in the startup sequence, because nothing else in the
+// application creates the directory and every other command goes through it.
+// An existing directory is left exactly as it is.
 func EnsureChatDir(chatdir string) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		return nil, os.MkdirAll(chatdir, 0o755)
 	})
 }
 
-// TrashHist moves a chat's history file into the trash directory, where it
-// stays undoable. It emits no message; the model was already reduced.
+// It emits no message; the model was already reduced.
 func TrashHist(filename, trashname string) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		if err := os.MkdirAll(filepath.Dir(trashname), 0o755); err != nil {
@@ -505,10 +472,9 @@ func TrashHist(filename, trashname string) mvu.Command {
 	})
 }
 
-// RestoreTrash moves every file left in the trash back into the chats
-// directory — deletes not undone before the previous quit reappear rather
-// than silently vanishing. Runs before LoadConfig at startup. A name that
-// meanwhile exists again keeps the live file; the trash copy is dropped.
+// Deletes not undone before the previous quit reappear rather than silently
+// vanish. Runs before LoadConfig at startup. A name that exists again keeps
+// the live file; the trash copy is dropped.
 func RestoreTrash(trashdir, chatdir string) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		entries, err := os.ReadDir(trashdir)
@@ -535,35 +501,35 @@ func RestoreTrash(trashdir, chatdir string) mvu.Command {
 	})
 }
 
-// RenameHist moves a chat's history file to its new name. It emits no
-// message; the model was already reduced when the command was issued.
+// It emits no message; the model was already reduced when the command was
+// issued.
 func RenameHist(oldname, newname string) mvu.Command {
 	return mvu.Do(func() (mvu.Message, error) {
 		return nil, os.Rename(oldname, newname)
 	})
 }
 
-// UndoWindow is how long the undo bar stays visible. It is display-only:
-// Cmd/Ctrl-Z keeps working for the whole session (the file sits in the
-// trash), the bar just stops advertising it.
+// The undo bar stays visible this long. It is display-only: Cmd/Ctrl-Z keeps
+// working for the whole session (the file sits in the trash), the bar just
+// stops advertising it.
 const UndoWindow = 15 * time.Second
 
-// ExpireDelete hides a delete's undo bar after the delay. The generation
-// guards against the timer of a delete whose bar was replaced or dismissed
-// in the meantime. rx.Timer (not time.Sleep) keeps the command cancellable,
-// so quitting the app mid-window does not block the runner's teardown.
+// The generation guards against the timer of a delete whose bar was replaced
+// or dismissed in the meantime. rx.Timer (not time.Sleep) keeps the command
+// cancellable, so quitting the app mid-window does not block the runner's
+// teardown.
 func ExpireDelete(gen int, after time.Duration) mvu.Command {
 	return mvu.Command{Observable: rx.Map(rx.Timer[int](after), func(int) any {
 		return ConfirmDelete{Gen: gen}
 	})}
 }
 
-// EditSettleDelay is long enough not to fire while the user types, and short
+// The delay is long enough not to fire while the user types, and short
 // enough to feel immediate after a paste.
 const EditSettleDelay = 600 * time.Millisecond
 
-// SettleProviderEdit uses rx.Timer and not time.Sleep, so the runtime can
-// cancel the command when the application stops.
+// It uses rx.Timer and not time.Sleep, so the runtime can cancel the command
+// when the application stops.
 func SettleProviderEdit(gen int, provider string, after time.Duration) mvu.Command {
 	return mvu.Command{Observable: rx.Map(rx.Timer[int](after), func(int) any {
 		return ProviderEditSettled{Gen: gen, Provider: provider}
@@ -583,8 +549,8 @@ func LoadChatList(directory string) mvu.Command {
 	return mvu.Command{Observable: rx.Map(chats, func(entries []fs.DirEntry) any {
 		var names ChatList
 		for _, entry := range entries {
-			// Skip directories — notably .trash (undoable deletes) and
-			// .migrated (pre-JSONL backups), which are not live chats.
+			// Directories, notably .trash (undoable deletes) and .migrated (pre-JSONL
+			// backups), are not live chats.
 			if entry.IsDir() {
 				continue
 			}

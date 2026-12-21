@@ -13,10 +13,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheAvatarIsDrawnInTheTranscriptsTextColour draws the assistant's avatar
-// symbol on the transcript's fill in both schemes. Under the Icon entry a
-// symbol on the content is in the text colour: the symbol's solid pixels are
-// the transcript's text colour, and no pixel is near the accent.
 func TestTheAvatarIsDrawnInTheTranscriptsTextColour(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -42,8 +38,6 @@ func TestTheAvatarIsDrawnInTheTranscriptsTextColour(t *testing.T) {
 	}
 }
 
-// symbolPixels counts the pixels of img that are exactly fg, and the pixels
-// within a small distance of the platform's accent.
 func symbolPixels(img *image.RGBA, fg color.NRGBA, c tokens.PlatformColors) (exact, accent int) {
 	near := func(a, b color.NRGBA) bool {
 		d := func(x, y uint8) int {

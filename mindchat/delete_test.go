@@ -11,9 +11,6 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// TestDeleteChatRemovesFileThroughLoop drives the real mvu.Loop: DeleteChat
-// must move the chat's history file into the trash directory (undoable for
-// the whole session), and UndoDelete must move it back.
 func TestDeleteChatRemovesFileThroughLoop(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "chats"), 0o755); err != nil {
@@ -54,7 +51,6 @@ func TestDeleteChatRemovesFileThroughLoop(t *testing.T) {
 		t.Fatalf("chat file was not moved to the trash after DeleteChat")
 	}
 
-	// Undo brings it back.
 	in <- UndoDelete{}
 	for time.Now().Before(deadline.Add(2 * time.Second)) {
 		_, liveErr := os.Stat(file)
@@ -67,8 +63,6 @@ func TestDeleteChatRemovesFileThroughLoop(t *testing.T) {
 	t.Fatalf("chat file was not restored from the trash after UndoDelete")
 }
 
-// TestRenameChatMovesFileThroughLoop drives the real mvu.Loop: OpenRename +
-// RenameChat must run the RenameHist command and move the history file.
 func TestRenameChatMovesFileThroughLoop(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "chats"), 0o755); err != nil {
@@ -107,10 +101,6 @@ func TestRenameChatMovesFileThroughLoop(t *testing.T) {
 	t.Fatalf("history file was not moved: old=%v new=%v", oldFile, newFile)
 }
 
-// TestBackgroundStreamSavesToOwningChatFile drives the real mvu.Loop: an
-// exchange still streaming for alpha while beta is current must append its
-// final answer to ALPHA's file when it completes — never to the currently
-// selected chat's.
 func TestBackgroundStreamSavesToOwningChatFile(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "chats"), 0o755); err != nil {
@@ -136,7 +126,7 @@ func TestBackgroundStreamSavesToOwningChatFile(t *testing.T) {
 	defer sub.Unsubscribe()
 
 	in <- AssistantDelta{Stream: 1, Text: "Once upon a time"}
-	in <- StreamCompleted{Stream: 1} // → append the answer to alpha's file
+	in <- StreamCompleted{Stream: 1}
 
 	alphaFile := filepath.Join(dir, "chats", "alpha.jsonl")
 	betaFile := filepath.Join(dir, "chats", "beta.jsonl")

@@ -25,14 +25,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// paneStripFrame drives the composed window through a real input.Router: the
-// arrangement, the pane with its own top strip, and the toolbar beside it.
-// It holds the clickables the window's controls stand on, so a test can ask
-// where each one answers and read back what a press on it posted.
-//
 // The window is composed rather than the strip laid out alone, because what
 // is under test is where a mark stands in the window and which of the two
-// strips it stands in — neither of which a strip laid out by itself can show.
+// strips it stands in; a strip laid out by itself can show neither.
 type paneStripFrame struct {
 	ops    op.Ops
 	gtx    layout.Context
@@ -43,8 +38,8 @@ type paneStripFrame struct {
 	m      Model
 	posted []mvu.Message
 
-	// newChat is the pane's own mark. The Toggle Sidebar button is ONE
-	// clickable in two places and the frame holds it.
+	// The Toggle Sidebar button is one clickable in two places, and the frame
+	// holds it.
 	newChat widget.Clickable
 }
 
@@ -79,9 +74,8 @@ func (p *paneStripFrame) frame() {
 	p.r.Frame(&p.ops)
 }
 
-// spanIn is one control's own columns between x0 and x1 on the line y, found
-// by walking the line and asking which control the pointer is on. Both ends
-// are inclusive; a control standing nowhere in the run answers -1, -1.
+// Both ends are inclusive; a control standing nowhere in the run answers
+// -1, -1.
 func (p *paneStripFrame) spanIn(x0, x1, y int, c *widget.Clickable) (int, int) {
 	lo, hi := -1, -1
 	for x := x0; x < x1; x++ {
@@ -98,21 +92,11 @@ func (p *paneStripFrame) spanIn(x0, x1, y int, c *widget.Clickable) (int, int) {
 	return lo, hi
 }
 
-// paneMarkStride is what one mark and the gap after it spend: the box every
-// chrome mark in this window is drawn at and the pattern's measured band
-// between two bare marks, which together are the 42 dp between drawn centres
-// read off voicememos-multi-folder-2026-09-18.png.
+// One mark box and the pattern's measured band between two bare marks
+// together are the 42 dp between drawn centres read off
+// voicememos-multi-folder-2026-09-18.png.
 const paneMarkStride = int(shell.MarkDp) + pane.MarkGapDp
 
-// TestThePaneStripStandsNewChatBeforeTheToggle reads the pane's top strip off
-// a composed window: new chat, then the toggle at the trailing corner, each
-// the bare mark box wide, their drawn centres the measured 42 dp apart, and
-// the toggle's own box one margin in from the pane's trailing edge where the
-// Pane pattern keeps it.
-//
-// New chat stands nowhere in the band beside the pane: it adds to the list
-// the pane shows, so it waits for the pane, and the band is walked end to end
-// and must not answer for it.
 func TestThePaneStripStandsNewChatBeforeTheToggle(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -153,17 +137,14 @@ func TestThePaneStripStandsNewChatBeforeTheToggle(t *testing.T) {
 		t.Errorf("the toggle ends %d dp from the pane's trailing edge, want the pattern's margin of %d", got, want)
 	}
 
-	// The band beside the pane, walked end to end on the line its own
-	// controls stand on.
 	if lo, hi := p.spanIn(region.Max.X, windowSize.X, int(WindowButtonCenter), &p.newChat); lo >= 0 {
 		t.Errorf("new chat answers the band at %d-%d; it stands on the pane and nowhere else", lo, hi)
 	}
 }
 
-// TestThePaneMarkPostsANewChat presses the strip's leading mark where the
-// strip stands it and reads back what the pane posted. Where it stands is
-// stated from the pane's trailing edge rather than read off the layout: the
-// toggle one margin in, and the mark before it one stride further.
+// Where the mark stands is stated from the pane's trailing edge rather than
+// read off the layout: the toggle one margin in, and the mark before it one
+// stride further.
 func TestThePaneMarkPostsANewChat(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -189,8 +170,6 @@ func TestThePaneMarkPostsANewChat(t *testing.T) {
 	}
 }
 
-// postedOneOf reports whether a message of want's own kind is among what the
-// pane posted.
 func postedOneOf(got []mvu.Message, want mvu.Message) bool {
 	for _, m := range got {
 		if reflect.TypeOf(m) == reflect.TypeOf(want) {
@@ -200,12 +179,6 @@ func postedOneOf(got []mvu.Message, want mvu.Message) bool {
 	return false
 }
 
-// TestWithThePaneAwayTheRowHoldsTheToggleAlone reads the toolbar in the
-// collapsed state: the toggle that brings the pane back at its leading end,
-// and not one stand-in for the mark that went with the pane. Only the toggle
-// travels, which is what this platform's own sidebars do — so while the pane
-// is away the window offers a new chat nowhere, and a screen reader is told
-// of no such control either.
 func TestWithThePaneAwayTheRowHoldsTheToggleAlone(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -233,20 +206,10 @@ func TestWithThePaneAwayTheRowHoldsTheToggleAlone(t *testing.T) {
 	}
 }
 
-// settingsFootBand is how deep a band at the pane's foot the sweep below
-// walks. It is wider than the row the footer used to stand in, so a control
-// left behind anywhere near the pane's foot is caught.
+// The band is wider than a footer row, so a control left behind anywhere
+// near the pane's foot is caught.
 const settingsFootBand = 64
 
-// TestThePaneOffersNoSettingsControlAndTheMenusMessageOpensIt reads the
-// composed window through a real input.Router.
-//
-// Settings acts on the application and not on the conversation, so it has no
-// control in the window at all: the pane's semantic tree names none, and a
-// press anywhere in the band at the pane's foot — where its footer used to
-// stand — posts nothing that opens the dialog. The menu's own item carries
-// the message instead, and that message still opens the dialog through
-// Update, which is the whole of what moved.
 func TestThePaneOffersNoSettingsControlAndTheMenusMessageOpensIt(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()
@@ -297,13 +260,6 @@ func TestThePaneOffersNoSettingsControlAndTheMenusMessageOpensIt(t *testing.T) {
 	}
 }
 
-// TestThePanesTrailingEdgeIsASplitterTheReaderCanDrag is the owner's finding:
-// a window with a sidebar has a splitter on the pane's trailing edge, and
-// this one had none. The boundary is taken hold of where the pane's rim
-// stands and dragged along the row; the pane follows the hand, the content
-// column reflows from where it ends, and the width the drag left is what the
-// window keeps.
-//
 // The arrangement is read back through the shell's own report rather than
 // recomputed from the tokens that placed it: what is asserted is the frame
 // that was drawn.
@@ -321,8 +277,6 @@ func TestThePanesTrailingEdgeIsASplitterTheReaderCanDrag(t *testing.T) {
 		t.Fatalf("the pane's trailing edge stands at %d, want the sidebar's own column at %d", got, want)
 	}
 
-	// The hand takes the boundary where it is drawn and carries it sixty
-	// columns out.
 	const by = 60
 	y := float32(windowSize.Y / 2)
 	at := f32.Pt(float32(opened)-0.5, y)
@@ -344,9 +298,6 @@ func TestThePanesTrailingEdgeIsASplitterTheReaderCanDrag(t *testing.T) {
 	}
 }
 
-// TestTheWindowOpensOnTheKeptArrangement reads a kept file: a window opened
-// on it has the pane's kept width, and the pane stays away when the person
-// sent it away.
 func TestTheWindowOpensOnTheKeptArrangement(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "layout.json")
 	if got, want := shell.OpenArrangement(path, time.Millisecond, defaultArrangement(), frameLimits).Arrangement().PaneWidth, SidebarWidth; got != want {

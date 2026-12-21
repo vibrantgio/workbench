@@ -1,12 +1,3 @@
-// markdown.go renders message bodies through the vibrantgio/markdown
-// module's chat subset: inline styles (bold/italic/code/links/
-// strikethrough) on components/paragraph, fenced code blocks, images, and
-// lists — which the document renders itself, markers hanging off the text
-// column and items spaced by the list's own rhythm. The block constructs
-// that would grow document chrome inside a turn — headings, blockquotes,
-// tables, rules — degrade to plain paragraphs preserving their inline runs.
-// Link clicks open in the system browser.
-
 package main
 
 import (
@@ -18,21 +9,18 @@ import (
 	"github.com/vibrantgio/markdown"
 )
 
-// msgRow is one rendered history entry: the message plus, for the
-// assistant's answers, the parsed markdown document the pane lays out. Every
-// other kind of line keeps a plain label (Doc == nil) — the user's own turn
-// included, which is shown as the text they typed rather than as a document
+// Doc is nil for every kind of line but the assistant's answers; the user's
+// own turn is shown as the text they typed rather than as a document
 // rendered from it.
 type msgRow struct {
 	Msg Message
 	Doc *markdown.Document
 }
 
-// docCache maps history rows onto their markdown Documents across model
-// emissions, so a stable message keeps its Document — and with it the
-// paragraph link interaction state — while the model re-emits around it.
-// Rows is called at emission scope only (inside the view's combine Map);
-// the frame never touches the cache, only the msgRow slice it produced.
+// A stable message keeps its Document, and with it the paragraph link
+// interaction state, while the model re-emits around it. Rows is called at
+// emission scope only (inside the view's combine Map); the frame never
+// touches the cache.
 type docCache struct {
 	docs map[string]*markdown.Document
 }
@@ -41,14 +29,10 @@ func newDocCache() *docCache {
 	return &docCache{docs: map[string]*markdown.Document{}}
 }
 
-// Rows resolves the visible history to message rows. Each answer's key is
-// its index plus content, so a streaming delta re-parses just the row it
-// grew while every settled row hits the cache. Keys absent from the new
-// history are dropped, so deltas and chat switches never leak Documents.
-//
-// An answer still arriving is parsed like any other: it is the same document
-// with less of it. Before the first token there is nothing to parse, and the
-// row draws the progress row that the answer replaces.
+// Each answer's key is its index plus content, so a streaming delta re-parses
+// just the row it grew while every settled row hits the cache. Keys absent
+// from the new history are dropped, so deltas and chat switches never leak
+// Documents.
 func (c *docCache) Rows(history []Message) []msgRow {
 	next := make(map[string]*markdown.Document, len(history))
 	rows := make([]msgRow, len(history))
@@ -69,8 +53,8 @@ func (c *docCache) Rows(history []Message) []msgRow {
 	return rows
 }
 
-// rowKey identifies one history row for the cache: position, role, kind,
-// content, and citations (which arrive incrementally during a stream).
+// Citations are part of the key because they arrive incrementally during a
+// stream.
 func rowKey(i int, msg Message) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d\x00%s\x00%s\x00%s", i, msg.Role, msg.Kind, msg.Content)
@@ -83,9 +67,7 @@ func rowKey(i int, msg Message) string {
 	return b.String()
 }
 
-// messageSource is the markdown source a message row parses: the body plus,
-// for answers with web-search citations, a trailing Sources list. Bare URLs
-// autolink (GFM), so each source line is clickable.
+// Bare URLs autolink (GFM), so each source line is clickable.
 func messageSource(msg Message) []byte {
 	var b strings.Builder
 	b.WriteString(msg.Content)
@@ -105,18 +87,10 @@ func messageSource(msg Message) []byte {
 	return []byte(b.String())
 }
 
-// degrade maps a parsed block tree onto the chat subset: paragraphs, code
-// blocks, and images pass through (the document renders an image via the
-// style's provider — bundled SVG icons — and falls back to alt text
-// itself), and so do lists, whose markers, hanging indent and item spacing
-// the document draws itself. What is left would grow document chrome inside
-// a turn, so it flattens to plain paragraphs preserving its inline runs:
-// headings lose their scale, blockquotes their bar, table rows join their
-// cells, and rules (no inline content) drop.
-//
-// A list keeps its shape but not its licence: its items' own content
-// recurses through here, so a heading or a table nested in an item lands in
-// the same subset as one at top level.
+// Headings, blockquotes, tables and rules would grow document chrome inside a
+// turn, so they flatten to plain paragraphs that keep their inline runs. A
+// list's items recurse through here, so a heading or a table nested in an
+// item lands in the same subset as one at top level.
 func degrade(blocks []markdown.Block) []markdown.Block {
 	var out []markdown.Block
 	for _, b := range blocks {
@@ -144,8 +118,6 @@ func degrade(blocks []markdown.Block) []markdown.Block {
 	return out
 }
 
-// degradeTable flattens a table into one paragraph per row (header first),
-// cells joined with a " | " separator, inline runs preserved.
 func degradeTable(t *markdown.Table) []markdown.Block {
 	var out []markdown.Block
 	rows := append([][]*markdown.TableCell{t.Header}, t.Rows...)
@@ -164,9 +136,6 @@ func degradeTable(t *markdown.Table) []markdown.Block {
 	return out
 }
 
-// openURL opens an absolute web URL in the system browser — the app-layer
-// OS-open handler behind paragraph's OnLinkClick. Non-http(s) destinations
-// are ignored.
 func openURL(url string) {
 	if !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://") {
 		return

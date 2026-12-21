@@ -1,13 +1,8 @@
 package main
 
-// The conversation's own goldens: the four kinds of line this pane draws,
-// in one column, in both schemes.
-//
-// The column is captured on its own rather than inside the whole window
-// because that is what CA2.1 shaped — a picture of the window would carry
-// the pane, the toolbar and the composer through every future diff and
-// bury a moved card in them. The whole window still has its render, and it
-// is a smoke test rather than a stored image (window_render_test.go).
+// The column is captured on its own because a picture of the whole window
+// would carry the pane, the toolbar and the composer through every future
+// diff and bury a moved card in them.
 
 import (
 	"image"
@@ -24,15 +19,12 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// conversationFrame is the size the column is captured at: the transcript's
-// own reading width, and deep enough to hold every kind of line at once.
+// The frame is the transcript's own reading width, and deep enough to hold
+// every kind of line at once.
 var conversationFrame = image.Pt(int(ChatPaneWidth), 720)
 
-// goldenConversation is the history the goldens are drawn from: two settled
-// exchanges, then a third prompt whose answer is still in flight — a note
-// reporting the tool it is running and the arriving row under it — and
-// finally a failed turn. One picture holding all four kinds of line is the
-// only place they can be judged against each other.
+// One picture holding all four kinds of line is the only place they can be
+// judged against each other.
 func goldenConversation() []Message {
 	return []Message{
 		{Role: RoleUser, Kind: KindTurn, Content: "In MVU, how does a button click reach the update function?"},
@@ -48,10 +40,9 @@ func goldenConversation() []Message {
 	}
 }
 
-// goldenThemed is the themed snapshot the stored images are drawn with: the
-// pinned shaper, so the same words shape to the same pixels on every
-// machine, and the shipped scales, so the card and the banner carry the
-// insets and corners the live pane gives them.
+// The pinned shaper shapes the same text to the same pixels on every machine,
+// and the shipped scales give the card and the banner the insets and corners
+// the live pane gives them.
 func goldenThemed(t *testing.T, c tokens.PlatformColors) themed {
 	t.Helper()
 	th := schemeThemed(t, c)
@@ -59,8 +50,6 @@ func goldenThemed(t *testing.T, c tokens.PlatformColors) themed {
 	return th
 }
 
-// conversationColumn draws the history as the pane's list would, over the
-// transcript's own fill.
 func conversationColumn(th themed, history []Message) layout.Widget {
 	rows := newDocCache().Rows(history)
 	return func(gtx layout.Context) layout.Dimensions {
@@ -78,7 +67,6 @@ func conversationColumn(th themed, history []Message) layout.Widget {
 	}
 }
 
-// TestConversationGolden stores the column in both schemes.
 func TestConversationGolden(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -88,16 +76,12 @@ func TestConversationGolden(t *testing.T) {
 	}
 }
 
-// TestTheUserTurnStopsAtItsMeasure holds the card to the two halves of the
-// rule it was given: it is as wide as its words up to UserCardMeasure and no
-// wider, and it is set against the band's trailing edge, which is the
-// trailing edge the answer above it reads to.
 func TestTheUserTurnStopsAtItsMeasure(t *testing.T) {
 	th := goldenThemed(t, tokens.PlatformLight)
 	sentinel := color.NRGBA{R: 255, G: 0, B: 255, A: 255}
 
-	// The card's own fill, which is the one thing on the row that is not the
-	// transcript's: the platform's grouped box, which patterns/card paints.
+	// The card's own fill is the one thing on the row that is not the
+	// transcript's.
 	fill := tokens.PlatformLight.CardFill
 
 	measure := func(body string) (lo, hi, rowW int) {
@@ -147,9 +131,6 @@ func TestTheUserTurnStopsAtItsMeasure(t *testing.T) {
 	}
 }
 
-// TestTurnsShareOneTrailingEdge is what makes the transcript one column
-// rather than two runs of text drifting apart: the answer's measure and the
-// prompt's card read to the same edge.
 func TestTurnsShareOneTrailingEdge(t *testing.T) {
 	var ops op.Ops
 	gtx := layout.Context{
@@ -167,5 +148,5 @@ func TestTurnsShareOneTrailingEdge(t *testing.T) {
 	}
 }
 
-// unitMetric is the one-pixel-per-dp metric the headless captures use.
+// The headless captures use one pixel per dp.
 func unitMetric() unit.Metric { return unit.Metric{PxPerDp: 1, PxPerSp: 1} }

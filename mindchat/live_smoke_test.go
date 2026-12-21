@@ -1,7 +1,7 @@
 package main
 
-// Temporary live smoke test for the Responses transport; guarded by
-// MINDCHAT_LIVE so the regular suite never talks to the network.
+// MINDCHAT_LIVE guards this test so the regular suite never talks to the
+// network.
 
 import (
 	"encoding/json"

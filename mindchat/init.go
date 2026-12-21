@@ -9,32 +9,25 @@ import (
 	_ "github.com/joho/godotenv/autoload"
 )
 
-// appOrg and appName are where this application keeps its own files: the
-// organisation's folder in the OS directory and the application's folder
-// inside it. The chats and config.json stand there, and so does the file
-// the shell keeps the window's arrangement in.
+// The chats, config.json and the file the shell keeps the window's
+// arrangement in are in this folder.
 const (
 	appOrg  = "nl.simpleapps"
 	appName = "mindchat"
 )
 
-// Init returns the seed Model the message scan starts from and the startup
-// command that loads the last-used chat from the config file.
 func Init() (Model, mvu.Command) {
 	datadir, err := DataDir(appOrg, appName)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "mindchat: data dir:", err)
 		os.Exit(1)
 	}
-	// OPENAI_API_KEY is optional — providers are configured in the settings
-	// dialog — and when present it seeds the first provider.
+	// OPENAI_API_KEY is optional; when present it seeds the first provider.
 	return InitIn(datadir, os.Getenv("OPENAI_API_KEY"))
 }
 
-// InitIn is Init's whole body once the data directory is resolved: the seed
-// Model and the startup command sequence, for an arbitrary directory. Init
-// takes the OS one; a test takes an empty one, which is what a fresh install
-// actually is — no chats/, no config.json, nothing.
+// Init passes the OS data directory; a test passes an empty one, which is
+// what a fresh install is.
 func InitIn(datadir, authtoken string) (Model, mvu.Command) {
 	model := Model{DataDir: datadir, AuthToken: authtoken}
 	return model, mvu.DoSequence(

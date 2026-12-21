@@ -1,10 +1,6 @@
 package main
 
-// The rail's and the provider well's rows against the reader's setting: at
-// Always the bar takes a lane of its own and the rows stop short of it; at
-// When scrolling the bar lies over the rows' trailing edge and the rows run
-// the whole width. The rows overflow, because a lane exists only for a bar
-// that is drawn.
+// The rows overflow, because a lane exists only for a bar that is drawn.
 
 import (
 	"fmt"
@@ -25,8 +21,7 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// overflowChats is more conversations than the rail's frame shows, so the
-// rail's bar is drawn.
+// More conversations than the rail's frame shows, so the rail's bar is drawn.
 func overflowChats() ChatList {
 	chats := ChatList{}
 	for i := range 60 {
@@ -35,8 +30,8 @@ func overflowChats() ChatList {
 	return chats
 }
 
-// rowsEndOutside is the x one past the last pixel in region that differs
-// from fill and is not in skip: where the rows' drawing ends.
+// The result is the x one past the last pixel in region that differs from
+// fill and is not in skip.
 func rowsEndOutside(img *image.RGBA, region, skip image.Rectangle, fill color.NRGBA) int {
 	end := 0
 	for y := region.Min.Y; y < region.Max.Y; y++ {
@@ -52,11 +47,6 @@ func rowsEndOutside(img *image.RGBA, region, skip image.Rectangle, fill color.NR
 	return end
 }
 
-// TestTheRailsRowsStopShortOfAStandingBarsLane lays the rail's
-// conversations out with the open one drawn with its pill, which runs to the
-// row's trailing end less the pill's own inset, once per setting. At Always
-// the rows end before the bar's lane, a lane's width further in than where
-// the bar fades.
 func TestTheRailsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 	for _, sc := range schemes {
 		t.Run(sc.name, func(t *testing.T) {
@@ -94,10 +84,6 @@ func TestTheRailsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 	}
 }
 
-// TestTheProviderWellsRowsStopShortOfAStandingBarsLane lays the provider
-// well out with the first provider selected, whose fill runs to the row's
-// trailing end less its own inset, once per setting. At Always the rows end
-// before the bar's lane, a lane's width further in than where the bar fades.
 func TestTheProviderWellsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 	for _, sc := range schemes {
 		t.Run(sc.name, func(t *testing.T) {

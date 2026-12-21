@@ -1,9 +1,5 @@
 package main
 
-// What the settings sheet says when the provider catalogue is empty, and
-// where it says it: the well's own empty state, in the frame its rows
-// would have occupied.
-
 import (
 	"image"
 	"image/color"
@@ -26,10 +22,6 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// wellThemed is the slice of settingsThemed the providers well is a
-// function of: the palette and type it draws in, the bar its rows would
-// scroll under, and the two marks its add/remove pair carries — built the
-// way the dialog's own theme emission builds them.
 func wellThemed(c tokens.PlatformColors) settingsThemed {
 	typ := tokens.DefaultTypography
 	return settingsThemed{
@@ -43,21 +35,9 @@ func wellThemed(c tokens.PlatformColors) settingsThemed {
 	}
 }
 
-// wellSize is the frame of the list of providers in the Providers group.
 // The Settings window gives the content of a group 328 dp.
 var wellSize = image.Pt(328, int(SettingsWellHeight))
 
-// TestTheEmptyProviderWellCentresItsLineInTheRowsFrame holds the sheet's
-// empty state to the platform's placement for a field: the line centres
-// both ways in the frame the well's rows would have occupied — not the
-// well's whole box, which carries the add/remove pair below those rows —
-// and it is set at the size those
-// rows are set at, not at a content column's reading.
-//
-// The line is read off a render of the well itself inside that rectangle,
-// and held against what patterns/shell draws alone in a frame of the same
-// size: the two boxes are equal to the pixel, so the well hands the
-// pattern the rows' whole frame and nothing less.
 func TestTheEmptyProviderWellCentresItsLineInTheRowsFrame(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -100,8 +80,6 @@ func TestTheEmptyProviderWellCentresItsLineInTheRowsFrame(t *testing.T) {
 				t.Errorf("the well sets its line at the content column's reading, %v sp", column.Size)
 			}
 
-			// And it spends the platform's tertiary label over the fill
-			// the well is painted in.
 			want := vgcolor.Flatten(tc.c.TertiaryLabel, fill)
 			if p := wellPlateau(img, fill, region); p.R != want.R || p.G != want.G || p.B != want.B {
 				t.Errorf("the well's line plateaus at #%02x%02x%02x, want TertiaryLabel over the pane, #%02x%02x%02x",
@@ -111,9 +89,6 @@ func TestTheEmptyProviderWellCentresItsLineInTheRowsFrame(t *testing.T) {
 	}
 }
 
-// TestTheEmptyProviderWellTakesNoLane holds the rows' frame against the
-// reader's setting: an empty well draws no bar, so the line stands where it
-// stands when the bar fades, even where the well's bar would stand.
 func TestTheEmptyProviderWellTakesNoLane(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -137,10 +112,6 @@ func TestTheEmptyProviderWellTakesNoLane(t *testing.T) {
 	}
 }
 
-// TestTheEmptyProviderWellNamesNoControl holds the other half of the
-// ruling: the line is the sheet's own sentence about what is missing, so
-// the add segment it used to spell out is not in it. The control is under
-// the well, where it can be pressed.
 func TestTheEmptyProviderWellNamesNoControl(t *testing.T) {
 	if strings.Contains(settingsNoProvidersLine, "+") {
 		t.Errorf("the well says %q, which names the add control; the line names none",
@@ -153,8 +124,6 @@ func TestTheEmptyProviderWellNamesNoControl(t *testing.T) {
 	}
 }
 
-// wellScene draws the providers well alone on the plane the dialog stands
-// on, at the frame the body gives it.
 func wellScene(th settingsThemed, s Model, c tokens.PlatformColors) layout.Widget {
 	clicks := map[int]*widget.Clickable{}
 	var addClick, removeClick widget.Clickable
@@ -165,11 +134,9 @@ func wellScene(th settingsThemed, s Model, c tokens.PlatformColors) layout.Widge
 	}
 }
 
-// wellRowsRegion is the rectangle the well's rows stand in, in the well's
-// own frame: the pane's inset on every side,
-// and the add/remove pair with its own air off the foot. It is the flex's
-// arithmetic restated, with the pair's height measured rather than
-// assumed, since the segmented control reports its own.
+// The rectangle is in the well's own frame. It restates the flex's
+// arithmetic, with the pair's height measured rather than assumed, since the
+// segmented control reports its own.
 func wellRowsRegion(t *testing.T, th settingsThemed) image.Rectangle {
 	t.Helper()
 	inset := int(SettingsPaneInset)
@@ -182,8 +149,6 @@ func wellRowsRegion(t *testing.T, th settingsThemed) image.Rectangle {
 	)
 }
 
-// drawnSize lays one layout.Widget out at the given frame and reports
-// what it measured itself at.
 func drawnSize(t *testing.T, frame image.Point, w layout.Widget) image.Point {
 	t.Helper()
 	var dims layout.Dimensions
@@ -194,8 +159,6 @@ func drawnSize(t *testing.T, frame image.Point, w layout.Widget) image.Point {
 	return dims.Size
 }
 
-// wellEmptyStateProbe draws the pattern alone in a frame of the given size
-// on the well's own fill, at the size the well's rows are set at.
 func wellEmptyStateProbe(t *testing.T, th settingsThemed, size image.Point, line string) *image.RGBA {
 	t.Helper()
 	fill := th.palette.Pane
@@ -206,9 +169,6 @@ func wellEmptyStateProbe(t *testing.T, th settingsThemed, size image.Point, line
 	})
 }
 
-// wellLineHeight is how tall the painted glyphs of the line stand when it
-// is set at a stated style in the colour the empty state spends, read off
-// a drawing of nothing else.
 func wellLineHeight(t *testing.T, th settingsThemed, style tokens.TextStyle) int {
 	t.Helper()
 	fill := th.palette.Pane
@@ -221,11 +181,9 @@ func wellLineHeight(t *testing.T, th settingsThemed, style tokens.TextStyle) int
 	return wellGlyphBox(img, img.Bounds(), fill).Dy()
 }
 
-// wellGlyphBox is the box the line's glyphs occupy inside one region of a
-// render: every pixel standing at least a fifth of the way from the well's
-// own fill to the colour the glyphs plateau at. A share of the plateau
-// rather than "not the fill", because the pane's rounded corners leave a
-// ramp of anti-aliased pixels a cruder reading would take for a glyph.
+// The threshold is a share of the plateau rather than "not the fill",
+// because the pane's rounded corners leave a ramp of anti-aliased pixels a
+// cruder reading would take for a glyph.
 func wellGlyphBox(img *image.RGBA, region image.Rectangle, fill color.NRGBA) image.Rectangle {
 	least := wellFromFill(wellPlateau(img, fill, region), fill) / 5
 	box := image.Rectangle{}
@@ -245,14 +203,10 @@ func wellGlyphBox(img *image.RGBA, region image.Rectangle, fill color.NRGBA) ima
 	return box
 }
 
-// wellFromFill is how far a painted pixel stands from the fill it was
-// painted over, summed across the three channels.
 func wellFromFill(c color.RGBA, fill color.NRGBA) int {
 	return abs(int(c.R)-int(fill.R)) + abs(int(c.G)-int(fill.G)) + abs(int(c.B)-int(fill.B))
 }
 
-// wellPlateau is the painted colour furthest from the fill inside a
-// region, which is the colour of the pixels the glyphs cover wholly.
 func wellPlateau(img *image.RGBA, fill color.NRGBA, region image.Rectangle) color.RGBA {
 	var found color.RGBA
 	far := -1

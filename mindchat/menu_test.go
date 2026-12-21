@@ -16,9 +16,6 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// postedByChord drives the real key area the window lays out for name — the
-// layout.Widget ChordAreas builds, not a copy of it — and returns every
-// message it posted for one press of that chord with the platform modifier.
 func postedByChord(t *testing.T, name key.Name) []mvu.Message {
 	t.Helper()
 
@@ -43,14 +40,10 @@ func postedByChord(t *testing.T, name key.Name) []mvu.Message {
 	return posted
 }
 
-// The item and the chord must be the same action, not two spellings of one.
-// Each declared menu item is matched to the chord on its key and the two
-// messages compared — the chord's read out of the layout.Widget the window
-// lays out, the item's out of the declaration handed to the menu bar. A menu
-// that opened settings while Cmd-comma toggled the pane is the failure this
-// forbids, and it is worth forbidding because on this platform only one of
-// the two ever fires: the menu answers the key equivalent before the window
-// sees it.
+// A menu that opened settings while Cmd-comma toggled the pane is the failure
+// this forbids, and it is worth forbidding because on this platform only one
+// of the two ever fires: the menu answers the key equivalent before the
+// window sees it.
 func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	items := MenuItems(desktop.SettingsItem(settings.Message{}))
 	if len(items) != 3 {
@@ -77,10 +70,6 @@ func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	}
 }
 
-// Which menu each item lands in is load-bearing: settings
-// belongs to the application's own menu on this platform — the only place
-// this window offers them — and the other two belong to menus of their own
-// beside it.
 func TestSettingsStandsInTheApplicationsOwnMenu(t *testing.T) {
 	want := map[string]string{
 		"New Chat":                "File",
@@ -102,10 +91,6 @@ func TestSettingsStandsInTheApplicationsOwnMenu(t *testing.T) {
 	}
 }
 
-// Undo must stay out of the menu. A menu key equivalent is answered before
-// the key reaches the window, so an Undo item would take Cmd-Z from every
-// focused editor in the application — the layering OnShortcutKey exists to
-// preserve. The window still answers it.
 func TestUndoIsAWindowChordAndNotAMenuItem(t *testing.T) {
 	for _, item := range MenuItems(desktop.SettingsItem(settings.Message{})) {
 		if strings.EqualFold(item.Key, "z") {
@@ -121,9 +106,6 @@ func TestUndoIsAWindowChordAndNotAMenuItem(t *testing.T) {
 	}
 }
 
-// Every chord the window answers is laid out, menu-carried or not: away from
-// macOS the menu declaration is inert, and the key area is then the action's
-// only route.
 func TestTheWindowLaysOutEveryChord(t *testing.T) {
 	if got, want := len(ChordAreas(func(layout.Context, mvu.Message) {})), len(MenuCommands)+len(WindowChords); got != want {
 		t.Fatalf("the window lays out %d key areas, want one per chord (%d)", got, want)

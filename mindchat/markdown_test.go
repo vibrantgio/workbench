@@ -1,24 +1,15 @@
 package main
 
-// Tests for the message-body markdown pipeline: representative bodies parse
-// into the chat subset — inline styles, code fences and lists pass through,
-// the block constructs that would grow document chrome degrade to plain
-// paragraphs preserving their inline runs — and the doc cache keeps a stable
-// message's Document across emissions.
-
 import (
 	"testing"
 
 	"github.com/vibrantgio/markdown"
 )
 
-// parseBody runs a message body through the same pipeline MessageRow
-// renders: parse, then degrade to the chat subset.
 func parseBody(body string) []markdown.Block {
 	return degrade(markdown.Parse([]byte(body)))
 }
 
-// paragraph asserts the block is a paragraph and returns it.
 func paragraph(t *testing.T, b markdown.Block) *markdown.Paragraph {
 	t.Helper()
 	p, ok := b.(*markdown.Paragraph)
@@ -28,8 +19,6 @@ func paragraph(t *testing.T, b markdown.Block) *markdown.Paragraph {
 	return p
 }
 
-// TestInlineStylesParagraph parses a representative chat message with every
-// inline style: bold, italic, code, link, strikethrough.
 func TestInlineStylesParagraph(t *testing.T) {
 	blocks := parseBody("Use **bold**, *italic*, `code`, [a link](https://gioui.org) and ~~gone~~.")
 	if len(blocks) != 1 {
@@ -63,8 +52,6 @@ func TestInlineStylesParagraph(t *testing.T) {
 	}
 }
 
-// TestCodeFencePassesThrough keeps a fenced code block — with its language —
-// alongside the prose.
 func TestCodeFencePassesThrough(t *testing.T) {
 	blocks := parseBody("Try this:\n\n```go\nfunc main() {}\n```\n")
 	if len(blocks) != 2 {
@@ -79,8 +66,6 @@ func TestCodeFencePassesThrough(t *testing.T) {
 	}
 }
 
-// TestBlockquoteDegradesToParagraph flattens a quoted message to a plain
-// paragraph that keeps its inline styling.
 func TestBlockquoteDegradesToParagraph(t *testing.T) {
 	blocks := parseBody("> quoted **wisdom** here\n")
 	if len(blocks) != 1 {
@@ -98,8 +83,6 @@ func TestBlockquoteDegradesToParagraph(t *testing.T) {
 	}
 }
 
-// TestBlocksDegradeToParagraphs maps the remaining unsupported constructs
-// down: headings flatten, table rows join their cells, rules drop.
 func TestBlocksDegradeToParagraphs(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
@@ -131,9 +114,6 @@ func TestBlocksDegradeToParagraphs(t *testing.T) {
 	}
 }
 
-// TestImagePassesThrough verifies an image block survives degrade — the
-// document renders it via the style's provider (bundled SVG icons) and
-// falls back to alt text itself for unknown destinations.
 func TestImagePassesThrough(t *testing.T) {
 	blocks := parseBody("![OpenAI](openai.svg)\n")
 	if len(blocks) != 1 {
@@ -148,8 +128,6 @@ func TestImagePassesThrough(t *testing.T) {
 	}
 }
 
-// TestBundledIconServes verifies the embedded asset tree serves the OpenAI
-// icon as a vector image — proving the bundled SVG parses.
 func TestBundledIconServes(t *testing.T) {
 	w, err := mdImages.ImageWidget("openai.svg")
 	if err != nil || w == nil {
@@ -160,7 +138,6 @@ func TestBundledIconServes(t *testing.T) {
 	}
 }
 
-// list asserts the block is a list and returns it.
 func mdList(t *testing.T, b markdown.Block) *markdown.List {
 	t.Helper()
 	l, ok := b.(*markdown.List)
@@ -170,11 +147,6 @@ func mdList(t *testing.T, b markdown.Block) *markdown.List {
 	return l
 }
 
-// TestListsReachTheDocumentAsLists holds lists to leaving degrade as lists:
-// the document draws the markers, the hanging indent and the item rhythm, so
-// what leaves must still BE a list — not a run of paragraphs with marker
-// text. A bullet list keeps its items unordered; an ordered one keeps Ordered
-// and the number it starts counting from.
 func TestListsReachTheDocumentAsLists(t *testing.T) {
 	for _, tc := range []struct {
 		name, body string
@@ -210,8 +182,6 @@ func TestListsReachTheDocumentAsLists(t *testing.T) {
 	}
 }
 
-// TestNestedListStaysNested keeps a sublist inside its parent item, where the
-// document indents it, rather than unrolling it into the parent's run.
 func TestNestedListStaysNested(t *testing.T) {
 	blocks := parseBody("- outer\n    - inner one\n    - inner two\n")
 	if len(blocks) != 1 {
@@ -230,9 +200,6 @@ func TestNestedListStaysNested(t *testing.T) {
 	}
 }
 
-// TestListItemContentStaysInTheSubset recurses degrade through item content,
-// so a construct that would grow document chrome does not smuggle itself in
-// under a bullet.
 func TestListItemContentStaysInTheSubset(t *testing.T) {
 	blocks := parseBody("- # head\n")
 	l := mdList(t, blocks[0])
@@ -248,8 +215,6 @@ func TestListItemContentStaysInTheSubset(t *testing.T) {
 	}
 }
 
-// TestTaskItemsKeepTheirCheckbox carries the GFM task flags through degrade,
-// so the document draws a checkbox rather than a bullet.
 func TestTaskItemsKeepTheirCheckbox(t *testing.T) {
 	l := mdList(t, parseBody("- [x] done\n- [ ] todo\n")[0])
 	if len(l.Items) != 2 {
@@ -262,8 +227,6 @@ func TestTaskItemsKeepTheirCheckbox(t *testing.T) {
 	}
 }
 
-// TestCitationsAutolink appends an answer's citations as a Sources list
-// whose bare URLs autolink, so each source is clickable.
 func TestCitationsAutolink(t *testing.T) {
 	msg := Message{
 		Role:    RoleAssistant,
@@ -275,7 +238,6 @@ func TestCitationsAutolink(t *testing.T) {
 		},
 	}
 	blocks := degrade(markdown.Parse(messageSource(msg)))
-	// The Sources block is a real list now, so the links sit in its items.
 	var links []markdown.Span
 	var walk func([]markdown.Block)
 	walk = func(blocks []markdown.Block) {
@@ -303,13 +265,10 @@ func TestCitationsAutolink(t *testing.T) {
 	}
 }
 
-// TestDocCacheReusesStableRows keeps a stable answer's Document pointer
-// across emissions (link state must survive), re-parses a row whose content
-// changed (a streaming delta), and drops rows that left the history.
-//
-// Only the assistant's turns are documents. The user's own turn is shown as
-// the text they typed, so a prompt full of asterisks reads back as the
-// asterisks they wrote rather than as somebody's idea of bold.
+// Link state must survive, so a stable answer keeps its Document pointer
+// across emissions. The user's own turn is shown as the text they typed, so
+// a prompt full of asterisks shows the asterisks they wrote rather than
+// somebody's idea of bold.
 func TestDocCacheReusesStableRows(t *testing.T) {
 	cache := newDocCache()
 	history := []Message{
@@ -324,7 +283,6 @@ func TestDocCacheReusesStableRows(t *testing.T) {
 		t.Fatal("an arriving answer got no Document; it is the same document with less of it in")
 	}
 
-	// A streaming delta grows the answer.
 	history[1].Content = "answer so far"
 	second := cache.Rows(history)
 	if second[1].Doc == first[1].Doc {
@@ -341,8 +299,8 @@ func TestDocCacheReusesStableRows(t *testing.T) {
 		t.Errorf("cache holds %d documents, want 1 (only the answer is a document)", n)
 	}
 
-	// Notes render as plain labels, and so does an answer with nothing in
-	// it yet — that row draws the progress row instead.
+	// An answer with nothing in it yet is a plain label, because that row draws
+	// the progress row instead.
 	rows := cache.Rows([]Message{
 		{Kind: KindNote, Content: "Searching…"},
 		{Role: RoleAssistant, Kind: KindArriving},
