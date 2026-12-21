@@ -16,11 +16,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// buildLayers returns the layer-builder the theme window renders: a
-// backdrop layer and a content layer, both reacting to the live theme. The
-// backdrop is full-bleed, the title-bar strip included; only the resting page
-// starts below it.
-//
 // bars is the platform's "Show scroll bars" setting, read once where the
 // window is composed.
 func buildLayers(modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) func(th rx.Observable[theme.Theme]) []rx.Observable[layout.Widget] {
@@ -32,30 +27,23 @@ func buildLayers(modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) f
 	}
 }
 
-// themed pairs one theme emission with the palette and typography derived
-// from it. Each LiveTheme emission is a static snapshot (every field is an
-// rx.Of), so both derive synchronously.
+// Each LiveTheme emission is a static snapshot (every field is an rx.Of), so
+// the palette and the typography derive synchronously.
 type themed struct {
 	components theme.Theme
 	palette    Palette
 	typ        Type
 	platform   tokens.PlatformColors
-	// typography is the theme's type set, which the list's empty state is
-	// set from.
+	// The list's empty state is set from it.
 	typography tokens.Typography
-	// density is the theme's density, which the toolbar's button is sized
-	// from.
+	// The toolbar's button is sized from it.
 	density tokens.Density
-	// scrollBars is the platform's "Show scroll bars" setting, read once
-	// when the window is composed and passed here, so that no frame asks
-	// the platform and no still render depends on the machine it runs on.
+	// It is read once when the window is composed and passed here, so that no
+	// frame asks the platform and no still render depends on the machine it
+	// runs on.
 	scrollBars desktop.ScrollBarSetting
 }
 
-// listBar is the bar the list draws at its trailing edge: the fading
-// overlay bar the colours alone give, over the window's own plane the list
-// is drawn on, standing without fading where the reader asked for scroll
-// bars always.
 func (t themed) listBar() scrollbar.Style {
 	s := scrollbar.FromTokens(t.platform, t.palette.Backdrop)
 	if t.scrollBars == desktop.ScrollBarsAlways {
@@ -64,13 +52,10 @@ func (t themed) listBar() scrollbar.Style {
 	return s
 }
 
-// ContentLayer renders the page: the latest theme snapshot combined with the
-// latest Model, mapped to a layout.Widget. This is the window's only consumer
-// of the model stream; the backdrop layer is theme-only.
-//
-// The list's scroll state is kept here, at subscription scope, and passed to
-// the page each emission builds, so the list keeps its scroll position across
-// changes to a todo and to the theme.
+// This is the window's only consumer of the model stream; the backdrop layer
+// is theme-only. The list's scroll state is kept here, at subscription scope,
+// and passed to the page each emission builds, so the list keeps its scroll
+// position across changes to a todo and to the theme.
 func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	listState := complist.NewState()
 	themes := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[themed] {
@@ -86,28 +71,22 @@ func ContentLayer(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], 
 		})
 }
 
-// View builds the page's layout.Widget for one (theme, model) pair. The
-// toolbar takes the window's top band, as deep as the platform's toolbar or
-// the native title-bar strip, whichever is deeper, and the list starts below
-// it. Everything here is reconstructed per emission except the list's scroll
+// Everything here is reconstructed per emission except the list's scroll
 // state, which is passed in; per-interaction state (the editor, the
 // clickables) is kept inside the controls for exactly one route's lifetime.
 func View(th themed, model Model, listState *complist.State) layout.Widget {
 	return view(th, model, listState, func() unit.Dp { return shell.ChromeTop(shell.ToolbarDepth) })
 }
 
-// view is View over a stated band depth rather than the window's own, so a
-// test can state a band it has no window to measure.
+// It takes a stated band depth rather than the window's own, so a test can
+// state a band it has no window to measure.
 //
-// The band is the toolbar's, and it carries no fill of its own: the window's
-// own plane is under it, which BackdropLayer already fills full-bleed, so the
-// fill reaches the top edge without anything being painted twice. Only the
-// list has to stay clear of the band.
-//
-// The dialog does not. A scrim with a strip-shaped hole in its top edge
-// isolates nothing, so the dialog and its cover are laid out in the window's
-// own coordinates: transient surfaces lie over the resting window rather than
-// in it.
+// The band carries no fill of its own: the window's own plane is under it,
+// which BackdropLayer already fills full-bleed, so the fill reaches the top
+// edge without anything being painted twice. Only the list has to stay clear
+// of the band. The dialog does not: a scrim with a strip-shaped hole in its
+// top edge isolates nothing, so the dialog and its cover are laid out in the
+// window's own coordinates.
 func view(th themed, model Model, listState *complist.State, band func() unit.Dp) layout.Widget {
 	thObs := rx.Of(th.components)
 	p := th.palette
@@ -137,8 +116,7 @@ func view(th themed, model Model, listState *complist.State, band func() unit.Dp
 		}
 	}
 
-	// The list is the region that scrolls and takes the frame below the
-	// band: its padding is inside it, so its bar is at the window's trailing
+	// The list's padding is inside it, so its bar is at the window's trailing
 	// edge.
 	page := desktop.InsetTop(band, list)
 

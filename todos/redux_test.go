@@ -25,8 +25,8 @@ func TestAddTodoAssignsNextId(t *testing.T) {
 }
 
 func TestAddTodoNeverReusesIdAfterDelete(t *testing.T) {
-	// Delete the highest-Id todo, then add: the new todo must not reuse
-	// Id 1, or a stale SelectTodo/edit route would target the wrong todo.
+	// The new todo must not reuse Id 1, or a stale SelectTodo/edit route
+	// would target the wrong todo.
 	l := ReduceTodoList(seedList(), DeleteTodo{Id: 0})
 	l = ReduceTodoList(l, AddTodo{Text: "New"})
 	if got := l[len(l)-1].Id; got != 2 {

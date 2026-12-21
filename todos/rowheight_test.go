@@ -2,16 +2,12 @@ package main
 
 import "testing"
 
-// contentListRow is the content list row, MEASURED off Reminders' row in
-// reference/macos/controls.md under "What a control inside a row measures":
-// 32 px, y 169–200 in reminders-row-selected-{light,dark}.png. The test pins
-// the measured number and not the token, so a token that drifts fails here.
+// MEASURED off Reminders' row in the stored reference under "What a control
+// inside a row measures": 32 px, y 169–200 in
+// reminders-row-selected-{light,dark}.png. The test pins the measured number
+// and not the token, so a token that drifts fails here.
 const contentListRow = 32
 
-// TestTheRowsAreTheMeasuredRowApart reads the rows off the frame: each
-// checkbox's middle is one content list row below the one above it, and the
-// first row starts at the list's top edge, because a list has no padding at
-// its ends.
 func TestTheRowsAreTheMeasuredRowApart(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {

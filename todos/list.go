@@ -30,29 +30,8 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// List renders the todos on the window's own plane using the components
-// virtual list, with bar drawn at its trailing edge. The list is what this
-// window exists to show rather than something standing on it, so the one
-// fill it paints is the content list selection under the selected row.
-//
-// The list selects as the platform's content lists do: a click on a row
-// selects it and hands the list the keyboard, and the arrow keys move the
-// selection. The selected row's fill spans the row's full height and the
-// list's full width with square ends, and the row's text keeps its own
-// colour. state keeps the selection, so no row is selected until the user
-// selects one.
-//
-// The list is the region that scrolls. Every row is the density's content
-// list row, edge to edge with its neighbours, and the list has no padding at
-// its ends. A row's content is inset on its leading side by the page's
-// Padding and its own and on its trailing side by [rowTrailingInset], so the
-// bar is at the window's trailing edge. The anchor is what
-// [complist.AnchorFor] returns for bar: at Always the bar has a lane of its
-// own and the rows stop short of it, otherwise it lies over the rows'
-// trailing edge.
-//
-// state is the list's scroll position, kept at subscription scope and passed
-// to every layout, so a change to a todo keeps the rows the reader scrolled to.
+// state is kept at subscription scope and passed to every layout, so a change
+// to a todo keeps the rows the reader scrolled to.
 func List(typ Type, th rx.Observable[theme.Theme], p Palette, den tokens.Density, bar scrollbar.Style, state *complist.State, model Model) layout.Widget {
 	rows := make([]rowLayout, len(model.List))
 	ids := make([]int, len(model.List))
@@ -67,38 +46,25 @@ func List(typ Type, th rx.Observable[theme.Theme], p Palette, den tokens.Density
 	return scrollingList(rows, ids, selected, unit.Dp(den.ContentListRowHeight), p.RowSelection, bar, state, postMessage)
 }
 
-// postMessage adds msg to the frame's messages for the update.
 func postMessage(gtx layout.Context, msg mvu.Message) {
 	mvu.MessageOp{Message: msg}.Add(gtx.Ops)
 }
 
-// rowLayout draws one row of the list. sel tells the row whether it is the
-// selected one and gives it the actions that change the selection.
 type rowLayout func(gtx layout.Context, sel rowSelection) layout.Dimensions
 
-// rowSelection is what the list tells a row about the selection.
 type rowSelection struct {
-	// selected is true on the list's selected row.
 	selected bool
-	// choose selects the row and hands the list the keyboard.
+	// It also hands the list the keyboard.
 	choose func(gtx layout.Context)
 }
 
-// scrollingList lays rows out as the list's region that scrolls, each row
-// exactly rowHeight tall, with the insets [List] states. The list's bar
-// counts every row at rowHeight. The selected row is drawn over fill across
-// the row's full size.
+// Each row is exactly rowHeight tall. The list's bar counts every row at
+// rowHeight.
 //
-// A press on a part of a row that holds no control of its own selects the
-// row. The row's checkbox and delete mark keep their own presses, and the
-// row's text selects the row through its own click.
-//
-// Model owns the selection, so the update can read it: ids are the rows'
-// todo Ids and selectedRow is the index of Model's selected todo, or -1. The
-// first frame sets state's selection from selectedRow. A selection that the
-// list changes after that, by a press or a key, is posted through post as
-// SelectTodo. The Delete key with no modifier posts DeleteSelected while the
-// list holds the keyboard, so a text field keeps its own Delete key.
+// Model owns the selection, so the update can read it: ids are the rows' todo
+// Ids and selectedRow is the index of Model's selected todo, or -1. The
+// Delete key with no modifier posts DeleteSelected while the list holds the
+// keyboard, so a text field keeps its own Delete key.
 func scrollingList(rows []rowLayout, ids []int, selectedRow int, rowHeight unit.Dp, fill color.NRGBA, bar scrollbar.Style, state *complist.State, post func(gtx layout.Context, msg mvu.Message)) layout.Widget {
 	idx := make([]int, len(rows))
 	for i := range idx {
@@ -167,17 +133,11 @@ func scrollingList(rows []rowLayout, ids []int, selectedRow int, rowHeight unit.
 	}
 }
 
-// emptyListLine is the list's empty state: the line drawn where the rows
-// would be when there is no todo.
 const emptyListLine = "No Todos"
 
-// EmptyList draws the list's empty state over the frame gtx gives: the line
-// centred both ways in the empty state line role, in the tertiary label colour
-// over the window's own plane.
-//
 // The list is the window's one column, so the frame is the window's full
-// frame, the title-bar strip included, as a column's frame includes the
-// toolbar's share. An empty list draws no bar, so the frame takes no lane.
+// frame, the title-bar strip included. An empty list draws no bar, so the
+// frame takes no lane.
 func EmptyList(gtx layout.Context, th themed) layout.Dimensions {
 	size := gtx.Constraints.Max
 	egtx := gtx
@@ -187,37 +147,26 @@ func EmptyList(gtx layout.Context, th themed) layout.Dimensions {
 	return layout.Dimensions{Size: size}
 }
 
-// The delete mark is a control inside a row, and is drawn as the platform's
-// lists draw theirs, MEASURED in reference/macos/controls.md under "What a
-// control inside a row measures": an 18 px circled mark, 16 px inside the
-// row's trailing edge, in the accent, drawn on the row under the pointer and
-// on the selected row and on no row at rest.
+// The delete mark is drawn as the platform's lists draw theirs, MEASURED in
+// the stored reference under "What a control inside a row measures": an 18 px
+// circled mark, 16 px inside the row's trailing edge.
 const (
-	// rowControlBox is the symbol's square. The reference reads a mark's
-	// extent as the pixels more than 20 levels off the fill, and the circled
-	// symbol in a 20 dp box reads 18 px by that measure, its ring's
-	// antialiased edge included.
+	// The stored reference reads a mark's extent as the pixels more than 20
+	// levels off the fill, and the circled symbol in a 20 dp box reads 18 px
+	// by that measure, its ring's antialiased edge included.
 	rowControlBox unit.Dp = 20
-	// rowTrailingInset is the rows' trailing inset: the box's trailing column
-	// is the drawn extent's, so the mark's extent ends 16 px inside the row's
-	// trailing edge, which is the window's trailing edge.
+	// The box's trailing column is the drawn extent's, so the mark's extent
+	// ends 16 px inside the row's trailing edge, which is the window's
+	// trailing edge.
 	rowTrailingInset unit.Dp = 15
 )
 
-// Row is one todo line: a components checkbox toggling completion, the todo
-// text, and a delete mark drawn while the pointer is over the row or the row
-// is selected. A click on the text of a row that is not selected selects the
-// row; a click on the text of the selected row opens the edit dialog. The
-// text fills the row's height and is centred in it, and the checkbox and the
-// mark are centred on the row's middle. Every change to a todo routes through
-// mvu.MessageOp, so the reducers are the only writers of the todos.
 func Row(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo) rowLayout {
 	row := layout.Flex{Axis: layout.Horizontal, Spacing: layout.SpaceBetween, Alignment: layout.Middle}
 
-	// onSelection is true while the row is drawn selected. The checkbox reads
-	// it on every frame: on the selected row the box stands on the content
-	// list selection, so its fill is a step apart from that grey and not from
-	// the window's plane.
+	// The checkbox reads it on every frame: on the selected row the box
+	// stands on the content list selection, so its fill is a step apart from
+	// that grey and not from the window's plane.
 	var onSelection bool
 
 	// th is a static snapshot (rx.Of), so First() resolves synchronously.

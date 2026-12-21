@@ -21,16 +21,14 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// renderWithPointer draws the list route of the window in two frames through
-// a router, as [captureWithPointer] states.
 func renderWithPointer(t *testing.T, p tokens.PlatformColors, at *f32.Point) *image.RGBA {
 	t.Helper()
 	return captureWithPointer(t, windowSize, windowFrame(p, fixtureModel(""), bandDp), at)
 }
 
-// captureWithPointer draws draw over size in two frames through a router: the
-// first registers the rows' areas, the pointer is then moved to at, and the
-// second frame is the one returned. A nil at leaves the pointer off the frame.
+// The first frame registers the rows' areas; the pointer is then moved to at,
+// and the second frame is the one returned. A nil at leaves the pointer off
+// the frame.
 func captureWithPointer(t *testing.T, size image.Point, draw layout.Widget, at *f32.Point) *image.RGBA {
 	t.Helper()
 	if at == nil {
@@ -41,8 +39,7 @@ func captureWithPointer(t *testing.T, size image.Point, draw layout.Widget, at *
 	})
 }
 
-// captureWithEvents draws draw over size through a router: one frame to
-// register the areas, then one frame after each batch of events is queued.
+// One frame registers the areas, then one frame follows each batch of events.
 // The last frame is the one returned.
 func captureWithEvents(t *testing.T, size image.Point, draw layout.Widget, batches ...[]event.Event) *image.RGBA {
 	t.Helper()
@@ -80,11 +77,9 @@ func captureWithEvents(t *testing.T, size image.Point, draw layout.Widget, batch
 	return img
 }
 
-// accentBox is the bounding box of the pixels in the frame's trailing band
-// that are more than 20 levels off the window's plane, summed over the
-// channels, which is how the reference reads a mark's extent. The band is the
-// 60 columns at the window's trailing edge below the toolbar's band and the
-// shadow its button casts.
+// More than 20 levels off the window's plane, summed over the channels, is
+// how the stored reference reads a mark's extent. The band is below the
+// toolbar's band and the shadow its button casts.
 func accentBox(img *image.RGBA, th themed) image.Rectangle {
 	plane := th.palette.Backdrop
 	abs := func(a, b uint8) int {
@@ -106,11 +101,8 @@ func accentBox(img *image.RGBA, th themed) image.Rectangle {
 	return box
 }
 
-// TestTheDeleteMarkIsDrawnUnderThePointerOnly checks the delete mark against
-// the MEASURED rows of a control inside a row: no row draws it at rest; the
-// row under the pointer draws it, 18 px across, 16 px inside the window's
-// trailing edge, in the accent; and no other row draws it then. The selected
-// row's state is checked in [TestAClickSelectsTheRow].
+// The delete mark is checked against the MEASURED rows of a control inside a
+// row.
 func TestTheDeleteMarkIsDrawnUnderThePointerOnly(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -120,8 +112,6 @@ func TestTheDeleteMarkIsDrawnUnderThePointerOnly(t *testing.T) {
 				t.Fatalf("at rest a mark is drawn at %v in the trailing band; no row draws its mark at rest", box)
 			}
 
-			// The second row's middle: the row under the pointer is found
-			// from the checkbox column of the rest frame.
 			ys := rowMiddles(rest, th, int(bandDp))
 			if len(ys) < 2 {
 				t.Fatalf("found %d rows in the rest frame, want the fixture's four", len(ys))
@@ -155,9 +145,8 @@ func TestTheDeleteMarkIsDrawnUnderThePointerOnly(t *testing.T) {
 	}
 }
 
-// rowMiddles returns the middle row of each todo row from row top down, read
-// as the vertical middle of each run of drawn rows in the checkbox column of a
-// frame with no mark drawn.
+// It reads the vertical middle of each run of drawn rows in the checkbox
+// column of a frame with no mark drawn.
 func rowMiddles(img *image.RGBA, th themed, top int) []int {
 	plane := th.palette.Backdrop
 	x0 := int(2 * Padding)
@@ -182,21 +171,15 @@ func rowMiddles(img *image.RGBA, th themed, top int) []int {
 	return mids
 }
 
-// measuredSelection is the content list selection as the reference reads it
-// on the selected row: #ebebeb light and #404040 dark, MEASURED in
-// reference/macos/controls.md under "What a control inside a row measures".
+// The values are #ebebeb light and #404040 dark, MEASURED on the selected row
+// in the stored reference under "What a control inside a row measures".
 var measuredSelection = map[string]color.NRGBA{
 	"light": {R: 0xeb, G: 0xeb, B: 0xeb, A: 0xff},
 	"dark":  {R: 0x40, G: 0x40, B: 0x40, A: 0xff},
 }
 
-// TestAClickSelectsTheRow checks the list's selection against the MEASURED
-// selected row of a content list. At start no row is selected: no pixel of
-// the list has the selected fill, and no mark is drawn. A click on the second
-// row's text selects that row. With the pointer then off the window, the row
-// has the measured fill across its full height and the window's full width,
-// with square ends, and the row draws its delete mark. No other row draws the
-// fill or the mark.
+// The selection is checked against the MEASURED selected row of a content
+// list.
 func TestAClickSelectsTheRow(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -206,10 +189,10 @@ func TestAClickSelectsTheRow(t *testing.T) {
 				t.Fatalf("the palette's row selection is %v, want the measured %v", th.palette.RowSelection, want)
 			}
 			list := image.Rect(0, int(bandDp)+shadowReach, windowSize.X, windowSize.Y)
-			// lead is the rows' leading inset, where a row draws nothing of
-			// its own, so the fill is the only thing that can change it. A
-			// text's antialiased edge can land on the fill's bytes, so the
-			// whole list is not read for the fill.
+			// A row draws nothing of its own in its leading inset, so the
+			// fill is the only thing that can change it. A text's antialiased
+			// edge can land on the fill's bytes, so the whole list is not
+			// read for the fill.
 			lead := image.Rect(0, list.Min.Y, int(2*Padding)-4, windowSize.Y)
 
 			rest := renderWithPointer(t, tc.c, nil)
@@ -243,10 +226,8 @@ func TestAClickSelectsTheRow(t *testing.T) {
 				}
 			}
 
-			// The fill's run down the window's leading column is the
-			// selected row: it holds the clicked row's middle, it is the
-			// content list row tall, and the trailing column holds the
-			// same run, so the ends are square.
+			// The trailing column holds the same run as the leading column,
+			// so the ends are square.
 			top, bottom := fillRun(img, 0, ys[1], want)
 			if top < 0 {
 				t.Fatalf("the leading column at the second row's middle reads %v, want the measured fill %v", pixelAt(img, image.Pt(0, ys[1])), want)
@@ -262,8 +243,8 @@ func TestAClickSelectsTheRow(t *testing.T) {
 				t.Errorf("the rows' leading inset holds %d pixels of the selected fill, %d of them in the selected row of %d pixels; want the selected row only, whole", n, all, row.Dx()*row.Dy())
 			}
 
-			// The mark on the selected row, read against the fill as the
-			// reference reads it.
+			// The mark on the selected row is read against the fill, as the
+			// stored reference reads it.
 			box := drawnOn(img, image.Rect(windowSize.X-60, top, windowSize.X, bottom), want)
 			if box.Empty() {
 				t.Fatalf("the selected row draws no mark with the pointer off the window")
@@ -274,7 +255,6 @@ func TestAClickSelectsTheRow(t *testing.T) {
 			if gap := windowSize.X - box.Max.X; gap != 16 {
 				t.Errorf("the mark ends %d px inside the window's trailing edge, want 16", gap)
 			}
-			// No other row draws a mark.
 			for _, r := range []image.Rectangle{
 				image.Rect(windowSize.X-60, list.Min.Y, windowSize.X, top),
 				image.Rect(windowSize.X-60, bottom, windowSize.X, windowSize.Y),
@@ -304,8 +284,6 @@ func TestAClickSelectsTheRow(t *testing.T) {
 				}
 			}
 
-			// A press on the row's leading inset, which holds no control,
-			// selects the row too.
 			blank := f32.Pt(float32(Padding), float32(ys[2]))
 			img = captureWithEvents(t, windowSize, windowFrame(tc.c, fixtureModel(""), bandDp),
 				[]event.Event{
@@ -320,8 +298,7 @@ func TestAClickSelectsTheRow(t *testing.T) {
 	}
 }
 
-// fillRun returns the rows of the run of want down column x that holds row
-// y, as top inclusive and bottom exclusive, or -1, -1 when row y is not want.
+// top is inclusive and bottom exclusive; -1, -1 means row y is not want.
 func fillRun(img *image.RGBA, x, y int, want color.NRGBA) (top, bottom int) {
 	if pixelAt(img, image.Pt(x, y)) != want {
 		return -1, -1
@@ -336,9 +313,8 @@ func fillRun(img *image.RGBA, x, y int, want color.NRGBA) (top, bottom int) {
 	return top, bottom
 }
 
-// drawnOn is the bounding box of the pixels inside r that are more than 20
-// levels off fill, summed over the channels, which is how the reference reads
-// a mark's extent.
+// More than 20 levels off fill, summed over the channels, is how the stored
+// reference reads a mark's extent.
 func drawnOn(img *image.RGBA, r image.Rectangle, fill color.NRGBA) image.Rectangle {
 	abs := func(a, b uint8) int {
 		if a > b {

@@ -21,10 +21,7 @@ import (
 	"github.com/vibrantgio/workbench/todos/internal/place"
 )
 
-// UpsertDialog is the dialog used for both adding (item.Id == -1) and editing
-// a todo. It shows a single-line editor over a scrim; Escape cancels, Enter
-// or the Add/Save button submits. Submission emits AddTodo or UpdateTodo —
-// the reducer assigns new Ids — followed by SetRoute home.
+// An item.Id of -1 adds a todo; any other Id edits the todo.
 func UpsertDialog(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo) layout.Widget {
 	edit := widget.Editor{SingleLine: true, Submit: true, InputHint: key.HintText}
 	edit.SetText(item.Text)
@@ -44,8 +41,8 @@ func UpsertDialog(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo)
 	}
 
 	// Components buttons fill the width they are given and stand at the theme
-	// density's control height (36 dp Comfortable), so each one is laid out
-	// inside a box the footer's own width.
+	// density's control height, so each one is laid out inside a box the
+	// footer's own width.
 	sized := func(w unit.Dp, widget layout.Widget) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = 0
@@ -95,13 +92,10 @@ func UpsertDialog(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo)
 
 		escape(gtx)
 
-		// The dialog's modal scrim, over the whole window and over the
-		// disabled page behind it, composited over what that page drew: the
-		// page is mixed content, so there is no one fill to flatten the
-		// scrim onto.
+		// The scrim is composited over what the page drew: the page is mixed
+		// content, so there is no one fill to flatten the scrim onto.
 		composite.Flatten(gtx, image.Rectangle{Max: max}, p.Cover)
 
-		// Allow the dialog to be smaller than max.
 		gtx.Constraints.Min = image.Point{}
 
 		m := op.Record(gtx.Ops)
@@ -113,10 +107,6 @@ func UpsertDialog(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo)
 		selectMaterial := m.Stop()
 
 		return layout.UniformInset(Padding).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			// The dialog, centred: a floating surface, which on this
-			// platform is the window's own plane. What tells it from the page
-			// is the dim its scrim lays over everything behind it, so it
-			// needs no colour and no ring of its own.
 			size := image.Pt(gtx.Dp(DialogWidth), gtx.Dp(DialogHeight))
 			max := gtx.Constraints.Constrain(size)
 			rect := place.Place(image.Rectangle{Max: gtx.Constraints.Max}, max, 0.5, 0.5)
@@ -131,8 +121,6 @@ func UpsertDialog(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo)
 				t := textdraw.MeasureText(gtx, typ.Shaper, typ.Field, "W").Y
 				r := gtx.Dp(BorderRadius)
 
-				// The text-entry field: the platform's text plane inside the
-				// hairline a field draws around itself.
 				rect := image.Rect(0, 0, max.X, t+2*(pad+b))
 				Pane(gtx, rect, r, p.FieldEdge)
 				rect = rect.Inset(b)
@@ -158,9 +146,8 @@ func UpsertDialog(typ Type, th rx.Observable[theme.Theme], p Palette, item Todo)
 					edit.Layout(gtx, typ.Shaper, typ.Field.Font, typ.Field.Size, textMaterial, selectMaterial)
 				}(gtx)
 
-				// Cancel / submit row along the dialog's bottom edge, tall
-				// enough for the buttons it carries with air above and
-				// below them.
+				// The row is tall enough for the buttons it carries, with air
+				// above and below them.
 				rect = image.Rect(0, max.Y-gtx.Dp(48), max.X, max.Y)
 				cs := op.Offset(rect.Min).Push(gtx.Ops)
 				gtx.Constraints = layout.Exact(rect.Size())

@@ -13,14 +13,8 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// TestAnEmptyListDrawsItsEmptyState draws the whole window with no todo,
-// once per setting, in both schemes, under the toolbar's band.
-//
-// The list is the window's one column, so the line is drawn centred both
-// ways in the window's full frame, the strip included, at either setting:
-// an empty list draws no bar, so it takes no lane. The toolbar's band is left out of the
-// reading; its add button stands at the band's trailing end, far from the
-// centre.
+// The toolbar's band is left out of the reading; its add button stands at the
+// band's trailing end, far from the centre.
 //
 // The glyph box is the painted glyphs' own and the line box is what is
 // centred, so the two centres differ by a pixel across and a few down.

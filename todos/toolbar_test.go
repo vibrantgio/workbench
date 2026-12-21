@@ -17,7 +17,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// drawnBox is the bounding box of the pixels inside r that are not fill.
 func drawnBox(img *image.RGBA, r image.Rectangle, fill color.NRGBA) image.Rectangle {
 	var box image.Rectangle
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -30,15 +29,12 @@ func drawnBox(img *image.RGBA, r image.Rectangle, fill color.NRGBA) image.Rectan
 	return box
 }
 
-// shadowReach is how far below the band the scan for the toolbar's drawing
-// runs. The button's drop shadow reaches past the toolbar's foot, as the
-// platform's does, into the first row.
+// The button's drop shadow reaches past the toolbar's foot, as the platform's
+// does, into the first row.
 const shadowReach = 24
 
-// toolbarBox is the bounding box of what the toolbar draws in its band: the
-// add button, its drop shadow included. Below the band the scan reads only
-// the columns the band draws in, because the first row starts at the band's
-// foot and the shadow is under the button.
+// Below the band the scan reads only the columns the band draws in, because
+// the first row starts at the band's foot and the shadow is under the button.
 func toolbarBox(img *image.RGBA, fill color.NRGBA) image.Rectangle {
 	band := drawnBox(img, image.Rect(0, 0, img.Bounds().Dx(), int(bandDp)), fill)
 	if band.Empty() {
@@ -47,14 +43,6 @@ func toolbarBox(img *image.RGBA, fill color.NRGBA) image.Rectangle {
 	return band.Union(drawnBox(img, image.Rect(band.Min.X, int(bandDp), band.Max.X, int(bandDp)+shadowReach), fill))
 }
 
-// TestTheToolbarDrawsTheAddButton renders the resting window in both schemes,
-// with todos and with none. Under the Toolbar entry the add action is a
-// bordered toolbar button titled with a symbol in the label colour, and no
-// action floats over the content. The toolbar's band draws one bordered
-// control at its trailing end: the toolbar control's fill, the symbol in the
-// toolbar's label colour, no pixel near the accent. The page below the band
-// draws nothing in its bottom-trailing corner, where the floating button
-// stood.
 func TestTheToolbarDrawsTheAddButton(t *testing.T) {
 	for _, tc := range windowSchemes {
 		for _, m := range []struct {
@@ -108,9 +96,6 @@ func TestTheToolbarDrawsTheAddButton(t *testing.T) {
 	}
 }
 
-// TestTheAddButtonAddsATodo drives the toolbar through an input router. A
-// click on the button calls the add action. menu_test.go drives the
-// Command-N chord.
 func TestTheAddButtonAddsATodo(t *testing.T) {
 	added := 0
 	add := func(layout.Context) { added++ }
@@ -144,8 +129,6 @@ func TestTheAddButtonAddsATodo(t *testing.T) {
 	}
 }
 
-// near reports whether two opaque colours are within a small distance of each
-// other, summed over the three channels.
 func near(a, b color.NRGBA) bool {
 	d := func(x, y uint8) int {
 		if x > y {

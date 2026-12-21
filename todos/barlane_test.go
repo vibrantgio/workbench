@@ -17,17 +17,8 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// TestTheListDrawsTheWindowsBar lays the list out in a frame shorter than
-// its rows, once per setting, in both schemes, on a frame nothing has
-// scrolled.
-//
-// At Always the bar is drawn at rest in a lane at the list's trailing edge,
-// the thumb inside the lane's padding, and the rows stop short of the lane:
-// what they draw ends a lane's width further in than where the bar fades.
 // The pointer is over the first row in both frames, so its delete mark is
 // drawn and is what the row draws furthest along.
-// Where the bar fades a resting frame holds no thumb and the rows run the
-// list's full width.
 func TestTheListDrawsTheWindowsBar(t *testing.T) {
 	size := image.Pt(int(winW), 240)
 	var model Model

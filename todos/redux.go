@@ -1,8 +1,5 @@
 package main
 
-// The reducers are pure functions from (state, message) to state — one per
-// Model field, composed by ReduceModel.
-
 func ReduceModel(m Model, message any) Model {
 	if _, ok := message.(DeleteSelected); ok {
 		message = resolveDeleteSelected(m)
@@ -15,11 +12,9 @@ func ReduceModel(m Model, message any) Model {
 	}
 }
 
-// resolveDeleteSelected turns DeleteSelected into the DeleteTodo of the
-// selected todo. With no todo selected, or with a dialog open, it returns
-// nil, which every reducer passes through unchanged. The guard on the route
-// keeps the dialog's todo: the menu bar takes a choice while a dialog is
-// open.
+// With no todo selected, or with a dialog open, it returns nil, which every
+// reducer passes through unchanged. The guard on the route keeps the dialog's
+// todo: the menu bar takes a choice while a dialog is open.
 func resolveDeleteSelected(m Model) any {
 	if !m.HasSelected || m.Route != "" {
 		return nil
@@ -27,9 +22,9 @@ func resolveDeleteSelected(m Model) any {
 	return DeleteTodo{Id: m.Selected}
 }
 
-// ReduceRoute opens a dialog only from the list. A dialog's route does not
-// replace an open dialog's route: the menu bar takes a choice while a dialog
-// is open, and the text in the dialog's field must stay.
+// A dialog opens only from the list. A dialog's route does not replace an
+// open dialog's route: the menu bar takes a choice while a dialog is open,
+// and the text in the dialog's field must stay.
 func ReduceRoute(route string, message any) string {
 	switch msg := message.(type) {
 	case SetRoute:
@@ -51,7 +46,6 @@ func ReduceSelected(selected int, message any) int {
 	}
 }
 
-// ReduceHasSelected keeps the selection until the selected todo is deleted.
 func ReduceHasSelected(has bool, selected int, message any) bool {
 	switch msg := message.(type) {
 	case SelectTodo:

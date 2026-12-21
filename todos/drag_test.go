@@ -15,11 +15,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheStripStaysDraggableUnderTheDialog: the dialog covers the strip, and the
-// strip's drag claim has to outlive it. The dialog's Escape catcher is a
-// whole-window input region recorded after the band, so it shadows the claim
-// unless View gives the strip back on top of the dialog. No frame would show
-// this.
+// The dialog's Escape catcher is a whole-window input region recorded after
+// the band, so it shadows the strip's drag claim unless View gives the strip
+// back on top of the dialog. No frame would show this.
 func TestTheStripStaysDraggableUnderTheDialog(t *testing.T) {
 	const width, height = 650, 600
 	const stripH = int(bandDp)

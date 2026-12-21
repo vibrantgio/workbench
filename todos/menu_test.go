@@ -19,11 +19,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// menuFrameSize is the size of the frame the tests below lay out, at one
-// pixel per dp.
+// The frame is laid out at one pixel per dp.
 var menuFrameSize = image.Pt(400, 300)
 
-// driveFrame lays one frame of w out through r.
 func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router) {
 	ops.Reset()
 	w(layout.Context{
@@ -35,8 +33,6 @@ func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router) {
 	r.Frame(ops)
 }
 
-// postedByChord drives the key areas ChordAreas builds and returns every
-// message they post for one press of name with the modifiers mods.
 func postedByChord(t *testing.T, name key.Name, mods key.Modifiers) []mvu.Message {
 	t.Helper()
 	var posted []mvu.Message
@@ -55,9 +51,6 @@ func postedByChord(t *testing.T, name key.Name, mods key.Modifiers) []mvu.Messag
 	return posted
 }
 
-// The bar holds New Todo in File on Command-N and Delete in Edit. Each item
-// posts the message of its control: New Todo the add button's, Delete the
-// message the list's Delete key posts.
 func TestTheBarHoldsNewTodoAndDelete(t *testing.T) {
 	want := map[string]struct {
 		menu string
@@ -88,8 +81,6 @@ func TestTheBarHoldsNewTodoAndDelete(t *testing.T) {
 	}
 }
 
-// Each item with a key equivalent posts the same message as the chord the
-// window lays out for that key. The bare key posts nothing.
 func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	chords := 0
 	for _, item := range MenuItems() {
@@ -111,8 +102,6 @@ func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	}
 }
 
-// DeleteSelected deletes the selected todo and only that one. With no todo
-// selected, or with a dialog open, it changes nothing.
 func TestDeleteSelectedDeletesTheSelectedTodo(t *testing.T) {
 	list := TodoList{{Id: 0, Text: "a"}, {Id: 1, Text: "b"}, {Id: 2, Text: "c"}}
 	m := ReduceModel(Model{List: list}, SelectTodo{Id: 1})
@@ -137,8 +126,6 @@ func TestDeleteSelectedDeletesTheSelectedTodo(t *testing.T) {
 	}
 }
 
-// A todo deleted by its row's mark leaves the selection on the selected todo
-// when it is another todo, and clears it when it is the selected todo.
 func TestDeleteTodoKeepsTheSelectionOnItsTodo(t *testing.T) {
 	list := TodoList{{Id: 0, Text: "a"}, {Id: 1, Text: "b"}}
 	m := ReduceModel(Model{List: list}, SelectTodo{Id: 1})
@@ -150,8 +137,6 @@ func TestDeleteTodoKeepsTheSelectionOnItsTodo(t *testing.T) {
 	}
 }
 
-// New Todo from the menu does not replace an open dialog, so the text in
-// the dialog's field stays.
 func TestADialogRouteDoesNotReplaceAnOpenDialog(t *testing.T) {
 	m := Model{Route: "edit.todo", List: TodoList{{Id: 0, Text: "a"}}}
 	if got := ReduceModel(m, SetRoute{Route: "add.todo"}); got.Route != "edit.todo" {
@@ -162,8 +147,6 @@ func TestADialogRouteDoesNotReplaceAnOpenDialog(t *testing.T) {
 	}
 }
 
-// listRig is a scrollingList over list, with a text field under it, both
-// driven through one router. posted records what the list posts.
 type listRig struct {
 	r      *gioinput.Router
 	ops    *op.Ops
@@ -225,9 +208,6 @@ func (rig *listRig) key(name key.Name) {
 	rig.drive()
 }
 
-// A press on the third row selects it and posts its todo to the update. The
-// Delete key then posts DeleteSelected, and the update deletes that todo
-// and no other.
 func TestTheDeleteKeyDeletesTheSelectedTodo(t *testing.T) {
 	model := Model{List: TodoList{{Id: 0, Text: "a"}, {Id: 1, Text: "b"}, {Id: 7, Text: "c"}, {Id: 9, Text: "d"}}}
 	rig := newListRig(t, model)
@@ -246,8 +226,6 @@ func TestTheDeleteKeyDeletesTheSelectedTodo(t *testing.T) {
 	}
 }
 
-// With the text field holding the keyboard, the Delete key deletes the
-// field's text and posts nothing to the list's todos.
 func TestTheDeleteKeyInATextFieldDeletesNoTodo(t *testing.T) {
 	model := Model{List: TodoList{{Id: 0, Text: "a"}, {Id: 1, Text: "b"}}, Selected: 1, HasSelected: true}
 	rig := newListRig(t, model)
@@ -266,8 +244,6 @@ func TestTheDeleteKeyInATextFieldDeletesNoTodo(t *testing.T) {
 	}
 }
 
-// The first frame selects the row of Model's selected todo, and a Model
-// with no selection selects no row.
 func TestTheListSelectsModelsSelectedTodo(t *testing.T) {
 	list := TodoList{{Id: 0, Text: "a"}, {Id: 4, Text: "b"}}
 	if got := newListRig(t, Model{List: list, Selected: 4, HasSelected: true}).state.Selected(); got != 1 {

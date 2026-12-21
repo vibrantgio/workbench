@@ -20,12 +20,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheListKeepsItsScrollPositionWhenATodoIsTicked renders the page the
-// content layer builds for a list taller than the window, scrolls it to the
-// end with the mouse wheel, and then renders the page the layer builds once the last todo is
-// ticked. The first visible row is the same in both: the list's state is kept
-// across the layer's emissions, so a change to a todo does not draw the list
-// from its first row again.
 func TestTheListKeepsItsScrollPositionWhenATodoIsTicked(t *testing.T) {
 	var before Model
 	for i := range 40 {
@@ -99,10 +93,9 @@ func TestTheListKeepsItsScrollPositionWhenATodoIsTicked(t *testing.T) {
 	}
 }
 
-// scrollToEnd lays page out under a router and scrolls the list under the
-// pointer further than its length, so the list's state rests at its end. The
-// state is the one the content layer keeps; the test has no other way to
-// move it.
+// It scrolls further than the list's length, so the list's state rests at its
+// end. The state is the one the content layer keeps; the test has no other
+// way to move it.
 func scrollToEnd(page layout.Widget) {
 	var r input.Router
 	var ops op.Ops
