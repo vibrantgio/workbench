@@ -36,7 +36,6 @@ type MenuCommand struct {
 // no key equivalent.
 const deleteKey = key.NameDeleteBackward
 
-// Every action this window offers through a control also stands in the bar.
 var MenuCommands = []MenuCommand{
 	// The toolbar's add button posts the same message. Command-N is the
 	// platform's New chord.
