@@ -5,6 +5,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 type Model struct {
@@ -78,13 +79,47 @@ func (model Model) Config() Config {
 // latest EditGen checks the key, and only the one that carries the latest
 // WriteGen writes the config file. In Errors, no entry means no result yet
 // and "" means the key checked out.
+//
+// NameEpoch keys the Name field alone, so that the field can show the last
+// name that applied again while the field that took the keyboard keeps its
+// editor.
 type SettingsState struct {
-	Open     bool
-	Epoch    int
-	Selected int
-	EditGen  int
-	WriteGen int
-	Errors   map[string]string
+	Open      bool
+	Epoch     int
+	NameEpoch int
+	Selected  int
+	EditGen   int
+	WriteGen  int
+	Errors    map[string]string
+	NameHeld  NameHeld
+}
+
+// NameHeld is why the Name field holds a text that did not apply.
+type NameHeld int
+
+const (
+	NameApplied NameHeld = iota
+	// NameEmpty shows no reason: an empty field is a step of an edit.
+	NameEmpty
+	NameTaken
+)
+
+const NameTakenText = "Another provider has this name."
+
+// SameProviderName compares names as the provider list shows them: the
+// outer spaces do not show, and two names that differ only in case read as
+// one name in the list and in the model pickers.
+func SameProviderName(a, b string) bool {
+	return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b))
+}
+
+func ProviderNameTaken(providers []Provider, self int, name string) bool {
+	for i, p := range providers {
+		if i != self && SameProviderName(p.Name, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // KeyStatus is the settings pane's verdict on one provider's API key,
@@ -256,11 +291,8 @@ func cloneStreams(streams map[int]StreamState) map[int]StreamState {
 // FreshProviderName returns the first of Provider, Provider 2, Provider 3,
 // … that no provider has.
 func FreshProviderName(providers []Provider) string {
-	taken := func(name string) bool {
-		return slices.ContainsFunc(providers, func(p Provider) bool { return p.Name == name })
-	}
 	name := "Provider"
-	for i := 2; taken(name); i++ {
+	for i := 2; ProviderNameTaken(providers, -1, name); i++ {
 		name = fmt.Sprintf("Provider %d", i)
 	}
 	return name

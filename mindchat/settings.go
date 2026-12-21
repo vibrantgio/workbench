@@ -89,13 +89,13 @@ type settingsThemed struct {
 	verdictBad layout.Widget
 }
 
-// settingsTarget compares on the epoch only: a keystroke changes the
-// provider that seeds the fields, and a rebuild would reseed the field
-// under the cursor.
+// The fields' streams compare a settingsTarget on its epochs only: a
+// keystroke changes the provider that seeds the fields, and a rebuild would
+// reseed the field under the cursor.
 type settingsTarget struct {
-	epoch          int
-	name, url, key string
-	hasProvider    bool
+	epoch, nameEpoch int
+	name, url, key   string
+	hasProvider      bool
 }
 
 // settingsFields carries the three live field layout.Widgets of one epoch.
@@ -108,36 +108,43 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 		Pipe(rx.DistinctUntilChanged(func(a, b bool) bool { return a == b }))
 
 	targetObs := rx.Map(modelObs, func(m Model) settingsTarget {
-		t := settingsTarget{epoch: m.Settings.Epoch}
+		t := settingsTarget{epoch: m.Settings.Epoch, nameEpoch: m.Settings.NameEpoch}
 		if p, ok := m.SelectedProvider(); ok {
 			t.name, t.url, t.key, t.hasProvider = p.Name, p.BaseURL, p.APIKey, true
 		}
 		return t
-	}).Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool { return a.epoch == b.epoch }))
+	})
 
 	// The fields' focus tags, in Tab order, for the dialog's focus cycle.
 	var nameTag, urlTag, keyTag atomic.Value
 
-	fieldsObs := rx.SwitchMap(targetObs, func(t settingsTarget) rx.Observable[settingsFields] {
-		field := func(seed, placeholder, description string, mask rune, f ProviderField, tag *atomic.Value) rx.Observable[layout.Widget] {
-			return input.TextField(th, input.TextFieldProps{
-				Placeholder: placeholder,
-				Description: description,
-				Seed:        seed,
-				Mask:        mask,
-				FocusTag:    func(t event.Tag) { tag.Store(t) },
-				OnChange: func(gtx layout.Context, text string) {
-					mvu.MessageOp{Message: EditProvider{Field: f, Text: text}}.Add(gtx.Ops)
-				},
-			})
-		}
-		return rx.Map(rx.CombineLatest3(
-			field(t.name, "Name", "provider name", 0, FieldName, &nameTag),
+	field := func(seed, placeholder, description string, mask rune, f ProviderField, tag *atomic.Value) rx.Observable[layout.Widget] {
+		return input.TextField(th, input.TextFieldProps{
+			Placeholder: placeholder,
+			Description: description,
+			Seed:        seed,
+			Mask:        mask,
+			FocusTag:    func(t event.Tag) { tag.Store(t) },
+			OnChange: func(gtx layout.Context, text string) {
+				mvu.MessageOp{Message: EditProvider{Field: f, Text: text}}.Add(gtx.Ops)
+			},
+		})
+	}
+	nameObs := rx.SwitchMap(targetObs.Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool {
+		return a.epoch == b.epoch && a.nameEpoch == b.nameEpoch
+	})), func(t settingsTarget) rx.Observable[layout.Widget] {
+		return field(t.name, "Name", "provider name", 0, FieldName, &nameTag)
+	})
+	urlKeyObs := rx.SwitchMap(targetObs.Pipe(rx.DistinctUntilChanged(func(a, b settingsTarget) bool {
+		return a.epoch == b.epoch
+	})), func(t settingsTarget) rx.Observable[rx.Tuple2[layout.Widget, layout.Widget]] {
+		return rx.CombineLatest2(
 			field(t.url, "https://api.openai.com/v1", "provider base URL", 0, FieldBaseURL, &urlTag),
 			field(t.key, "API key", "provider API key", '•', FieldAPIKey, &keyTag),
-		), func(next rx.Tuple3[layout.Widget, layout.Widget, layout.Widget]) settingsFields {
-			return settingsFields{name: next.First, url: next.Second, key: next.Third}
-		})
+		)
+	})
+	fieldsObs := rx.Map(rx.CombineLatest2(nameObs, urlKeyObs), func(next rx.Tuple2[layout.Widget, rx.Tuple2[layout.Widget, layout.Widget]]) settingsFields {
+		return settingsFields{name: next.First, url: next.Second.First, key: next.Second.Second}
 	})
 
 	themedObs := rx.SwitchMap(th, func(t theme.Theme) rx.Observable[settingsThemed] {
@@ -188,6 +195,7 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 	}
 	var addClick, removeClick, refreshClick, webClick widget.Clickable
 	provList := list.NewState()
+	nameWatch := &nameFocusWatch{tag: &nameTag}
 
 	// The global default-model picker is the form variant — a
 	// components/picker field, the same control the Name and BaseURL fields
@@ -228,11 +236,15 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 		})
 
 	var fieldCells struct{ name, url, key atomic.Value }
-	bodyObs := rx.Map(rx.CombineLatest3(themedObs, modelObs, defaultPickerObs), func(next rx.Tuple3[settingsThemed, Model, layout.Widget]) layout.Widget {
+	type sizedBody struct {
+		w layout.Widget
+		h unit.Dp
+	}
+	bodyObs := rx.Map(rx.CombineLatest3(themedObs, modelObs, defaultPickerObs), func(next rx.Tuple3[settingsThemed, Model, layout.Widget]) sizedBody {
 		t, m, defaultPicker := next.First, next.Second, next.Third
-		return settingsBody(t, m, defaultPicker,
+		return sizedBody{h: settingsBodyHeight(m.Settings), w: settingsBody(t, m, defaultPicker,
 			provClicks, tplClicks, &addClick, &removeClick, &refreshClick, &webClick,
-			provList, &fieldCells.name, &fieldCells.url, &fieldCells.key)
+			provList, nameWatch, &fieldCells.name, &fieldCells.url, &fieldCells.key)}
 	})
 
 	closeSettings := func(gtx layout.Context) {
@@ -250,9 +262,11 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 			return layout.Dimensions{Size: gtx.Constraints.Max}
 		}
 	}
+	var bodyHeight atomic.Value
 	body := func(gtx layout.Context) layout.Dimensions {
+		h, _ := bodyHeight.Load().(unit.Dp)
 		cg := gtx
-		cg.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsBodyHeight)))
+		cg.Constraints = layout.Exact(image.Pt(gtx.Constraints.Max.X, gtx.Dp(h)))
 		slot(&bodyCell)(cg)
 		return layout.Dimensions{Size: cg.Constraints.Max}
 	}
@@ -280,11 +294,12 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 	// Fold the live body and field streams onto the dialog stream so
 	// their emissions repaint it.
 	return rx.Map(rx.CombineLatest3(dialogObs, fieldsObs, bodyObs),
-		func(next rx.Tuple3[layout.Widget, settingsFields, layout.Widget]) layout.Widget {
+		func(next rx.Tuple3[layout.Widget, settingsFields, sizedBody]) layout.Widget {
 			fieldCells.name.Store(next.Second.name)
 			fieldCells.url.Store(next.Second.url)
 			fieldCells.key.Store(next.Second.key)
-			bodyCell.Store(next.Third)
+			bodyCell.Store(next.Third.w)
+			bodyHeight.Store(next.Third.h)
 			return next.First
 		})
 }
@@ -299,7 +314,7 @@ func SettingsDialog(th rx.Observable[theme.Theme], modelObs rx.Observable[Model]
 func settingsBody(t settingsThemed, m Model, defaultPicker layout.Widget,
 	provClicks map[int]*widget.Clickable, tplClicks []*widget.Clickable,
 	addClick, removeClick, refreshClick, webClick *widget.Clickable,
-	provList *list.State,
+	provList *list.State, nameWatch *nameFocusWatch,
 	nameCell, urlCell, keyCell *atomic.Value,
 ) layout.Widget {
 	s := m.Settings
@@ -358,7 +373,17 @@ func settingsBody(t settingsThemed, m Model, defaultPicker layout.Widget,
 						return providerSegments(gtx, t, selected, tplClicks)
 					})),
 					rowGap,
-					layout.Rigid(formRow(t, cols, "Name:", SettingsFieldHeight, fieldSlot(nameCell))),
+					layout.Rigid(formRow(t, cols, "Name:", SettingsFieldHeight, func(gtx layout.Context) layout.Dimensions {
+						return nameRow(gtx, t, s.NameHeld, fieldSlot(nameCell), nameWatch)
+					})),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if s.NameHeld != NameTaken {
+							return layout.Dimensions{}
+						}
+						return formRow(t, cols, "", SettingsCaptionRow, func(gtx layout.Context) layout.Dimensions {
+							return captionLine(gtx, t, NameTakenText, t.palette.Error)
+						})(gtx)
+					}),
 					rowGap,
 					layout.Rigid(formRow(t, cols, "Base URL:", SettingsFieldHeight, fieldSlot(urlCell))),
 					rowGap,
@@ -540,24 +565,18 @@ func matchingTemplate(prov Provider) int {
 func keyRow(gtx layout.Context, t settingsThemed, s SettingsState, prov Provider, field layout.Widget, refreshClick *widget.Clickable) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsFieldHeight))
 	gtx.Constraints = layout.Exact(size)
+	// The badge's own box is reserved whether or not there is a verdict in
+	// it: a slot that appeared with the answer would shift the field and the
+	// re-check control every time a check completed.
+	var sign layout.Widget
+	switch s.KeyStatus(prov) {
+	case KeyOK:
+		sign = t.verdictOK
+	case KeyBad:
+		sign = t.verdictBad
+	}
 	verdict := func(gtx layout.Context) layout.Dimensions {
-		// The badge's own box, reserved whether or not there is a verdict in
-		// it: a slot that appeared with the answer would shift the field and
-		// the re-check control every time a check completed.
-		sz := gtx.Dp(unit.Dp(t.badgeStyle.LineHeight))
-		var sign layout.Widget
-		switch s.KeyStatus(prov) {
-		case KeyOK:
-			sign = t.verdictOK
-		case KeyBad:
-			sign = t.verdictBad
-		}
-		if sign != nil {
-			ig := gtx
-			ig.Constraints = layout.Exact(image.Pt(sz, sz))
-			sign(ig)
-		}
-		return layout.Dimensions{Size: image.Pt(sz, sz)}
+		return badgeSlot(gtx, t, sign)
 	}
 	for refreshClick.Clicked(gtx) {
 		mvu.MessageOp{Message: RefreshModels{}}.Add(gtx.Ops)
@@ -839,7 +858,6 @@ func providerRow(gtx layout.Context, t settingsThemed, prov Provider, selected b
 // the listed catalogue.
 func statusLine(gtx layout.Context, t settingsThemed, s SettingsState, prov Provider) layout.Dimensions {
 	p := t.palette
-	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsCaptionRow))
 	// A status caption, not a field's own text: the platform sets a sheet's
 	// captions in secondaryLabelColor, the same name the row labels beside
 	// them take. A failed check is the one that leaves it, for the system's
@@ -858,6 +876,63 @@ func statusLine(gtx layout.Context, t settingsThemed, s SettingsState, prov Prov
 			text = "Key OK — no chat models listed"
 		}
 	}
+	return captionLine(gtx, t, text, col)
+}
+
+func captionLine(gtx layout.Context, t settingsThemed, text string, col color.NRGBA) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsCaptionRow))
 	fillText(gtx, t.shaper, roleText(t.typ.SmallSystemFont), image.Rectangle{Max: size}, 0, 0.5, col, text)
 	return layout.Dimensions{Size: size}
+}
+
+func badgeSlot(gtx layout.Context, t settingsThemed, sign layout.Widget) layout.Dimensions {
+	sz := gtx.Dp(unit.Dp(t.badgeStyle.LineHeight))
+	if sign != nil {
+		ig := gtx
+		ig.Constraints = layout.Exact(image.Pt(sz, sz))
+		sign(ig)
+	}
+	return layout.Dimensions{Size: image.Pt(sz, sz)}
+}
+
+func nameRow(gtx layout.Context, t settingsThemed, held NameHeld, field layout.Widget, watch *nameFocusWatch) layout.Dimensions {
+	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsFieldHeight))
+	gtx.Constraints = layout.Exact(size)
+	watch.check(gtx, held)
+	if held != NameTaken {
+		return field(gtx)
+	}
+	return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
+		layout.Flexed(1, field),
+		layout.Rigid(layout.Spacer{Width: SettingsControlGap}.Layout),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return badgeSlot(gtx, t, t.verdictBad)
+		}),
+	)
+}
+
+// nameFocusWatch sends EndNameEdit when the Name field loses the keyboard
+// while it holds a name that did not apply. The text field reports no loss
+// of the keyboard, so the row reads the focus of the field's tag each frame.
+type nameFocusWatch struct {
+	tag     *atomic.Value
+	focused bool
+}
+
+func (w *nameFocusWatch) check(gtx layout.Context, held NameHeld) {
+	tag, _ := w.tag.Load().(event.Tag)
+	focused := tag != nil && gtx.Focused(tag)
+	if w.focused && !focused && held != NameApplied {
+		mvu.MessageOp{Message: EndNameEdit{}}.Add(gtx.Ops)
+	}
+	w.focused = focused
+}
+
+// The Name row's sentence has no reserved row: an empty row would stand as
+// a gap between the Name and Base URL rows that no other two rows have.
+func settingsBodyHeight(s SettingsState) unit.Dp {
+	if s.NameHeld == NameTaken {
+		return SettingsBodyHeight + SettingsCaptionRow
+	}
+	return SettingsBodyHeight
 }

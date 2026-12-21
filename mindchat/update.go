@@ -378,12 +378,13 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		// The generations carry over, so that a timer from an earlier
 		// opening never matches a later edit.
 		model.Settings = SettingsState{
-			Open:     true,
-			Epoch:    model.Settings.Epoch + 1,
-			Selected: selected,
-			EditGen:  model.Settings.EditGen,
-			WriteGen: model.Settings.WriteGen,
-			Errors:   map[string]string{},
+			Open:      true,
+			Epoch:     model.Settings.Epoch + 1,
+			Selected:  selected,
+			NameEpoch: model.Settings.NameEpoch,
+			EditGen:   model.Settings.EditGen,
+			WriteGen:  model.Settings.WriteGen,
+			Errors:    map[string]string{},
 		}
 		var commands []mvu.Command
 		for _, p := range model.Providers {
@@ -398,6 +399,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 			return model, mvu.DoNothing()
 		}
 		model.Settings.Open = false
+		model.Settings.NameHeld = NameApplied
 		// A write that waits for the typing to stop would come after the
 		// user has left; this write takes its place.
 		model.Settings.WriteGen++
@@ -409,6 +411,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		}
 		model.Settings.Selected = message.Index
 		model.Settings.Epoch++
+		model.Settings.NameHeld = NameApplied
 		return model, mvu.DoNothing()
 
 	case ApplyTemplate:
@@ -421,26 +424,17 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		// Names key the default pair and the fetch results, so a template
 		// applied twice takes a name that no OTHER provider has.
 		name := tpl.Name
-		taken := func(n string) bool {
-			for i, q := range model.Providers {
-				if i != s.Selected && q.Name == n {
-					return true
-				}
-			}
-			return false
-		}
-		for i := 2; taken(name); i++ {
+		for i := 2; ProviderNameTaken(model.Providers, s.Selected, name); i++ {
 			name = fmt.Sprintf("%s %d", tpl.Name, i)
-		}
-		if model.DefaultProvider == p.Name {
-			model.DefaultProvider = name
 		}
 		// The endpoint changes, so the cached model list and the key's
 		// check result no longer apply.
 		model.Settings = clearKeyCheck(model.Settings, p.Name)
+		model = renameProvider(model, p.Name, name)
 		p.Name, p.BaseURL, p.Models = name, tpl.BaseURL, nil
 		model.Providers = withProvider(model.Providers, s.Selected, p)
 		model.Settings.Epoch++
+		model.Settings.NameHeld = NameApplied
 		commands := []mvu.Command{SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")}
 		// A template click is a whole edit, so no delay waits for more.
 		if p.APIKey != "" {
@@ -455,6 +449,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		model.Providers = append(slices.Clone(model.Providers), Provider{Name: FreshProviderName(model.Providers)})
 		model.Settings.Selected = len(model.Providers) - 1
 		model.Settings.Epoch++
+		model.Settings.NameHeld = NameApplied
 		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case RemoveProvider:
@@ -476,6 +471,7 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 			}
 		}
 		model.Settings.Epoch++
+		model.Settings.NameHeld = NameApplied
 		return model, SaveConfig(model.ConfigFile(), model.Config()).Trace("Save Config")
 
 	case EditProvider:
@@ -487,18 +483,24 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		var commands []mvu.Command
 		switch message.Field {
 		case FieldName:
-			// The default and the key's check result name the provider, so
-			// they follow it through the rename.
-			if model.DefaultProvider == p.Name {
-				model.DefaultProvider = message.Text
+			// The file, the default and the check results find a provider by
+			// its name, so a name that is empty or that names another
+			// provider stays out of the model.
+			name := strings.TrimSpace(message.Text)
+			switch {
+			case name == "":
+				model.Settings.NameHeld = NameEmpty
+				return model, mvu.DoNothing()
+			case ProviderNameTaken(model.Providers, s.Selected, name):
+				model.Settings.NameHeld = NameTaken
+				return model, mvu.DoNothing()
 			}
-			if err, checked := s.Errors[p.Name]; checked {
-				errors := maps.Clone(s.Errors)
-				delete(errors, p.Name)
-				errors[message.Text] = err
-				model.Settings.Errors = errors
+			model.Settings.NameHeld = NameApplied
+			if name == p.Name {
+				return model, mvu.DoNothing()
 			}
-			p.Name = message.Text
+			model = renameProvider(model, p.Name, name)
+			p.Name = name
 		case FieldBaseURL:
 			p.BaseURL = strings.TrimSpace(message.Text)
 		case FieldAPIKey:
@@ -516,6 +518,14 @@ func Update(model Model, message mvu.Message) (Model, mvu.Command) {
 		model.Settings.WriteGen++
 		commands = append(commands, SettleSettingsWrite(model.Settings.WriteGen, EditSettleDelay))
 		return model, mvu.DoConcurrent(commands...)
+
+	case EndNameEdit:
+		if model.Settings.NameHeld == NameApplied {
+			return model, mvu.DoNothing()
+		}
+		model.Settings.NameHeld = NameApplied
+		model.Settings.NameEpoch++
+		return model, mvu.DoNothing()
 
 	case ProviderEditSettled:
 		if message.Gen != model.Settings.EditGen {
@@ -653,6 +663,40 @@ func withProvider(providers []Provider, i int, p Provider) []Provider {
 	providers = slices.Clone(providers)
 	providers[i] = p
 	return providers
+}
+
+// renameProvider moves every place in the model that names the provider,
+// because each of them finds the provider by its name.
+func renameProvider(model Model, old, name string) Model {
+	if old == name {
+		return model
+	}
+	if model.DefaultProvider == old {
+		model.DefaultProvider = name
+	}
+	if err, checked := model.Settings.Errors[old]; checked {
+		errors := maps.Clone(model.Settings.Errors)
+		delete(errors, old)
+		errors[name] = err
+		model.Settings.Errors = errors
+	}
+	if model.CurrentChat.Provider == old {
+		model.CurrentChat.Provider = name
+	}
+	var streams map[int]StreamState
+	for id, st := range model.Streams {
+		if st.Provider == old {
+			if streams == nil {
+				streams = cloneStreams(model.Streams)
+			}
+			st.Provider = name
+			streams[id] = st
+		}
+	}
+	if streams != nil {
+		model.Streams = streams
+	}
+	return model
 }
 
 func clearKeyCheck(s SettingsState, name string) SettingsState {

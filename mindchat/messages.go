@@ -211,6 +211,10 @@ type EditProvider struct {
 	Text  string
 }
 
+// EndNameEdit reports that the Name field lost the keyboard. A field that
+// holds a name that did not apply then shows the last name that applied.
+type EndNameEdit struct{}
+
 type ToggleWebSearch struct{}
 
 // ApplyTemplate sets the selected provider's Name and Base URL from a
