@@ -20,16 +20,11 @@ import (
 	"github.com/vibrantgio/theme/theme"
 )
 
-// The trash gutter, the window it stands in, and the two places this test
-// presses. The gutter is the Exact space feedEntryRows gives one row's
-// delete confirm; the confirm surface hangs below it and to the leading
-// side, which is why the gutter is stood well inside the window.
-//
-// The surface's own arithmetic is patterns/popover's: the content is
-// deleteConfirmWDp wide and two deleteConfirmRowHDp rows tall, the surface
-// pads it by Spacing.S3 all round, it hangs Spacing.S2 below the anchor,
-// and it centres on the anchor's midline. At one pixel per dp that puts the
-// "Delete" button where confirmButtonAt stands.
+// The confirm surface hangs below the gutter and to the leading side, which is
+// why the gutter is stood well inside the window. The content is
+// deleteConfirmWDp wide and two deleteConfirmRowHDp rows tall; patterns/popover
+// pads it by Spacing.S3, hangs it Spacing.S2 below the anchor, and centres it
+// on the anchor's midline.
 var (
 	confirmWindow = image.Pt(400, 300)
 	gutterOrigin  = image.Pt(200, 100)
@@ -39,13 +34,9 @@ var (
 	outsideAt     = f32.Pt(40, 40)
 )
 
-// confirmFrame drives one row's delete confirm through one router under the
-// window's own redraw rule: a frame happens because something asked for one,
-// and the three things that ask are an event reaching a handler that asked
-// for it, a command asking the driver, and — the loop's own route — a message
-// reduced into a new model, which re-emits the layers and invalidates the
-// window. A view that changes what it draws by none of the three draws the
-// change on whatever later frame something else happens to cause.
+// The harness keeps the window's own redraw rule: a frame happens only when an
+// event reaches a handler that asked for it, a command asks the driver, or a
+// reduced message re-emits the layers and invalidates the window.
 type confirmFrame struct {
 	t   *testing.T
 	dc  *deleteConfirm
@@ -56,13 +47,12 @@ type confirmFrame struct {
 
 	posted []mvu.Message
 
-	// asked is whether the last frame left the window asking for another.
+	// Whether the last frame left the window asking for another.
 	asked bool
 }
 
-// awaitPopover returns a delete confirm whose popover layout.Widget has
-// arrived: that one comes from the theme subscription on the rx goroutine,
-// where the OPEN answer is the model's and is read during layout.
+// The popover's layout.Widget arrives from the theme subscription on the rx
+// goroutine, while the open answer is the model's and is read during layout.
 func awaitPopover(t *testing.T, id FeedID, confirming func() FeedID, post func(layout.Context, mvu.Message)) *deleteConfirm {
 	t.Helper()
 	var trash, confirm widget.Clickable
@@ -86,8 +76,8 @@ func newConfirmFrame(t *testing.T) *confirmFrame {
 	return b
 }
 
-// deleteConfirmFeed is the feed whose row this test operates: the first of
-// the seed model's first group, so the reducer has a row to delete.
+// The first feed of the seed model's first group, so the reducer has a row to
+// delete.
 var deleteConfirmFeed = initialModel().feeds[0].Entries[0].ID
 
 func (b *confirmFrame) frame() {
@@ -105,13 +95,10 @@ func (b *confirmFrame) frame() {
 	b.dc.layout(ggtx, true)
 	stk.Pop()
 	b.r.Frame(&b.ops)
-	// What the window itself consults after a frame: a pending event or a
-	// command's own request for the next one, which has to fall at or before
-	// this frame to be this frame asking for the next one.
+	// A pending event or a command's own request has to fall at or before this
+	// frame to be this frame asking for the next one.
 	wt, ok := b.r.WakeupTime()
 	b.asked = ok && !wt.After(b.now)
-	// And the loop's own route: every message this frame posted is reduced,
-	// and the re-emission that follows invalidates the window.
 	for _, msg := range b.posted {
 		b.m, _ = Update(b.m, msg)
 		b.asked = true
@@ -119,8 +106,6 @@ func (b *confirmFrame) frame() {
 	b.posted = nil
 }
 
-// follow lays out the frame the window asked for after the last one, with no
-// further input, and fails where it asked for none.
 func (b *confirmFrame) follow() {
 	b.t.Helper()
 	if !b.asked {
@@ -138,14 +123,8 @@ func (b *confirmFrame) click(at f32.Point) {
 	b.frame()
 }
 
-// TestOneClickOnARowsTrashOpensTheDeleteConfirm is the rail's own case of the
-// owner's finding: one click on a row's trash, the frame that click asks for,
-// and the confirm is standing under it with its Delete button taking presses.
-// Nothing else is pressed, moved or typed in between.
-//
-// The second click is the proof that the surface was laid out on the frame
-// the first one asked for: a control nothing drew takes no press, so the
-// Delete button answering is the surface being there.
+// The second click proves that the surface was laid out on the frame the
+// first one asked for: a control nothing drew takes no press.
 func TestOneClickOnARowsTrashOpensTheDeleteConfirm(t *testing.T) {
 	b := newConfirmFrame(t)
 	b.frame()
@@ -170,15 +149,10 @@ func TestOneClickOnARowsTrashOpensTheDeleteConfirm(t *testing.T) {
 	}
 }
 
-// TestRowConfirmArbitratesOnTheRowTheModelNames pins the claim the goldens
-// cannot make: which row's confirm stands open is the model's, read during
-// layout through Props.OpenNow, so no emission stands between the message and
-// the frame that draws it.
-//
-// Arbitration is what observes that read from outside the row. A popover
-// registers its outside-press absorber only while it is open AND holds the
-// window's popover top, so a press away from both rows comes back from the
-// row the model names and from no other.
+// The goldens cannot show which row's confirm is open. A popover registers its
+// outside-press absorber only while it is open and holds the window's popover
+// top, so a press away from both rows comes back from the row the model names
+// and from no other.
 func TestRowConfirmArbitratesOnTheRowTheModelNames(t *testing.T) {
 	confirming := FeedID("")
 	var from []FeedID

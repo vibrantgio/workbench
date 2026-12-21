@@ -19,11 +19,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestTheRailsRowsStopShortOfAStandingBarsLane lays the rail out shorter
-// than its sections, once per setting, with each row painting the whole
-// width it is given. At Always the bar takes a lane of its own and the rows
-// end before it; at When scrolling the bar lies over the rows' trailing
-// edge and the rows run the column's full width.
 func TestTheRailsRowsStopShortOfAStandingBarsLane(t *testing.T) {
 	// An opaque fill no heading or bar draws, so a row pixel reads as
 	// itself.

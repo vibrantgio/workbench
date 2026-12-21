@@ -33,16 +33,14 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// defaultRowsPerPage is the seed row count per pagination page.
-// Model.rowsPerPage carries the live value, which the Preferences dialog edits.
+// Model.rowsPerPage holds the live page size, which the Preferences dialog
+// edits.
 const defaultRowsPerPage = 10
 
-// rowsPerPageChoices are the page sizes the Preferences dialog offers. A
-// short closed set is what makes the preference a row of buttons rather
-// than a number field with a validation story.
+// A short closed set makes the preference a row of buttons rather than a
+// number field with a validation story.
 var rowsPerPageChoices = []int{5, 10, 25}
 
-// Sortable column indices for the articles table.
 const (
 	colTitle     = 0
 	colAuthor    = 1
@@ -50,31 +48,25 @@ const (
 	colUnread    = 3
 )
 
-// Geometry shared by the Unread tooltip overlay. unreadColWDp matches the
-// Unread column's pinned Width; tableHeaderHDp mirrors the header band's
-// height, which patterns/table draws at Density.RowHeight — the platform's
-// own list row — like every body row under it. The table draws its header
-// internally and exposes no per-header layout.Widget hook, so the tooltip hit
-// area is positioned by arithmetic over these constants.
+// The table draws its header internally and exposes no per-header
+// layout.Widget hook, so the tooltip hit area is positioned by arithmetic over
+// these constants.
 const (
-	// unreadColWDp is both the Unread column's pinned width and the width
-	// of the tooltip's hit area over its header.
+	// Both the Unread column's pinned width and the width of the tooltip's hit
+	// area over its header.
 	unreadColWDp = 40
-	// The platform's list row, Density.RowHeight at Comfortable — the
-	// density this overlay's arithmetic is pinned to, as it was when the
-	// header stood at the control height.
+	// Equal to Density.RowHeight at Comfortable, the height patterns/table draws
+	// its header band at; this overlay's arithmetic is pinned to that density.
 	tableHeaderHDp = 20
 )
 
-// cellPadDp is the horizontal cell padding themedTextCell applies — 12 dp,
-// mirroring patterns/table's own cell padding so app-built cells sit flush
+// Equal to patterns/table's own cell padding, so app-built cells sit flush
 // with the table's stock geometry.
 const cellPadDp = 12
 
-// The widths the pinned columns stand at, and the narrowest the flexing
-// Title column reads at. Every one holds at least cellPadDp either side of
-// what the column has to show, MEASURED at 1x against the fixture and the
-// header strings in the roles the table draws them in:
+// Each width holds at least cellPadDp either side of what the column has to
+// show, MEASURED at 1x against the fixture and the header strings in the roles
+// the table draws them in:
 //
 //   - Author: the longest name in the fixture, "BBC Newsroom", is 92 wide in
 //     SystemFont and the "Author" header 39.
@@ -83,27 +75,18 @@ const cellPadDp = 12
 //     table is sorted on it takes 10 more with half a cell pad before it,
 //     74 in all.
 //   - Unread: the bullet is 5 wide and so is the header that mirrors it.
-//     The column is a symbol's width and the padding either side of it;
-//     what names it is the tooltip over its header.
-//   - Title: it flexes and takes whatever the other three leave, so what is
-//     stated is its floor — a 96 dp run of a headline, which is the
-//     shortest run a title still reads as one in.
+//   - Title: it flexes, so what is stated is its floor — a 96 dp run of a
+//     headline, which is the shortest run a title still reads as one in.
 const (
 	authorColWDp    = 124
 	publishedColWDp = 112
 	titleColMinWDp  = 2*cellPadDp + 96
 )
 
-// listColMinWDp is the narrowest the list column lays the table out at: the
-// four columns' own minimums side by side. It is what the window states as
-// the list column's floor; the width it OPENS at is the platform's own
-// (shell.PlatformList), which this is comfortably inside.
+// The list column's floor; the column opens at shell.PlatformList, which is
+// wider.
 const listColMinWDp = titleColMinWDp + authorColWDp + publishedColWDp + unreadColWDp
 
-// filterAndSortArticles is the pure transform composed inside the table's
-// Items pipeline. Filtering matches the lower-cased query against Title and
-// Author. Sort handles only the Sortable columns (Title, Published); other
-// column indices leave the slice in its scan order.
 func filterAndSortArticles(all []article, feed FeedID, query string, sk table.Sort) []article {
 	q := strings.ToLower(strings.TrimSpace(query))
 	out := make([]article, 0, len(all))
@@ -120,10 +103,9 @@ func filterAndSortArticles(all []article, feed FeedID, query string, sk table.So
 	}
 	switch sk.Column {
 	case colTitle:
-		// Titles are names, and a name-ordered list orders the way the
-		// platform's own file lists do: the platform's collation, which puts
-		// digits in numeric order and folds case and accents as the reader
-		// expects, rather than a byte comparison of lowered strings.
+		// Titles are names, so they sort in the platform's collation, as the
+		// platform's own file lists do, rather than by a byte comparison of lowered
+		// strings.
 		sort.SliceStable(out, func(i, j int) bool {
 			if sk.Asc {
 				return naming.Less(out[i].Title, out[j].Title)
@@ -141,12 +123,9 @@ func filterAndSortArticles(all []article, feed FeedID, query string, sk table.So
 	return out
 }
 
-// unreadOnlyArticles drops the read articles when the unread-only reading
-// preference is on, and returns arts untouched when it is off. It is a
-// separate pass rather than a fifth parameter to filterAndSortArticles
-// because it is a PREFERENCE, applied to whatever that query-and-sort
-// transform produced, and the two have different lifetimes: the query is
-// per-keystroke UI state, the preference outlives the session.
+// A separate pass rather than a fifth parameter to filterAndSortArticles,
+// because the preference outlives the session while the query is
+// per-keystroke UI state.
 func unreadOnlyArticles(arts []article, unreadOnly bool) []article {
 	if !unreadOnly {
 		return arts
@@ -160,9 +139,9 @@ func unreadOnlyArticles(arts []article, unreadOnly bool) []article {
 	return out
 }
 
-// pageSlice returns the [start, end) window of arts corresponding to
-// 1-indexed page at the given page size. Out-of-range pages return an
-// empty slice; the consumer is responsible for clamping its page state.
+// It returns the [start, end) window of arts for the 1-indexed page. An
+// out-of-range page returns an empty slice; the caller
+// clamps its page state.
 func pageSlice(arts []article, page, size int) []article {
 	if page < 1 || size < 1 {
 		return nil
@@ -178,8 +157,7 @@ func pageSlice(arts []article, page, size int) []article {
 	return arts[start:end]
 }
 
-// pageCountFor returns the number of pages required to display arts at the
-// given page size, with a minimum of 1 so pagination always shows page 1.
+// The count is at least 1, so pagination always shows page 1.
 func pageCountFor(arts []article, size int) int {
 	if size < 1 {
 		return 1
@@ -191,29 +169,18 @@ func pageCountFor(arts []article, size int) int {
 	return n
 }
 
-// searchFieldSurface is the fill the article search field stands on: the
-// list column's own, ControlBackground, which the arrangement paints the
-// column's whole height — the toolbar's share over the column stands on it
-// too, so the field's marks and its focus ring composite onto the fill it
-// actually lands on.
+// The arrangement paints ControlBackground the list column's whole height,
+// under the toolbar's share too, so the field's marks and its focus ring
+// composite onto the fill they land on.
 func searchFieldSurface(c tokens.PlatformColors) color.NRGBA { return c.ControlBackground }
 
-// articleSlots are the two slots the list column is filled from: the table
-// it shows and the pager under it. They travel together because one
-// pipeline settles both — the page count the pager draws is the filtered
-// run's, which is the very run the table pages through.
+// The table and the pager travel together because one pipeline settles both:
+// the page count the pager draws is the filtered run's.
 type articleSlots struct{ Rows, Pager layout.Widget }
 
-// articlesSearch is the search field the toolbar's share over the list
-// column carries, which is where this platform keeps the control that
-// narrows a list. It is the platform's own search field standing on chrome:
-// the looking glass names it, the clear mark takes the query back, and the
-// recess is the one measured for a toolbar band rather than for a sidebar.
-//
-// It holds no model state of its own: every keystroke lands a SetQuery and
-// the text comes back through the table's own pipeline. post is where that
-// message goes, and it is a parameter so a test can drive the very field the
-// window lays out and read back what it posted.
+// The recess is the one measured for a toolbar band rather than for a
+// sidebar. post is a parameter so a test can drive the very field the window
+// lays out and read back what it posted.
 func articlesSearch(th rx.Observable[theme.Theme], post func(gtx layout.Context, msg mvu.Message)) rx.Observable[layout.Widget] {
 	return input.SearchField(th, input.SearchFieldProps{
 		Placeholder: "Search",
@@ -222,25 +189,15 @@ func articlesSearch(th rx.Observable[theme.Theme], post func(gtx layout.Context,
 		Region:      input.Toolbar,
 		Surface:     searchFieldSurface,
 		OnChange: func(gtx layout.Context, s string) {
-			// One message carries both halves: the reducer stores the query
-			// and resets to page 1, because narrowing the run shrinks the
-			// result set and would otherwise strand the user on an
-			// out-of-range slice.
+			// The reducer stores the query and resets to page 1, because narrowing the run
+			// would otherwise strand the user on an out-of-range slice.
 			post(gtx, SetQuery{Text: s})
 		},
 	})
 }
 
-// articlesMain composes the articles table and the pagination row into the
-// two slots the list column stands them in. Selection (selectedFeedObs),
-// paging (currentPageObs), sort (sortObs) and the query (queryObs)
-// are all derived from the MVU model; every interactive callback lands an
-// mvu.MessageOp so a click re-emits this layer — and the shell — on the same
-// frame.
-//
-// tipArb is this window's tooltip arbitration set: the Unread header tooltip
-// joins it so that at most one tooltip in the window is up. bars is the
-// platform's Show scroll bars setting, which the table's rows scroll under.
+// tipArb is this window's tooltip arbitration set, so that at most one tooltip
+// in the window is up. bars is the platform's Show scroll bars setting.
 func articlesMain(
 	th rx.Observable[theme.Theme],
 	selectedFeedObs rx.Observable[FeedID],
@@ -255,16 +212,12 @@ func articlesMain(
 ) rx.Observable[articleSlots] {
 	all := hardCodedArticles()
 
-	// Token mirror so the table column Cell closures (which run outside any
-	// rx.Defer scope) can read current colours/typography — and the theme's
-	// shaper — on each frame without crossing scheduler boundaries.
+	// The table column Cell closures run outside any rx.Defer scope, so they read
+	// the tokens and the shaper through this mirror on each frame.
 	loadTok := mirrorTokens(th)
 
-	// Sort mirror so onSort can read the current sort (from the model) to
-	// decide whether to flip the Asc bit or start a fresh Asc on a different
-	// column. An atomic.Value fed by the model-derived sortObs — the click
-	// callback reads the latest model value, then emits a SetSort message that
-	// re-emits this layer.
+	// onSort reads the current sort from this cell to decide whether to flip the
+	// Asc bit or start a fresh Asc on a different column.
 	var sortCell atomic.Value
 	sortCell.Store(table.Sort{Column: colPublished, Asc: false})
 	_ = sortObs.Subscribe(rx.GoroutineContext(), func(s table.Sort, _ error, done bool) {
@@ -273,12 +226,10 @@ func articlesMain(
 		}
 	})
 
-	// The open article, mirrored for the table's Current predicate. The
-	// predicate is called per visible row during layout, outside any rx
-	// scope, so it reads the latest model value from this cell — the same
-	// layer-boundary hand-off sortCell above uses. The row the detail pane is
-	// showing must be marked in the list it came from, or the reader has no
-	// way back from the article to its place.
+	// The table's Current predicate is called per visible row during layout,
+	// outside any rx scope, so it reads the latest model value from this cell. The
+	// row the detail pane shows must be marked, or the reader has no way back from
+	// the article to its place.
 	var currentCell atomic.Value
 	currentCell.Store(ArticleID(""))
 	_ = selectedArticleObs.Subscribe(rx.GoroutineContext(), func(id ArticleID, _ error, done bool) {
@@ -287,16 +238,15 @@ func articlesMain(
 		}
 	})
 
-	// Per-article widget.Clickable registry. The Deferred lives for the
-	// program lifetime — feeds is a single-window app and articlesMain is
-	// called once from feedsShellLayer, so no rx.Defer scope is required.
+	// The Deferred lives for the program lifetime: feeds is a single-window app
+	// and articlesMain is called once from feedsShellLayer, so no rx.Defer scope
+	// is required.
 	rowClicks := keyed.Defer(func(_ ArticleID) *widget.Clickable {
 		return &widget.Clickable{}
 	})
 
-	// The row the detail pane is showing, asked the same way the table's own
-	// Current predicate asks it, so a cell's foreground and its row's fill
-	// cannot disagree.
+	// This asks the same way the table's own Current predicate asks, so a cell's
+	// foreground and its row's fill cannot disagree.
 	isCurrent := func(id ArticleID) bool {
 		cur, _ := currentCell.Load().(ArticleID)
 		return cur != "" && id == cur
@@ -312,12 +262,9 @@ func articlesMain(
 		mvu.MessageOp{Message: SetSort{Sort: table.Sort{Column: col, Asc: true}}}.Add(gtx.Ops)
 	}
 
-	// The reading preferences join the pipeline as ordinary model-derived
-	// streams: unread-only narrows what `filtered` holds, rows-per-page
-	// resizes the window `paged` cuts out of it and the count the pagination
-	// row draws. Because they are model state like any other, changing one in
-	// the Preferences dialog repaginates the table on the same frame, with the
-	// dialog still open over it, so the dialog needs no Save.
+	// The reading preferences are model state, so changing one in the Preferences
+	// dialog repaginates the table on the same frame with the dialog still open,
+	// and the dialog needs no Save.
 	filtered := rx.Map(
 		rx.CombineLatest4(selectedFeedObs, queryObs, sortObs, unreadOnlyObs),
 		func(t rx.Tuple4[FeedID, string, table.Sort, bool]) []article {
@@ -337,11 +284,6 @@ func articlesMain(
 		},
 	)
 
-	// Hover tooltip for the icon-only Unread ("•") column header. The
-	// trigger fills whatever space it is given; the overlay wrapper in
-	// articlesLayout positions that space over the header cell, since the
-	// table draws its headers internally and offers no layout.Widget slot
-	// there.
 	unreadTipObs := tooltip.Tooltip(th, unreadTipProps(tipArb))
 
 	tableObs := table.Table(th, table.Props[article]{
@@ -354,10 +296,8 @@ func articlesMain(
 			return scrollBarStyle(s, bars)
 		},
 	})
-	// pagination.Props takes Page/PageCount as static ints; CombineLatest holds
-	// the latest page + page count from the model-derived streams and rebuilds
-	// the row each emission, so the active highlight tracks model state. The
-	// OnSelect callback lands a SetPage message.
+	// pagination.Props takes Page and PageCount as static ints, so the row is
+	// rebuilt on each emission and the active highlight tracks model state.
 	paginationObs := rx.SwitchMap(
 		rx.CombineLatest2(currentPageObs, pageCountObs),
 		func(t rx.Tuple2[int, int]) rx.Observable[layout.Widget] {
@@ -380,10 +320,8 @@ func articlesMain(
 	)
 }
 
-// pagerRow is the pagination row as the list column's footer stands it:
-// inset from the column's own edges, at the depth it reports. The hairline
-// above it is the column's, drawn by the arrangement, so nothing is drawn
-// here but the row.
+// The hairline above the row is the column's, drawn by the arrangement, so
+// nothing is drawn here but the row.
 func pagerRow(pag layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{
@@ -393,16 +331,9 @@ func pagerRow(pag layout.Widget) layout.Widget {
 	}
 }
 
-// themedTextCell renders one line of cell text in the theme's SystemFont role
-// — typeface, weight, size and line height from the Typography, the shaper the
-// theme's own — within the cell's allocated rectangle, with the table's stock
-// 12 dp horizontal padding. The golden tests use the static
-// table.RenderTextCell form instead, which is its documented remit.
-//
-// current says the row is the one patterns/table has filled with the
-// platform's selection colour. A cell that always drew the ordinary label
-// would put dark text on that fill: the platform pairs an accent-filled row
-// with the foreground it names for one, so the cell has to know.
+// current says that patterns/table filled the row with the platform's
+// selection colour. A cell that always drew the ordinary label would put dark
+// text on that fill.
 func themedTextCell(tok themeTokens, s string, current bool) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
@@ -431,10 +362,6 @@ func themedTextCell(tok themeTokens, s string, current bool) layout.Widget {
 	}
 }
 
-// cellForeground is the colour a table cell's text is drawn in: the foreground the
-// platform pairs with a selected row's fill on the current row, and the
-// ordinary label on the content everywhere else. Both are flattened onto the
-// fill they land on.
 func cellForeground(c tokens.PlatformColors, current bool) color.NRGBA {
 	if current {
 		return vgcolor.Flatten(c.AlternateSelectedControlText, c.SelectedContentBackground)
@@ -442,10 +369,8 @@ func cellForeground(c tokens.PlatformColors, current bool) color.NRGBA {
 	return vgcolor.Flatten(c.Label, c.ControlBackground)
 }
 
-// articleColumns builds the four table columns. Title is sortable and hosts
-// the per-row click registration, because patterns/table has no whole-row
-// click affordance. A row click lands a SelectArticle message. Published is
-// sortable. Author and Unread are static.
+// Title hosts the per-row click registration, because patterns/table has no
+// whole-row click affordance.
 func articleColumns(
 	loadTok func() themeTokens,
 	isCurrent func(ArticleID) bool,
@@ -482,9 +407,7 @@ func articleColumns(
 		{Header: "Published", Width: unit.Dp(publishedColWDp), Sortable: true, Cell: cellText(func(a article) string {
 			return a.Published.Format("Jan 2 2006")
 		})},
-		// Icon-only header: the bullet mirrors the cell symbol; the
-		// column's meaning is carried by the hover tooltip ("Unread")
-		// overlaid in articlesLayout.
+		// The hover tooltip over this header names the icon-only column.
 		{Header: "•", Width: unit.Dp(unreadColWDp), Cell: cellText(func(a article) string {
 			if a.Unread {
 				return "•"
@@ -494,8 +417,7 @@ func articleColumns(
 	}
 }
 
-// unreadTipProps are the props the window passes to the Unread header
-// tooltip. The headless hover test builds its tooltip from the same props.
+// The headless hover test builds its tooltip from these same props.
 func unreadTipProps(arb *tooltip.Arbiter) tooltip.Props {
 	return tooltip.Props{
 		Text:          "Unread",
@@ -508,15 +430,9 @@ func unreadTipProps(arb *tooltip.Arbiter) tooltip.Props {
 	}
 }
 
-// overlayUnreadTooltip draws the table, then lays the tooltip's
-// trigger-sized region exactly over the Unread header cell (the trailing
-// pinned-width column, header row height). The tooltip registers its hover
-// hit area inside that region and paints its surface below it, over the
-// table body. Positioning is arithmetic over unreadColWDp/tableHeaderHDp
-// because patterns/table exposes no per-header layout.Widget slot.
-//
-// The region's offset is known before the tooltip is laid out, so the
-// available room is moved by it: the surface is then placed against the
+// Positioning is arithmetic over unreadColWDp and tableHeaderHDp because
+// patterns/table exposes no per-header layout.Widget slot. The available room
+// is moved by the region's offset, so the surface is placed against the
 // window's edges and not against the region's.
 func overlayUnreadTooltip(table, tip layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {

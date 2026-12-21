@@ -26,9 +26,6 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// TestBuildLayersConstructsWithoutPanic drives buildLayers with a seeded model
-// and a single-shot theme observable, collects one layout.Widget emission from each
-// layer, and fails if any subscription panics or completes with an error.
 func TestBuildLayersConstructsWithoutPanic(t *testing.T) {
 	layers := buildLayers(rx.Of(initialModel()), nil, desktop.ScrollBarsWhenScrolling)(rx.Of(theme.Default()))
 	if len(layers) != 2 {
@@ -46,8 +43,6 @@ func TestBuildLayersConstructsWithoutPanic(t *testing.T) {
 	}
 }
 
-// TestInitialModelSeeds verifies the seed state: the default feed selected,
-// page 1, Published-desc sort, and the first rail section open.
 func TestInitialModelSeeds(t *testing.T) {
 	m := initialModel()
 	if m.selectedFeed != defaultFeedID() {
@@ -64,9 +59,6 @@ func TestInitialModelSeeds(t *testing.T) {
 	}
 }
 
-// TestUpdateSelectFeedResetsPage verifies SelectFeed advances the selected
-// feed and resets the table to page 1 so the user never lands on an
-// out-of-range slice for the new feed.
 func TestUpdateSelectFeedResetsPage(t *testing.T) {
 	m := initialModel()
 	m, _ = Update(m, SetPage{Page: 5})
@@ -82,7 +74,6 @@ func TestUpdateSelectFeedResetsPage(t *testing.T) {
 	}
 }
 
-// TestUpdateSelectArticle verifies SelectArticle records the clicked row.
 func TestUpdateSelectArticle(t *testing.T) {
 	m, _ := Update(initialModel(), SelectArticle{Article: "hn-03"})
 	if m.selectedArticle != "hn-03" {
@@ -90,7 +81,6 @@ func TestUpdateSelectArticle(t *testing.T) {
 	}
 }
 
-// TestUpdateSetPageAndSort verifies SetPage and SetSort advance their fields.
 func TestUpdateSetPageAndSort(t *testing.T) {
 	m, _ := Update(initialModel(), SetPage{Page: 3})
 	if m.currentPage != 3 {
@@ -103,12 +93,8 @@ func TestUpdateSetPageAndSort(t *testing.T) {
 	}
 }
 
-// TestUpdateToggleSectionsStandOnTheirOwn pins two sections open at once.
-// Each section opens and closes on its own, as the platform's mail and file
-// windows do, so opening one closes none of the others and any number may
-// stand open.
 func TestUpdateToggleSectionsStandOnTheirOwn(t *testing.T) {
-	m := initialModel() // section 0 is open
+	m := initialModel()
 	if !m.openSections[0] {
 		t.Fatal("precondition: section 0 must start open")
 	}
@@ -122,7 +108,6 @@ func TestUpdateToggleSectionsStandOnTheirOwn(t *testing.T) {
 			t.Errorf("after ToggleSection(2): section %d should still stand open; got %v", i, m.openSections)
 		}
 	}
-	// Closing one leaves the others where the reader put them.
 	m, _ = Update(m, ToggleSection{Idx: 1})
 	if m.openSections[1] {
 		t.Error("after a second ToggleSection(1): section 1 should be closed")
@@ -132,9 +117,6 @@ func TestUpdateToggleSectionsStandOnTheirOwn(t *testing.T) {
 	}
 }
 
-// TestUpdateSelectTab verifies SelectTab advances the detail pane's tab
-// index, including out-of-range values (stored as-is; patterns/tabs renders
-// them as "no tab selected" per its documented contract).
 func TestUpdateSelectTab(t *testing.T) {
 	m := initialModel()
 	if m.selectedTab != tabReader {
@@ -150,8 +132,6 @@ func TestUpdateSelectTab(t *testing.T) {
 	}
 }
 
-// TestUpdateShareOpenClose verifies the ToggleShare flip and that CloseShare
-// is idempotent when the popover is already closed.
 func TestUpdateShareOpenClose(t *testing.T) {
 	m := initialModel()
 	if m.shareOpen {
@@ -176,9 +156,7 @@ func TestUpdateShareOpenClose(t *testing.T) {
 	}
 }
 
-// TestUpdateToggleSidebar verifies the pane's shown state flips in the
-// model, which is the one thing about the arrangement the model holds: how
-// wide the two columns stand is the shell's own memory and not state a
+// How wide the two columns stand is the shell's own memory and not state a
 // message moves.
 func TestUpdateToggleSidebar(t *testing.T) {
 	m := initialModel()
@@ -195,9 +173,6 @@ func TestUpdateToggleSidebar(t *testing.T) {
 	}
 }
 
-// TestTheWindowOpensOnTheArrangementItKept reads the kept shown state onto
-// the window's first model: a reader who sent the pane away and found it
-// back on the next launch would be reading a defect.
 func TestTheWindowOpensOnTheArrangementItKept(t *testing.T) {
 	init := func() (Model, mvu.Command) { return initialModel(), mvu.DoNothing() }
 	m, _ := openedOn(init, shell.Arrangement{PaneShown: false})()
@@ -210,9 +185,6 @@ func TestTheWindowOpensOnTheArrangementItKept(t *testing.T) {
 	}
 }
 
-// ----- CRUD reducer tests -----
-
-// feedCount counts every feed entry across all groups in a model.
 func feedCount(m Model) int {
 	n := 0
 	for _, g := range m.feeds {
@@ -232,14 +204,12 @@ func hasFeed(m Model, id FeedID) bool {
 	return false
 }
 
-// TestUpdateOpenCloseAddFeed verifies the dialog open flag and that opening
-// clears a stale alert.
 func TestUpdateOpenCloseAddFeed(t *testing.T) {
 	m := initialModel()
 	if m.addFeedOpen {
 		t.Fatal("initialModel.addFeedOpen = true; want false")
 	}
-	m, _ = Update(m, SubmitFeed{URL: ""}) // raise the alert
+	m, _ = Update(m, SubmitFeed{URL: ""})
 	if !m.addFeedError {
 		t.Fatal("precondition: empty submit should set addFeedError")
 	}
@@ -256,13 +226,11 @@ func TestUpdateOpenCloseAddFeed(t *testing.T) {
 	}
 }
 
-// TestUpdateSubmitFeedEmptyRaisesAlert verifies an empty URL raises the dialog
-// alert, appends nothing, and leaves the dialog open.
 func TestUpdateSubmitFeedEmptyRaisesAlert(t *testing.T) {
 	m := initialModel()
 	m, _ = Update(m, OpenAddFeed{})
 	before := feedCount(m)
-	m, _ = Update(m, SubmitFeed{URL: "   "}) // whitespace-only is empty
+	m, _ = Update(m, SubmitFeed{URL: "   "})
 	if !m.addFeedError {
 		t.Error("empty submit did not set addFeedError")
 	}
@@ -274,8 +242,6 @@ func TestUpdateSubmitFeedEmptyRaisesAlert(t *testing.T) {
 	}
 }
 
-// TestUpdateSubmitFeedNonEmptyAppends verifies a non-empty URL appends a feed,
-// clears the alert, and closes the dialog.
 func TestUpdateSubmitFeedNonEmptyAppends(t *testing.T) {
 	m := initialModel()
 	m, _ = Update(m, OpenAddFeed{})
@@ -295,8 +261,6 @@ func TestUpdateSubmitFeedNonEmptyAppends(t *testing.T) {
 	}
 }
 
-// TestUpdateConfirmDeleteRemovesFeed verifies a delete removes the entry and
-// leaves the (fixed) group count intact.
 func TestUpdateConfirmDeleteRemovesFeed(t *testing.T) {
 	m := initialModel()
 	groupsBefore := len(m.feeds)
@@ -316,11 +280,9 @@ func TestUpdateConfirmDeleteRemovesFeed(t *testing.T) {
 	}
 }
 
-// TestUpdateConfirmDeleteSelectedReselects verifies deleting the SELECTED feed
-// falls selection back to the first remaining feed and resets the page.
 func TestUpdateConfirmDeleteSelectedReselects(t *testing.T) {
 	m := initialModel()
-	sel := m.selectedFeed // default = first feed of first group
+	sel := m.selectedFeed
 	m, _ = Update(m, SetPage{Page: 4})
 	m, _ = Update(m, ConfirmDelete{Feed: sel})
 	if m.selectedFeed == sel {
@@ -334,8 +296,6 @@ func TestUpdateConfirmDeleteSelectedReselects(t *testing.T) {
 	}
 }
 
-// TestUpdateConfirmDeleteNonSelectedKeepsSelection verifies deleting a feed
-// other than the selected one leaves selection untouched.
 func TestUpdateConfirmDeleteNonSelectedKeepsSelection(t *testing.T) {
 	m := initialModel()
 	sel := m.selectedFeed
@@ -356,9 +316,6 @@ func TestUpdateConfirmDeleteNonSelectedKeepsSelection(t *testing.T) {
 	}
 }
 
-// TestReducerDoesNotAliasPreviousModelFeeds verifies the append/delete
-// reducers copy the feed slice rather than mutating the previous Model's
-// slice in place (the MVU contract: Update is pure).
 func TestReducerDoesNotAliasPreviousModelFeeds(t *testing.T) {
 	m0 := initialModel()
 	before := feedCount(m0)
@@ -372,8 +329,6 @@ func TestReducerDoesNotAliasPreviousModelFeeds(t *testing.T) {
 	}
 }
 
-// TestArticleByID verifies the detail-pane lookup over the fixture: a known
-// ID resolves to its article, an unknown ID reports ok=false.
 func TestArticleByID(t *testing.T) {
 	all := hardCodedArticles()
 	a, ok := articleByID(all[0].ID)
@@ -388,9 +343,6 @@ func TestArticleByID(t *testing.T) {
 	}
 }
 
-// TestHardCodedBodyVariesByArticle verifies the Reader/Raw body fixture
-// interpolates the article (so switching selection visibly changes the
-// pane) and carries the paragraph breaks the Reader tab promises to wrap.
 func TestHardCodedBodyVariesByArticle(t *testing.T) {
 	all := hardCodedArticles()
 	b0 := hardCodedBody(all[0])
@@ -406,8 +358,6 @@ func TestHardCodedBodyVariesByArticle(t *testing.T) {
 	}
 }
 
-// TestHardCodedComments verifies the Comments-tab placeholder fixture is
-// non-empty with non-empty rows.
 func TestHardCodedComments(t *testing.T) {
 	cs := hardCodedComments()
 	if len(cs) == 0 {
@@ -420,7 +370,6 @@ func TestHardCodedComments(t *testing.T) {
 	}
 }
 
-// TestHardCodedGroups verifies the fixture shape expected by the sidebar.
 func TestHardCodedGroups(t *testing.T) {
 	groups := hardCodedGroups()
 	if len(groups) != 3 {
@@ -437,7 +386,6 @@ func TestHardCodedGroups(t *testing.T) {
 	}
 }
 
-// TestFeedIDsDistinct verifies no duplicate FeedID values in the fixture.
 func TestFeedIDsDistinct(t *testing.T) {
 	seen := map[FeedID]bool{}
 	for _, g := range hardCodedGroups() {
@@ -450,8 +398,6 @@ func TestFeedIDsDistinct(t *testing.T) {
 	}
 }
 
-// TestArticleFixtureSizeAndUniqueness enforces the ≥80 article-row floor and
-// confirms ArticleIDs are unique across the fixture.
 func TestArticleFixtureSizeAndUniqueness(t *testing.T) {
 	arts := hardCodedArticles()
 	if len(arts) < 80 {
@@ -475,8 +421,6 @@ func TestArticleFixtureSizeAndUniqueness(t *testing.T) {
 	}
 }
 
-// TestFilterAndSortArticlesFiltersByFeed confirms the pure transform
-// drops rows that do not belong to the requested feed.
 func TestFilterAndSortArticlesFiltersByFeed(t *testing.T) {
 	got := filterAndSortArticles(hardCodedArticles(), "go-blog", "", table.Sort{Column: -1})
 	if len(got) == 0 {
@@ -489,8 +433,6 @@ func TestFilterAndSortArticlesFiltersByFeed(t *testing.T) {
 	}
 }
 
-// TestFilterAndSortArticlesFiltersByQuery confirms the lower-cased
-// substring match runs against Title and Author together.
 func TestFilterAndSortArticlesFiltersByQuery(t *testing.T) {
 	got := filterAndSortArticles(hardCodedArticles(), "go-blog", "Generics", table.Sort{Column: -1})
 	if len(got) == 0 {
@@ -504,9 +446,6 @@ func TestFilterAndSortArticlesFiltersByQuery(t *testing.T) {
 	}
 }
 
-// TestFilterAndSortArticlesSortsByPublished confirms the Sortable
-// Published column produces a descending order with Asc=false and an
-// ascending order with Asc=true.
 func TestFilterAndSortArticlesSortsByPublished(t *testing.T) {
 	all := hardCodedArticles()
 	desc := filterAndSortArticles(all, "hn", "", table.Sort{Column: colPublished, Asc: false})
@@ -526,8 +465,6 @@ func TestFilterAndSortArticlesSortsByPublished(t *testing.T) {
 	}
 }
 
-// TestFilterAndSortArticlesSortsByTitle confirms the Sortable Title
-// column produces case-insensitive Asc/Desc ordering.
 func TestFilterAndSortArticlesSortsByTitle(t *testing.T) {
 	asc := filterAndSortArticles(hardCodedArticles(), "lobsters", "", table.Sort{Column: colTitle, Asc: true})
 	for i := 1; i < len(asc); i++ {
@@ -537,11 +474,6 @@ func TestFilterAndSortArticlesSortsByTitle(t *testing.T) {
 	}
 }
 
-// TestTheTitleColumnSortsNamesAsTheFileBrowserDoes holds the table's Title
-// column in the one order every name-ordered list in the library sorts by
-// (theme/system/naming): a run of digits reads as the number it spells, and
-// case does not part a title from its neighbours. Descending is the same
-// order read backwards, not a second rule.
 func TestTheTitleColumnSortsNamesAsTheFileBrowserDoes(t *testing.T) {
 	all := []article{
 		{ID: "a", FeedID: "f", Title: "Release 10"},
@@ -568,8 +500,6 @@ func TestTheTitleColumnSortsNamesAsTheFileBrowserDoes(t *testing.T) {
 	}
 }
 
-// TestPageSliceBounds covers the three page-slice cases: in-range,
-// past-the-end (returns nil), and partial last page.
 func TestPageSliceBounds(t *testing.T) {
 	arts := make([]article, 25)
 	for i := range arts {
@@ -586,7 +516,6 @@ func TestPageSliceBounds(t *testing.T) {
 	}
 }
 
-// TestPageCountForRoundsUp confirms ceiling division and the 1-floor.
 func TestPageCountForRoundsUp(t *testing.T) {
 	cases := []struct {
 		n, size, want int
@@ -605,11 +534,8 @@ func TestPageCountForRoundsUp(t *testing.T) {
 	}
 }
 
-// TestArticlesPipelineFiltersByFeed exercises the load-bearing rx chain
-// CombineLatest3(selectedFeed, filter, sort) → filterAndSortArticles → Items.
-// A regression in this wiring (wrong Subject buffer, projector closing over
-// the wrong variable, etc.) would leave the live table empty; the
-// pure-function tests above cannot catch that.
+// A regression in this rx wiring would leave the live table empty, which the
+// pure-function tests cannot catch.
 func TestArticlesPipelineFiltersByFeed(t *testing.T) {
 	selectSend, selectObs := rx.Subject[FeedID](0, 1)
 	filterSend, filterObs := rx.Subject[string](0, 1)
@@ -692,25 +618,15 @@ func TestArticlesPipelineFiltersByFeed(t *testing.T) {
 	}
 }
 
-// shellFrameW/H size the frame the regression test draws each emitted shell
-// layout.Widget into, exercising the full layout path (the rail, the toolbar's
-// two shares, the list and the article).
 const (
 	shellFrameW = 1200
 	shellFrameH = 800
 )
 
-// TestFeedsShellLayerReEmitsOnModelChange guards the same-frame repaint: a
-// shell layer observable that does not re-emit when the model changes never
-// reaches theme/window's Invalidate(), so the window repaints only on the next
-// unrelated input event.
-//
-// Driving the same modelObs the app uses (via an rx.Subject[Model]) and
-// asserting feedsShellLayer's returned observable emits a fresh layout.Widget on each
-// SelectFeed / SetPage / SetSort / ToggleSection is the seam that state held
-// outside the layer chain breaks; a reducer-only test passes without proving
-// the layer re-emits. The unit test proves the necessary re-emission, not the
-// OS frame timing.
+// A shell layer that does not re-emit when the model changes never reaches
+// theme/window's Invalidate(), so the window repaints only on the next
+// unrelated input event. The test proves the re-emission, not the OS frame
+// timing.
 func TestFeedsShellLayerReEmitsOnModelChange(t *testing.T) {
 	send, modelObs := rx.Subject[Model](0, 1, 256)
 	shellLayer := feedsShellLayer(rx.Of(theme.Default()), modelObs, nil, desktop.ScrollBarsWhenScrolling)
@@ -754,8 +670,6 @@ func TestFeedsShellLayerReEmitsOnModelChange(t *testing.T) {
 	}
 	drain()
 
-	// Each model-changing message must produce a fresh layer emission, which
-	// is precisely what drives the same-frame Invalidate().
 	m := initialModel()
 
 	m, _ = Update(m, SelectFeed{Feed: "bbc"})
@@ -786,9 +700,6 @@ func TestFeedsShellLayerReEmitsOnModelChange(t *testing.T) {
 	}
 	drain()
 
-	// Article selection populates the detail pane, tab switching swaps its
-	// content, ToggleShare opens the toolbar's popover — each must re-emit the
-	// layer just like the four above.
 	m, _ = Update(m, SelectArticle{Article: "bbc-03"})
 	send.Next(m)
 	if w := await("SelectArticle"); w != nil {
@@ -824,11 +735,6 @@ func TestFeedsShellLayerReEmitsOnModelChange(t *testing.T) {
 	}
 	drain()
 
-	// The Preferences dialog is folded into this same composed layer, so the
-	// accelerator's message and the live preference it edits must re-emit it
-	// like every message above. This is the shell-level half of the dialog's
-	// coverage; the pixel-level half is in g0a3_prefs_test.go, which composes
-	// the dialog without the shell.
 	m, _ = Update(m, OpenPreferences{})
 	send.Next(m)
 	if w := await("OpenPreferences"); w != nil {
@@ -850,9 +756,7 @@ func TestFeedsShellLayerReEmitsOnModelChange(t *testing.T) {
 	}
 }
 
-// drawShellOnce lays a layout.Widget out once on a fresh op buffer so a
-// re-emitted shell is exercised through its full layout path (catching a panic
-// in the composed sidebar/table/pagination), without requiring a GPU.
+// A fresh op buffer exercises the full layout path without a GPU.
 func drawShellOnce(t *testing.T, size image.Point, w layout.Widget) {
 	t.Helper()
 	var ops op.Ops
@@ -864,8 +768,6 @@ func drawShellOnce(t *testing.T, size image.Point, w layout.Widget) {
 	w(gtx)
 }
 
-// ----- golden render of one feed's articles table, light + dark -----
-
 const (
 	tableFrameW = 900
 	tableFrameH = 360
@@ -873,10 +775,8 @@ const (
 
 var tableFrameSize = image.Pt(tableFrameW, tableFrameH)
 
-// staticArticleColumns mirrors articleColumns for the golden-render path
-// (table.Render's documented remit). Tokens are passed in directly; rows are
-// not clickable. The cell role is SystemFont, the same role themedTextCell
-// draws with on the runtime path.
+// Mirrors articleColumns for the golden-render path, in the SystemFont role
+// themedTextCell draws with on the runtime path.
 func staticArticleColumns(shaper *text.Shaper, colors tokens.PlatformColors, body tokens.TextStyle) []table.Column[article] {
 	cellText := func(get func(a article) string) func(article) layout.Widget {
 		return func(a article) layout.Widget {
@@ -898,12 +798,9 @@ func staticArticleColumns(shaper *text.Shaper, colors tokens.PlatformColors, bod
 	}
 }
 
-// TestArticlesTableGolden renders the first page of the hn feed with
-// Published-desc sort in both light and dark token sets. Sharp radii and the
-// static Render path keep the output deterministic — only colour pairs
-// distinguish the two goldens. The shaper is the theme's, pinned to
-// tokens.DefaultTypography.DeterministicShaper(): Roboto and nothing else,
-// never an app-built shaper and never the system-fallback default.
+// Sharp radii and the static Render path keep the output deterministic. The
+// shaper is tokens.DefaultTypography.DeterministicShaper(): Roboto and nothing
+// else, never an app-built shaper and never the system-fallback default.
 func TestArticlesTableGolden(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	all := hardCodedArticles()
@@ -928,9 +825,6 @@ func TestArticlesTableGolden(t *testing.T) {
 	}
 }
 
-// TestArticlesTableLightDarkDiffer confirms that swapping token sets
-// produces a pixel-distinguishable render. Guards against a regression
-// in which the table ignores its colour inputs.
 func TestArticlesTableLightDarkDiffer(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	all := hardCodedArticles()
@@ -951,8 +845,6 @@ func TestArticlesTableLightDarkDiffer(t *testing.T) {
 	}
 }
 
-// ----- headless test helpers -----
-
 func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		paint.FillShape(gtx.Ops, bgColor, clip.Rect{Max: gtx.Constraints.Max}.Op())
@@ -960,11 +852,6 @@ func scene(w layout.Widget, bgColor color.NRGBA) layout.Widget {
 	}
 }
 
-// TestRailSortsNamesAsTheFileBrowserDoes holds the rail in the one order
-// every name-ordered list in the library sorts by (theme/system/naming): a
-// feed added during the session stands where its name puts it, a run of
-// digits reads as the number it spells, and case does not part a feed from
-// its neighbours.
 func TestRailSortsNamesAsTheFileBrowserDoes(t *testing.T) {
 	groups := []feedGroup{{Title: "Tech", Entries: []feedEntry{
 		{ID: "a", Title: "Feed 10"},

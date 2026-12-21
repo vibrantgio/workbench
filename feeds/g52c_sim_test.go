@@ -1,16 +1,3 @@
-// g52c_sim_test.go verifies the detail-pane and popover behaviours headlessly,
-// at the pixel level, against the REAL composed shell — the same layout tree
-// the running app renders. The mvu message loop itself (click → MessageOp →
-// collector → Update) is exercised by mvu's own collector tests; here the
-// messages are applied to the model directly and the assertions are on
-// rendered output:
-//
-//   - SelectArticle populates the detail (right) pane,
-//   - SelectTab swaps the pane's content (Reader / Raw / Comments),
-//   - ToggleShare paints the Share popover and CloseShare restores the
-//     pre-open frame exactly,
-//   - hovering the Unread ("•") header shows the tooltip after its delay,
-//     driven through a real gioui.org/io/input.Router.
 package main
 
 import (
@@ -38,11 +25,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// awaitStableWidget drains the emission channel until it has been silent for
-// `silence`, returning the LAST layout.Widget seen. Model changes fan out
-// through CombineLatest chains (and the pagination SwitchMap
-// re-subscription), so a single send can produce several intermediate
-// emissions; pixel assertions must run against the settled one.
+// A single send fans out through CombineLatest chains and the pagination
+// SwitchMap into several intermediate emissions, so pixel assertions run
+// against the settled one.
 func awaitStableWidget(t *testing.T, emissions <-chan layout.Widget, what string) layout.Widget {
 	t.Helper()
 	const silence = 150 * time.Millisecond
@@ -64,9 +49,7 @@ func awaitStableWidget(t *testing.T, emissions <-chan layout.Widget, what string
 	}
 }
 
-// regionDiff counts differing pixels between a and b inside r. a and b must
-// have equal bounds; it panics if they do not, for the reason given on
-// pixelDiff.
+// a and b must have equal bounds; it panics if they do not.
 func regionDiff(a, b *image.RGBA, r image.Rectangle) int {
 	if a.Bounds() != b.Bounds() {
 		panic(fmt.Sprintf("regionDiff: images must have equal bounds, got %v and %v",
@@ -88,14 +71,12 @@ func regionDiff(a, b *image.RGBA, r image.Rectangle) int {
 	return n
 }
 
-// rightPaneRegion is a conservative window inside the detail pane: the
-// content column starts at the rail pane's trailing rim (the margin plus the
-// pane's own width), the list column takes the platform's own width beside
-// it, and the toolbar occupies the window's top strip.
+// The content column starts at the rail pane's trailing rim with the list
+// column's platform width beside it, and the toolbar occupies the top strip.
 var rightPaneRegion = image.Rect(840, 100, shellFrameW-10, shellFrameH-20)
 
-// TestG52cDetailPopoverStatesHeadless renders the real shell at six model
-// states and asserts the pixel-level deltas between them.
+// The messages are applied to the model directly; mvu's own collector tests
+// exercise the message loop.
 func TestG52cDetailPopoverStatesHeadless(t *testing.T) {
 	send, modelObs := rx.Subject[Model](0, 1, 256)
 	layer := feedsShellLayer(rx.Of(theme.Default()), modelObs, nil, desktop.ScrollBarsWhenScrolling)
@@ -123,7 +104,6 @@ func TestG52cDetailPopoverStatesHeadless(t *testing.T) {
 	send.Next(m)
 	placeholder := snap("initial model")
 
-	// Clicking an article (its SelectArticle message) populates the pane.
 	m, _ = Update(m, SelectArticle{Article: "go-blog-01"})
 	send.Next(m)
 	reader := snap("SelectArticle")
@@ -131,8 +111,6 @@ func TestG52cDetailPopoverStatesHeadless(t *testing.T) {
 		t.Errorf("detail pane unchanged after SelectArticle (diff=%d); pane did not populate", n)
 	}
 
-	// Switching tabs swaps the pane content: Raw renders the same body in
-	// Go Mono, Comments renders the placeholder list.
 	m, _ = Update(m, SelectTab{Idx: tabRaw})
 	send.Next(m)
 	raw := snap("SelectTab(Raw)")
@@ -147,8 +125,8 @@ func TestG52cDetailPopoverStatesHeadless(t *testing.T) {
 		t.Errorf("detail pane unchanged after SelectTab(Comments) (diff=%d); tabs did not swap", n)
 	}
 
-	// ToggleShare paints the popover; CloseShare must restore the pre-open
-	// frame EXACTLY (every layer is a pure function of model + theme).
+	// CloseShare must restore the pre-open frame exactly, because every layer is a
+	// pure function of model and theme.
 	m, _ = Update(m, ToggleShare{})
 	send.Next(m)
 	shareOpen := snap("ToggleShare")
@@ -164,17 +142,14 @@ func TestG52cDetailPopoverStatesHeadless(t *testing.T) {
 	}
 }
 
-// Tooltip-harness frame: a stand-in table pane the size of the real one.
+// A stand-in table pane the size of the real one.
 const (
 	tipFrameW = 800
 	tipFrameH = 400
 )
 
-// TestUnreadTooltipHoverHeadless drives the Unread-header tooltip through a
-// real input.Router: a pointer.Move into the header cell, the show delay
-// elapsing via gtx.Now, then a pixel assertion that the surface painted
-// below the header. This is the same overlay composition articlesMain
-// builds (overlayUnreadTooltip + tooltip.Tooltip).
+// This is the same overlay composition articlesMain builds: overlayUnreadTooltip
+// and tooltip.Tooltip.
 func TestUnreadTooltipHoverHeadless(t *testing.T) {
 	// The props are the window's own; only the shaper is the test's.
 	if got := unreadTipProps(nil).Text; got != "Unread" {
@@ -213,9 +188,8 @@ func TestUnreadTooltipHoverHeadless(t *testing.T) {
 		r.Frame(ops)
 	}
 
-	// Frame 1 registers the hover area; then a Move into the header cell
-	// (the trailing 96×44 px), frame 2 records hover entry at t0, frame 3
-	// past the delay flips the tooltip shown.
+	// Frame 1 registers the hover area; frame 2 records hover entry at t0, and
+	// frame 3, past the delay, flips the tooltip shown.
 	frame(t0)
 	r.Queue(pointer.Event{
 		Kind:     pointer.Move,
@@ -226,8 +200,6 @@ func TestUnreadTooltipHoverHeadless(t *testing.T) {
 	tShown := t0.Add(tooltip.DefaultDelay + time.Millisecond)
 	frame(tShown)
 
-	// Render the hovered state and a never-hovered baseline; the surface
-	// must appear below the header, around the trigger's centre line.
 	renderAt := func(now time.Time, src gioinput.Source, w layout.Widget) *image.RGBA {
 		img := captureAt(t, size, w, now, src)
 		return img
@@ -246,8 +218,8 @@ func TestUnreadTooltipHoverHeadless(t *testing.T) {
 	}
 }
 
-// captureAt mirrors golden.Capture() but threads Now and an input Source into the
-// layout context, which the live tooltip path needs.
+// Unlike golden.Capture, this threads Now and an input Source into the layout
+// context, which the live tooltip path needs.
 func captureAt(t *testing.T, size image.Point, draw layout.Widget, now time.Time, src gioinput.Source) *image.RGBA {
 	t.Helper()
 	return captureCtx(t, size, func(gtx layout.Context) layout.Dimensions {

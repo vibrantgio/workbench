@@ -1,15 +1,3 @@
-// detail.go renders the selected article as the window's content column —
-// the document the list beside it chooses. It is a header (title + meta)
-// above a patterns/tabs strip with three tabs: Reader (paragraph-wrapped
-// body), Raw (the same body in the theme's Code style — the mono face), and
-// Comments (a static placeholder list).
-//
-// The tabs instance is constructed ONCE; its Tab.Content closures are static
-// per patterns/tabs' contract, so they read the selected article and theme
-// tokens from atomic cells at frame time. Selection (which article, which
-// tab) is model-derived: SelectArticle and SelectTab messages re-emit the
-// layer via the observables this pane folds together, which is what repaints
-// the window on the same frame as the click.
 package main
 
 import (
@@ -38,57 +26,46 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// Detail pane tab indices, in tab-strip order.
 const (
 	tabReader = iota
 	tabRaw
 	tabComments
 )
 
-// detailPadDp is the content column's own inset, and so the one leading
-// edge everything the column draws stands on: the headline, the byline, the
-// tab strip's first title and the prose under it.
+// The one leading edge for the headline, the byline, the tab strip's first
+// title and the prose under it.
 const detailPadDp = 16
 
-// tabTitlePadDp is the padding patterns/tabs lays either side of a tab's
-// title inside its cell, which is the spacing scale's S3; tabStripOutdentDp
-// is what the strip's own box therefore stands leading of the column's
-// inset, so that the first title lands on it. Insetting the tab pane's
-// content by tabTitlePadDp brings the prose back to the same edge.
+// tabTitlePadDp equals the padding patterns/tabs lays either side of a tab's
+// title, the spacing scale's S3. The strip stands outdented by it so that the
+// first title lands on the column's inset.
 var (
 	tabTitlePadDp     = unit.Dp(tokens.Spacing.S3)
 	tabStripOutdentDp = unit.Dp(detailPadDp) - tabTitlePadDp
 )
 
-// detailArticle is the selected-article snapshot stored in the article cell.
 // ok=false draws the column's empty state instead of a document.
 type detailArticle struct {
 	a  article
 	ok bool
 }
 
-// detailPane composes the article detail view as an
-// rx.Observable[layout.Widget] suitable for folding onto the shell's
-// sidebar-driven stream. selectedArticleObs and selectedTabObs are derived
-// from the MVU model; the tab-strip click lands a SelectTab mvu.MessageOp so
-// the model — and this layer — advance on the same frame. bars is the
-// window's "Show scroll bars" setting, which the column's bar is built from.
+// bars is the window's Show scroll bars setting, which the column's bar is
+// built from.
 func detailPane(
 	th rx.Observable[theme.Theme],
 	selectedArticleObs rx.Observable[ArticleID],
 	selectedTabObs rx.Observable[int],
 	bars desktop.ScrollBarSetting,
 ) rx.Observable[layout.Widget] {
-	// Token mirror for the static tab Content closures and the header, which
-	// run outside any rx.Defer scope.
+	// The static tab Content closures and the header run outside any rx.Defer
+	// scope, so they read the tokens through this mirror.
 	loadTokens := mirrorTokens(th)
 
-	// Selected-article cell. patterns/tabs captures each Tab.Content
-	// layout.Widget at construction (a static slice, not an observable), so the
-	// closures cannot receive the article in-band; they read this cell instead.
-	// The cell is stored synchronously in the combined map below, BEFORE the
-	// emitted layout.Widget can be laid out, so a frame never renders tabs for
-	// a stale article.
+	// patterns/tabs captures each Tab.Content layout.Widget at construction, so
+	// the closures read the article from this cell. The cell is stored before the
+	// emitted layout.Widget can be laid out, so a frame never renders a stale
+	// article.
 	var articleCell atomic.Value
 	articleCell.Store(detailArticle{})
 	loadArticle := func() detailArticle { return articleCell.Load().(detailArticle) }
@@ -121,22 +98,9 @@ func detailPane(
 	)
 }
 
-// drawDetail lays the pane: the column's empty state when nothing is
-// selected, otherwise title + meta header above the tab strip, which flexes
-// to the remaining height. The title and the body are the platform's label
-// and the meta line its secondary label; the empty state spends what
-// patterns/shell reads off the platform.
-//
-// The headline, the byline and the tab strip stay where they are; the
-// active tab's content below the strip is the region that scrolls. The
-// strip is not content and the active tab's content is, and a header above
-// what scrolls spans the column's full width with no lane beside it. The
-// strip's box therefore runs to the column's trailing edge, so the region
-// under it does too and its bar is at that edge.
-//
-// The column paints its OWN fill first. It is the reading surface, so it
-// is drawn in ControlBackground — the same fill the arrangement paints the column
-// with, stated here so the document is legible wherever it is laid out.
+// The strip's box runs to the column's trailing edge, so the region under it
+// does too and its bar is at that edge. The column paints its own fill first,
+// so the document is legible wherever it is laid out.
 func drawDetail(
 	gtx layout.Context,
 	tok themeTokens,
@@ -150,10 +114,9 @@ func drawDetail(
 	if !sel.ok {
 		return detailEmptyState(gtx, tok, detailBar(tok, bars), "No Article Selected")
 	}
-	// The column's parts are inset one by one rather than together, because
-	// the tab strip's own cell padding stands its first title further in
-	// than the box it is laid out in: the strip takes the column's inset
-	// less that padding, and the four parts then share one leading edge.
+	// The parts are inset one by one, because the tab strip's cell padding stands
+	// its first title further in than its box: the strip takes the column's inset
+	// less that padding.
 	column := layout.Inset{Left: unit.Dp(detailPadDp), Right: unit.Dp(detailPadDp)}
 	layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(layout.Spacer{Height: unit.Dp(detailPadDp)}.Layout),
@@ -179,15 +142,6 @@ func drawDetail(
 	return layout.Dimensions{Size: size}
 }
 
-// detailEmptyState draws the platform's empty state in the content column's
-// FULL frame: the main slot's own box grown upward by the toolbar's share,
-// which is the frame the line centres in rather than the row below the
-// toolbar. The pattern carries the reading; the fill is the column's own.
-//
-// The slot is recorded and replayed under the toolbar's own ops — the window
-// passes the arrangement MainFirst — so what stands in the toolbar paints
-// over the strip this frame reaches up into. A column with no rows draws no
-// bar, so the frame takes no lane.
 func detailEmptyState(gtx layout.Context, tok themeTokens, bar scrollbar.Style, msg string) layout.Dimensions {
 	row := gtx.Constraints.Max
 	toolbar := gtx.Dp(unit.Dp(shell.ToolbarDepth))
@@ -199,27 +153,17 @@ func detailEmptyState(gtx layout.Context, tok themeTokens, bar scrollbar.Style, 
 	return layout.Dimensions{Size: row}
 }
 
-// detailFill is the content column's own fill, for the scheme being drawn:
-// the reading surface this column paints and everything laid out in it
-// stands on, the tab strip included.
+// Everything laid out in the content column stands on this fill, the tab
+// strip included.
 func detailFill(c tokens.PlatformColors) color.NRGBA { return c.ControlBackground }
 
-// The tab pane needs no fill of its own: patterns/tabs draws its pane on the
-// content fill, which is the fill this column already paints.
-
-// detailBar is the content column's scrollbar: drawn over the column's own
-// fill, and standing without fading where the reader asked for scroll bars
-// always.
 func detailBar(tok themeTokens, bars desktop.ScrollBarSetting) scrollbar.Style {
 	return scrollBarStyle(scrollbar.FromTokens(tok.col, tok.col.ControlBackground), bars)
 }
 
-// tabPaneInset is what a tab's content is inset by inside the region that
-// scrolls. On the leading edge it is the column's own inset less what the
-// strip is outdented by, so the prose lands on the same leading edge as the
-// headline above it. The region runs to the column's trailing edge, so the
-// trailing inset is the column's own; top and bottom are the column's inset
-// too. The inset is inside the region, so it scrolls with the content.
+// The leading inset is the column's inset less the strip's outdent, so the
+// prose lands on the headline's leading edge. The inset is inside the region,
+// so it scrolls with the content.
 func tabPaneInset() layout.Inset {
 	return layout.Inset{
 		Top:    unit.Dp(detailPadDp),
@@ -229,13 +173,8 @@ func tabPaneInset() layout.Inset {
 	}
 }
 
-// scrollingTab lays content out as the one block of a region that scrolls
-// across the whole box gtx gives, with the column's bar at the region's
-// trailing edge. The bar's anchor is what list.AnchorFor returns: a standing bar
-// takes a lane and the content stops short of it, a fading bar lies over
-// the content's trailing edge. content is inset by tabPaneInset inside the
-// region, and its height is its own, so a tab taller than the region
-// scrolls to its last line.
+// content's height is its own, so a tab taller than the region scrolls to its
+// last line.
 func scrollingTab(gtx layout.Context, bar scrollbar.Style, scroll *list.State, content layout.Widget) layout.Dimensions {
 	size := gtx.Constraints.Max
 	gtx.Constraints = layout.Exact(size)
@@ -247,27 +186,20 @@ func scrollingTab(gtx layout.Context, bar scrollbar.Style, scroll *list.State, c
 	return layout.Dimensions{Size: size}
 }
 
-// readerTab renders the article body paragraph-wrapped in the theme's
-// Body role. The closure is static (tabs captures it once) and reads
-// the selected article + tokens from the cells at frame time.
 func readerTab(loadTokens func() themeTokens, loadArticle func() detailArticle, bars desktop.ScrollBarSetting) layout.Widget {
 	return bodyTab(loadTokens, loadArticle, bars, func(typ tokens.Typography) tokens.TextStyle {
 		return typ.Body
 	})
 }
 
-// rawTab renders the SAME body bytes as readerTab in the theme's Code style
-// — Body's metrics on the mono face (Roboto Mono). The two tabs differ
-// only in font.
 func rawTab(loadTokens func() themeTokens, loadArticle func() detailArticle, bars desktop.ScrollBarSetting) layout.Widget {
 	return bodyTab(loadTokens, loadArticle, bars, func(typ tokens.Typography) tokens.TextStyle {
 		return typ.Code
 	})
 }
 
-// bodyTab is the article's body in one style, in a region that scrolls.
-// Each tab keeps its own scroll position, and a newly chosen article opens
-// at its first line.
+// Each tab keeps its own scroll position, and a newly chosen article opens at
+// its first line.
 func bodyTab(loadTokens func() themeTokens, loadArticle func() detailArticle, bars desktop.ScrollBarSetting, pick func(tokens.Typography) tokens.TextStyle) layout.Widget {
 	scroll := list.NewState()
 	var shown ArticleID
@@ -286,7 +218,6 @@ func bodyTab(loadTokens func() themeTokens, loadArticle func() detailArticle, ba
 	}
 }
 
-// drawBody lays a's body out in style in a region that scrolls under bar.
 func drawBody(gtx layout.Context, tok themeTokens, bar scrollbar.Style, scroll *list.State, a article, style tokens.TextStyle) layout.Dimensions {
 	return scrollingTab(gtx, bar, scroll, func(gtx layout.Context) layout.Dimensions {
 		return drawWrappedText(gtx, tok.shaper, hardCodedBody(a), style,
@@ -294,8 +225,6 @@ func drawBody(gtx layout.Context, tok themeTokens, bar scrollbar.Style, scroll *
 	})
 }
 
-// commentsTab renders the static placeholder comment list. The rows are
-// fixture data shared across all articles, in a region that scrolls.
 func commentsTab(loadTokens func() themeTokens, bars desktop.ScrollBarSetting) layout.Widget {
 	comments := hardCodedComments()
 	scroll := list.NewState()
@@ -322,9 +251,8 @@ func commentsTab(loadTokens func() themeTokens, bars desktop.ScrollBarSetting) l
 	}
 }
 
-// drawWrappedText lays text out in one Typography role wrapped at the current
-// Max.X, on as many lines as it takes. The minimum is relaxed first, so the
-// result is the text's own size rather than the slot it was offered.
+// The minimum is relaxed first, so the result is the text's own size rather
+// than the slot it was offered.
 func drawWrappedText(
 	gtx layout.Context,
 	shaper *text.Shaper,

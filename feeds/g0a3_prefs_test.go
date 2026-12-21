@@ -1,14 +1,3 @@
-// g0a3_prefs_test.go covers the two halves of the settings pattern: the
-// ACCELERATOR the app chrome binds (⌘,/Ctrl-,, via key.ModShortcut) and the
-// DISMISSIBLE DIALOG it opens — a patterns/dialog with a nil Props.Decision, so its close X,
-// Escape and backdrop dismissal all come from the purpose rather than from
-// flags.
-//
-// The reducer half is asserted directly; the accelerator is driven through a
-// real gioui input.Router so the modifier requirement is proven rather than
-// read; the dismissible dialog is pinned as a golden, driven live over the articles table
-// it edits, and driven again through the real composed shell in
-// TestPreferencesPaneInShellLive.
 package main
 
 import (
@@ -35,16 +24,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// --- the accelerator (arrival) -------------------------------------------
-
-// prefsAccelerator is the key the Preferences… command carries, read out of
-// menu.go's table rather than restated here: the chord the window binds and
-// the chord this test drives have to be the one declaration.
+// Read out of menu.go's table, so the chord the window binds and the chord this
+// test drives are one declaration.
 var prefsAccelerator = commandKey(OpenPreferences{})
 
-// driveShortcut lays shortcutArea out through a real input.Router, queues the
-// given key events between frames, and reports how many times the callback
-// fired.
+// A real input.Router proves the modifier requirement rather than reading it.
 func driveShortcut(t *testing.T, events ...key.Event) int {
 	t.Helper()
 	fired := 0
@@ -72,10 +56,8 @@ func driveShortcut(t *testing.T, events ...key.Event) int {
 	return fired
 }
 
-// TestPrefsAcceleratorFiresOnShortcutModifier proves the binding is the
-// platform accelerator and not merely the comma key: key.ModShortcut resolves
-// to Cmd on darwin and Ctrl elsewhere, so the SAME event literal is the right
-// chord on every platform feeds runs on.
+// key.ModShortcut resolves to Cmd on darwin and Ctrl elsewhere, so the same
+// event literal is the right chord on every platform feeds runs on.
 func TestPrefsAcceleratorFiresOnShortcutModifier(t *testing.T) {
 	if n := driveShortcut(t, key.Event{
 		Name:      prefsAccelerator,
@@ -86,10 +68,8 @@ func TestPrefsAcceleratorFiresOnShortcutModifier(t *testing.T) {
 	}
 }
 
-// TestPrefsAcceleratorIgnoresBareComma is the other half of the same claim: a
-// comma typed with no modifier is text, not an accelerator. Without
-// Filter.Required the dismissible dialog would open every time someone typed a comma into
-// the article search field.
+// Without Filter.Required the dialog would open every time someone typed a
+// comma into the article search field.
 func TestPrefsAcceleratorIgnoresBareComma(t *testing.T) {
 	if n := driveShortcut(t, key.Event{
 		Name:  prefsAccelerator,
@@ -99,8 +79,7 @@ func TestPrefsAcceleratorIgnoresBareComma(t *testing.T) {
 	}
 }
 
-// TestPrefsAcceleratorIgnoresRelease guards against the dismissible dialog toggling twice
-// per keypress: only the Press edge counts.
+// Only the Press edge counts, or the dialog would toggle twice per keypress.
 func TestPrefsAcceleratorIgnoresRelease(t *testing.T) {
 	if n := driveShortcut(t, key.Event{
 		Name:      prefsAccelerator,
@@ -111,8 +90,6 @@ func TestPrefsAcceleratorIgnoresRelease(t *testing.T) {
 	}
 }
 
-// --- the reducer (what the dismissible dialog edits) ---
-
 func TestUpdateOpenClosePreferences(t *testing.T) {
 	m := initialModel()
 	if m.prefsOpen {
@@ -122,17 +99,14 @@ func TestUpdateOpenClosePreferences(t *testing.T) {
 	if !m.prefsOpen {
 		t.Fatal("OpenPreferences did not open the dismissible dialog")
 	}
-	// Every one of the dismissible dialog's three exits — the ghost X, Escape and a
-	// backdrop press — routes through dialog.Props.OnClose to this one message.
+	// This message stands in for the close X, Escape and a backdrop press, which
+	// all reach it through dialog.Props.OnClose.
 	m, _ = Update(m, ClosePreferences{})
 	if m.prefsOpen {
 		t.Fatal("ClosePreferences did not close the dismissible dialog")
 	}
 }
 
-// TestUpdateSetRowsPerPageAppliesLiveAndResetsPage pins the behaviour that
-// makes this surface a dismissible dialog rather than a decision: the preference lands on
-// the model immediately, with no Save and with the dismissible dialog still open.
 func TestUpdateSetRowsPerPageAppliesLiveAndResetsPage(t *testing.T) {
 	m := initialModel()
 	if m.rowsPerPage != defaultRowsPerPage {
@@ -194,12 +168,9 @@ func TestUnreadOnlyArticlesFilters(t *testing.T) {
 	}
 }
 
-// --- the dismissible dialog (dismissal, and the emphasis axis at work) ---
-
-// staticPreferencesBody assembles the dismissible dialog body from the STATIC Render paths
-// of the same components/button calls preferencesPane composes, at the
-// default preferences: 10 rows per page (tonal) with 5 and 25 ghost beside it,
-// and unread-only off (ghost). Sharp radii keep the golden deterministic.
+// Built from the static Render paths of the same button calls preferencesPane
+// composes, at the default preferences. Sharp radii keep the golden
+// deterministic.
 func staticPreferencesBody(shaper *text.Shaper, colors tokens.PlatformColors) layout.Widget {
 	render := func(title string, emph button.Emphasis) layout.Widget {
 		return button.Render(shaper, title, colors, tokens.Spacing, dialogSharpRadius,
@@ -223,9 +194,6 @@ func staticPreferencesBody(shaper *text.Shaper, colors tokens.PlatformColors) la
 	}
 }
 
-// TestPreferencesPaneGolden records the dismissible dialog purpose: a ghost close X in the
-// header (no footer, because there is nothing to confirm) over preference
-// controls at the tonal and ghost emphasis.
 func TestPreferencesPaneGolden(t *testing.T) {
 	shaper := tokens.DefaultTypography.DeterministicShaper()
 	cases := []struct {
@@ -253,37 +221,23 @@ func TestPreferencesPaneGolden(t *testing.T) {
 	}
 }
 
-// The frame size for the live dismissible dialog-over-articles composition below. At 1000
-// dp the dialog surface is its 560 dp maximum, centred, so it spans
+// At 1000 dp the dialog surface is its 560 dp maximum, centred, so it spans
 // x∈[220,780) and leaves a clean strip of table either side.
 const (
 	prefsFrameW = 1000
 	prefsFrameH = 700
 )
 
-// prefsArticlesRegion is the strip of articles table LEFT of the open dismissible dialog's
-// surface. Excluding the surface is the whole point of the region: the dismissible dialog's
-// own buttons change emphasis when a preference changes, so a sample that
-// overlapped it would pass without the table having moved. Here the only thing
-// that can differ is the table — go-blog holds 14 articles, so ten to a page
-// fills these rows and five to a page empties them.
+// The region excludes the dialog's surface, whose buttons change emphasis when
+// a preference changes. go-blog holds 14 articles, so ten to a page fills these
+// rows and five to a page empties them.
 var prefsArticlesRegion = image.Rect(20, 60, 216, prefsFrameH-20)
 
-// prefsScrimRegion samples the middle of the frame, where an open dismissible dialog
-// paints its scrim and surface over the table.
 var prefsScrimRegion = image.Rect(prefsFrameW/2-260, prefsFrameH/2-120, prefsFrameW/2+260, prefsFrameH/2+120)
 
-// TestPreferencesPaneOverArticlesLive drives the REAL dismissible dialog — the live
-// dialog.Dialog path, the live components/button emphasis, the live articles
-// pipeline — over the surface it edits, and asserts the three claims that
-// make it a dismissible dialog: OpenPreferences paints the scrim, a preference changed
-// while it is open repaints the TABLE underneath with no Save, and closing it
-// puts the frame back.
-//
-// It composes preferencesPane over the table articlesMain builds rather
-// than subscribing feedsShellLayer, which keeps the frame tight enough for
-// the two regions above to mean what they say. The shell-level half of the pattern is
-// TestPreferencesPaneInShellLive below.
+// It composes preferencesPane over the table articlesMain builds rather than
+// subscribing feedsShellLayer, which keeps the frame tight enough for the two
+// regions to mean what they say.
 func TestPreferencesPaneOverArticlesLive(t *testing.T) {
 	send, modelObs := rx.Subject[Model](0, 1, 256)
 	th := rx.Of(theme.Default())
@@ -345,8 +299,6 @@ func TestPreferencesPaneOverArticlesLive(t *testing.T) {
 		t.Errorf("frame unchanged after OpenPreferences (diff=%d in the scrim region); the dismissible dialog did not open", n)
 	}
 
-	// The preference applies live: the table behind the dismissible dialog repaginates
-	// with no Save and with the dismissible dialog still on screen.
 	m, _ = Update(m, SetRowsPerPage{Rows: 5})
 	send.Next(m)
 	resized := snap("SetRowsPerPage{5}")
@@ -357,8 +309,6 @@ func TestPreferencesPaneOverArticlesLive(t *testing.T) {
 		t.Errorf("table unchanged beside the open dismissible dialog after SetRowsPerPage{5} (diff=%d); the preference did not apply live", n)
 	}
 
-	// And the dismissible dialog leaves: OnClose is what the ghost X, Escape and a
-	// backdrop press all reach.
 	m, _ = Update(m, ClosePreferences{})
 	send.Next(m)
 	dismissed := snap("ClosePreferences")
@@ -367,21 +317,13 @@ func TestPreferencesPaneOverArticlesLive(t *testing.T) {
 	}
 }
 
-// shellPrefsScrimRegion samples the middle of the FULL shell frame, where an
-// open preferences dialog paints its scrim and surface over the list and the
-// article. The rail's column and the toolbar are both at the leading and
-// top edges, so a
+// The rail's column and the toolbar are at the leading and top edges, so a
 // centred sample of the 1200×800 frame lies wholly inside the region the
-// dismissible dialog covers.
+// dialog covers.
 var shellPrefsScrimRegion = image.Rect(shellFrameW/2-260, shellFrameH/2-120, shellFrameW/2+260, shellFrameH/2+120)
 
-// TestPreferencesPaneInShellLive asserts the half
-// TestPreferencesPaneOverArticlesLive cannot: that the dismissible dialog reaches the
-// frame through the REAL composed shell — the rail, the list, the article, the toast
-// stack and all — rather than through a two-layer composition built for the
-// test. Opening it must change the middle of the shell; closing it must put
-// the shell back exactly, because every layer here is a pure function of
-// model and theme.
+// Closing the dialog must put the shell back exactly, because every layer here
+// is a pure function of model and theme.
 func TestPreferencesPaneInShellLive(t *testing.T) {
 	send, modelObs := rx.Subject[Model](0, 1, 256)
 	layer := feedsShellLayer(rx.Of(theme.Default()), modelObs, nil, desktop.ScrollBarsWhenScrolling)

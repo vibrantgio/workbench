@@ -17,14 +17,8 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// TestTheArticleColumnScrollsToTheArticlesEnd lays the article's body region
-// out shorter than the article, scrolled to its end, once per setting, and
-// holds it against the same article laid out tall enough to need no
-// scrolling. The scrolled region shows exactly the foot of the tall one, so
-// the last line is drawn and nothing under it is cut off. At Always the bar
-// is drawn in a lane of its own and the prose ends before the lane. The tall
-// article fits and draws no bar, so at Always it is laid out a lane narrower,
-// at the width the scrolled region's rows have.
+// The tall article fits and draws no bar, so at Always it is laid out a lane
+// narrower, at the width the scrolled region's rows have.
 func TestTheArticleColumnScrollsToTheArticlesEnd(t *testing.T) {
 	tok := themeTokens{
 		col:    tokens.PlatformLight,
@@ -45,8 +39,6 @@ func TestTheArticleColumnScrollsToTheArticlesEnd(t *testing.T) {
 			paint.FillShape(gtx.Ops, fill, clip.Rect{Max: size}.Op())
 			return drawBody(typeset.WithFill(gtx, fill), tok, detailBar(tok, bars), scroll, a, tok.typ.Body)
 		}
-		// The first frame opens the article at its first line; the second
-		// is laid out after the region was asked for its end.
 		img := golden.Capture(t, size, frame)
 		if toEnd {
 			scroll.ScrollToEnd(1)
@@ -56,7 +48,6 @@ func TestTheArticleColumnScrollsToTheArticlesEnd(t *testing.T) {
 	}
 	isFill := func(c color.RGBA) bool { return c.R == fill.R && c.G == fill.G && c.B == fill.B }
 	lane := int(detailBar(tok, desktop.ScrollBarsAlways).Width())
-	// The columns compared: everything left of where a bar may be drawn.
 	cmpW := width - lane
 
 	for _, bars := range []desktop.ScrollBarSetting{desktop.ScrollBarsWhenScrolling, desktop.ScrollBarsAlways} {
@@ -66,7 +57,6 @@ func TestTheArticleColumnScrollsToTheArticlesEnd(t *testing.T) {
 				fullW = cmpW
 			}
 			full := render(bars, fullW, tall, false)
-			// The tall render's last drawn row: the foot of the article.
 			last := -1
 			for y := range tall {
 				for x := range cmpW {
@@ -79,9 +69,6 @@ func TestTheArticleColumnScrollsToTheArticlesEnd(t *testing.T) {
 				t.Fatalf("the article's last line is at y %d, want an article taller than the %d px region", last, short)
 			}
 			got := render(bars, width, short, true)
-			// Find where in the tall render the scrolled region's rows start.
-			// Glyph edges are rasterized a few levels apart at different
-			// heights, so two pixels count as one within a small tolerance.
 			at := -1
 			for k := 1; k+short <= tall && at < 0; k++ {
 				same := true
@@ -131,8 +118,8 @@ func TestTheArticleColumnScrollsToTheArticlesEnd(t *testing.T) {
 	}
 }
 
-// near reports whether two pixels are the same within the few levels glyph
-// edges differ by when the same text is rasterized at different heights.
+// Glyph edges differ by a few levels when the same text is rasterized at
+// different heights.
 func near(a, b color.RGBA) bool {
 	d := func(x, y uint8) int { return abs(int(x) - int(y)) }
 	return d(a.R, b.R) <= 8 && d(a.G, b.G) <= 8 && d(a.B, b.B) <= 8

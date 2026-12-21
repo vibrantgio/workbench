@@ -1,13 +1,7 @@
 package main
 
-// The content column standing with nothing chosen, held against the
-// platform's empty state: the line is drawn by patterns/shell in the
-// column's FULL frame — the main slot grown upward by the toolbar's share —
-// and it spends the platform's tertiary label over the column's own fill.
-//
-// It is read off a whole-window render rather than off the column alone,
-// because the frame the line has to centre in is the arrangement's and not
-// the slot's: a line centred in the slot it is handed stands half a
+// The line is read off a whole-window render because the frame it centres in
+// is the arrangement's: a line centred in the slot it is handed stands half a
 // toolbar lower, which only a frame holding both can show.
 
 import (
@@ -21,19 +15,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// unchosenModel is the window as it opens: a feed listed and no article
-// chosen out of it, which is the state the content column stands empty in.
 func unchosenModel() Model { return initialModel() }
 
-// TestEmptyStateStandsInTheColumnsFullFrame holds the line's placement
-// against the arrangement the window actually laid out: its glyphs centre
-// on the centre of the content column's full frame, the toolbar's share
-// included, and not on the centre of the row below the toolbar.
-//
-// The glyph box is the painted glyphs' own and the line box is what the
-// pattern centres, so the two centres differ by what the descenders reach
-// below the box's middle: a pixel across and two down at this size. A line
-// placed any other way in this column is out by tens of pixels at least.
+// The glyph box and the line box differ by what the descenders reach below the
+// box's middle: a pixel across and two down at this size. A line placed any
+// other way in this column is out by tens of pixels at least.
 func TestEmptyStateStandsInTheColumnsFullFrame(t *testing.T) {
 	g := layoutFrame(t, unchosenModel())
 	if g.Main.Empty() || g.Toolbar.Empty() {
@@ -54,8 +40,6 @@ func TestEmptyStateStandsInTheColumnsFullFrame(t *testing.T) {
 				t.Errorf("the line's glyphs centre at %.1f down, want the full frame's %.1f",
 					float64(got)/2, float64(want)/2)
 			}
-			// Where the row below the toolbar would have centred it, which
-			// is the placement this assertion exists to refuse.
 			if slot := g.Main.Min.Y + g.Main.Max.Y; abs(box.Min.Y+box.Max.Y-slot) <= 4 {
 				t.Errorf("the line centres on the slot below the toolbar at %.1f, not on the column's frame",
 					float64(slot)/2)
@@ -64,10 +48,8 @@ func TestEmptyStateStandsInTheColumnsFullFrame(t *testing.T) {
 	}
 }
 
-// TestEmptyStateSpendsTertiaryLabel pins the colour the line's glyphs
-// plateau at: the platform's tertiary label flattened over the content
-// column's own fill. A fully covered pixel is painted the flattened colour
-// exactly, so this is an equality and not a tolerance.
+// A fully covered pixel is painted the flattened colour exactly, so this is an
+// equality and not a tolerance.
 func TestEmptyStateSpendsTertiaryLabel(t *testing.T) {
 	g := layoutFrame(t, unchosenModel())
 	full := g.Toolbar.Union(g.Main)
@@ -85,8 +67,8 @@ func TestEmptyStateSpendsTertiaryLabel(t *testing.T) {
 	}
 }
 
-// renderUnchosen draws the whole window with nothing chosen in it. Two
-// frames are drawn and the second kept, for the reason renderWindow does.
+// Two frames are drawn and the second kept: the first registers the pointer and
+// click tags the layout tree needs before any of them can report state.
 func renderUnchosen(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	w := frame(t, c, tokens.Comfortable, unchosenModel())
@@ -94,27 +76,18 @@ func renderUnchosen(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	return golden.Capture(t, windowSize, w)
 }
 
-// scanOf is the part of the content column's frame the line is looked for
-// in: the frame less the toolbar's own strip, which carries this window's
-// Share button and so holds a symbol that is not the empty state's.
+// The toolbar's own strip is left out because it holds the Share button, a
+// symbol that is not the empty state's.
 func scanOf(full image.Rectangle) image.Rectangle {
 	scan := full
 	scan.Min.Y = full.Min.Y + int(shell.ToolbarDepth)
 	return scan
 }
 
-// emptyStateGlyphBox is the box the line's glyphs occupy in a render of the
-// unchosen window: every pixel inside the scan region standing at least a
-// fifth of the way from the column's own fill to the colour the glyphs
-// plateau at.
-//
-// It is a share of that plateau and not simply "not the fill" because the
-// Share button casts the toolbar control's own drop shadow, and that shadow
-// reaches past the strip onto the column: MEASURED off this render, it leaves
-// the fill 27 of 765 behind in the scan region against the line's own 198,
-// so a reading that counted every pixel the fill does not account for would
-// take the shadow's ramp for a glyph and put the line's box out by the width
-// of the column. A fifth stands clear of both.
+// The threshold is a fifth of the way to the plateau and not "not the fill",
+// because the Share button's drop shadow reaches past the toolbar's strip onto
+// the column. MEASURED off this render, the shadow leaves the fill 27 of 765
+// behind against the line's own 198; a fifth stands clear of both.
 func emptyStateGlyphBox(t *testing.T, c tokens.PlatformColors, full image.Rectangle) image.Rectangle {
 	t.Helper()
 	img := renderUnchosen(t, c)
@@ -138,8 +111,6 @@ func emptyStateGlyphBox(t *testing.T, c tokens.PlatformColors, full image.Rectan
 	return box
 }
 
-// emptyStatePlateau is the painted colour furthest from the fill inside the
-// scan region, which is the colour of the pixels the glyphs cover wholly.
 func emptyStatePlateau(img *image.RGBA, fill color.NRGBA, scan image.Rectangle) color.NRGBA {
 	var found color.NRGBA
 	far := -1
@@ -155,8 +126,7 @@ func emptyStatePlateau(img *image.RGBA, fill color.NRGBA, scan image.Rectangle) 
 	return found
 }
 
-// fromFill is how far a painted pixel stands from the fill it was painted
-// over, summed across the three channels.
+// The distance is summed across the three channels.
 func fromFill(c, fill color.NRGBA) int {
 	return abs(int(c.R)-int(fill.R)) + abs(int(c.G)-int(fill.G)) + abs(int(c.B)-int(fill.B))
 }

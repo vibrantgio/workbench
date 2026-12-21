@@ -5,18 +5,15 @@ import (
 	"time"
 )
 
-// FeedID is the opaque route identifier for a feed entry.
 type FeedID string
 
-// ArticleID is the opaque identifier for one article row.
 type ArticleID string
 
 type feedEntry struct {
 	ID    FeedID
 	Title string
-	// Unread is how many of the feed's articles have not been read. It is
-	// what stands at the trailing end of the feed's row, and a feed with
-	// none draws no count there.
+	// A feed with no unread articles draws no count at the trailing end of its
+	// row.
 	Unread int
 }
 
@@ -34,10 +31,8 @@ type article struct {
 	Unread    bool
 }
 
-// hardCodedGroups returns the static feed tree used while persistence is
-// not yet implemented. Each entry's unread count is counted off the article
-// fixture, so the number on a row is the number of unread articles the table
-// shows when that row is opened.
+// Each unread count is counted off the article fixture, so the number on a row
+// is the number of unread articles the table shows when that row is opened.
 func hardCodedGroups() []feedGroup {
 	unread := unreadByFeed()
 	groups := []feedGroup{
@@ -72,7 +67,6 @@ func hardCodedGroups() []feedGroup {
 	return groups
 }
 
-// unreadByFeed counts the fixture's unread articles per feed.
 func unreadByFeed() map[FeedID]int {
 	out := map[FeedID]int{}
 	for _, a := range hardCodedArticles() {
@@ -83,23 +77,16 @@ func unreadByFeed() map[FeedID]int {
 	return out
 }
 
-// defaultFeedID returns the first feed of the first group. Used to seed
-// the selectedFeed Subject so the articles table renders something on
-// launch instead of an empty Main slot.
+// It seeds the selection so the articles table renders something on launch
+// instead of an empty Main slot.
 func defaultFeedID() FeedID {
 	groups := hardCodedGroups()
 	return groups[0].Entries[0].ID
 }
 
-// hardCodedArticles returns the static article fixture used while
-// persistence is not yet implemented. 14 articles per feed × 6 feeds = 84
-// rows total, enough to produce 9 pages of 10 rows for the largest feed.
-//
 // Published timestamps are spaced one day apart so sort-by-Published has a
-// strictly-ordered key. Each title carries its own hand-set Unread flag rather
-// than a computed pattern: within a feed the most recent articles are unread
-// and the older ones read, with one or two exceptions per feed, so the fixture
-// looks like an actual reading history rather than a rule.
+// strictly-ordered key. The Unread flags are set by hand so the fixture looks
+// like an actual reading history rather than a rule.
 func hardCodedArticles() []article {
 	type spec struct {
 		feed   FeedID
@@ -248,9 +235,8 @@ func hardCodedArticles() []article {
 	return out
 }
 
-// articleByID returns the fixture article with the given ID. A linear scan
-// over the 84-row fixture is cheap and runs only on detail-pane emissions
-// (article selection, theme change), not per frame.
+// A linear scan is cheap and runs only on detail-pane emissions, not per
+// frame.
 func articleByID(id ArticleID) (article, bool) {
 	for _, a := range hardCodedArticles() {
 		if a.ID == id {
@@ -260,10 +246,8 @@ func articleByID(id ArticleID) (article, bool) {
 	return article{}, false
 }
 
-// hardCodedBody returns the static article body shared by the detail pane's
-// Reader and Raw tabs. Both tabs render this same text, differing only in font
-// (proportional vs monospace). The paragraphs interpolate the article's title
-// and author so switching articles visibly changes the pane.
+// The paragraphs interpolate the article's title and author so switching
+// articles visibly changes the pane.
 func hardCodedBody(a article) string {
 	return "" +
 		a.Title + " — by " + a.Author + ".\n\n" +
@@ -283,15 +267,11 @@ func hardCodedBody(a article) string {
 		string(a.FeedID) + "”."
 }
 
-// comment is one static placeholder row for the detail pane's Comments tab.
 type comment struct {
 	Author string
 	Text   string
 }
 
-// hardCodedComments returns the static placeholder list the Comments tab
-// renders for every article. No per-article comment data exists in the
-// fixtures.
 func hardCodedComments() []comment {
 	return []comment{
 		{Author: "ada", Text: "Great write-up — the second paragraph nails it."},

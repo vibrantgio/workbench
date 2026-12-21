@@ -21,10 +21,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// layoutFrame drives the window's own frame once at the size the window
-// opens at and answers the arrangement it laid out, which the frame keeps
-// for exactly this reason: the composition is read back rather than
-// recomputed from the numbers that placed it.
 func layoutFrame(t *testing.T, m Model) shell.ThreeColumnLayout {
 	t.Helper()
 	f := newWindowFrame(nil)
@@ -44,13 +40,6 @@ func layoutFrame(t *testing.T, m Model) shell.ThreeColumnLayout {
 	return f.geom
 }
 
-// TestTheDocumentTakesTheLargerShare reads the window's opening widths off
-// the arrangement it laid out. The list column states an absolute width —
-// the platform's own, which its table fits inside — and the article takes
-// whatever the window has left, which at the size this window opens at is
-// more than the list. The split this replaced gave the list three fifths of
-// the content area and the article two, which is the sizing defect the
-// absolute width corrects.
 func TestTheDocumentTakesTheLargerShare(t *testing.T) {
 	g := layoutFrame(t, settledModel())
 
@@ -71,11 +60,6 @@ func TestTheDocumentTakesTheLargerShare(t *testing.T) {
 		g.Pane.Dx(), list, article, windowSize.X)
 }
 
-// TestTheTableFitsTheListColumnItOpensIn states the arithmetic the window
-// opens on: the list column's own floor is what its four columns need side
-// by side, and the width it opens at — the platform's — is wider than that,
-// which is why this window states a floor and takes the platform's width
-// rather than stating a width of its own.
 func TestTheTableFitsTheListColumnItOpensIn(t *testing.T) {
 	if got, want := listColMinWDp, titleColMinWDp+authorColWDp+publishedColWDp+unreadColWDp; got != want {
 		t.Errorf("the list column's floor is %d, want the four columns' own minimums %d", got, want)
@@ -93,9 +77,6 @@ func TestTheTableFitsTheListColumnItOpensIn(t *testing.T) {
 	}
 }
 
-// TestThePaneAwayGivesItsWidthToTheColumnsBesideIt reads the one thing the
-// model says about the arrangement: with the pane away it takes no width at
-// all and the list column reflows to the window's own leading edge.
 func TestThePaneAwayGivesItsWidthToTheColumnsBesideIt(t *testing.T) {
 	m := settledModel()
 	m.sidebarHidden = true
@@ -111,10 +92,8 @@ func TestThePaneAwayGivesItsWidthToTheColumnsBesideIt(t *testing.T) {
 	}
 }
 
-// TestTheToolbarIsOneStripAcrossTwoShares reads off the arrangement that
-// the two shares stand at one depth and meet at the seam: a toolbar is one
-// strip across the window, and two depths across it would read as a step in
-// the window's top edge.
+// Two depths across one toolbar would read as a step in the window's top
+// edge.
 func TestTheToolbarIsOneStripAcrossTwoShares(t *testing.T) {
 	g := layoutFrame(t, settledModel())
 	depth := int(shell.ToolbarDepth)
@@ -143,15 +122,8 @@ func TestTheToolbarIsOneStripAcrossTwoShares(t *testing.T) {
 	}
 }
 
-// paneStripFrame drives the composed window through a real input.Router: the
-// arrangement, the pane with its own top strip, and the toolbar beside it. It
-// holds nothing the window does not — the clickables are the frame's own — so
-// a test can ask where each control answers and read back what a press on it
-// posted.
-//
-// The window is composed rather than the strip laid out alone, because what
-// is under test is which of the two strips a mark stands in, which a strip
-// laid out by itself cannot show.
+// The window is composed rather than the strip laid out alone, because which
+// of the two strips a mark stands in shows only in the composed window.
 type paneStripFrame struct {
 	ops    op.Ops
 	gtx    layout.Context
@@ -188,9 +160,8 @@ func (p *paneStripFrame) frame() {
 	p.r.Frame(&p.ops)
 }
 
-// spanIn is one control's own columns between x0 and x1 on the line y, found
-// by walking the line and asking which control the pointer is on. Both ends
-// are inclusive; a control standing nowhere in the run answers -1, -1.
+// Both ends are inclusive; a control standing nowhere in the run answers -1,
+// -1.
 func (p *paneStripFrame) spanIn(x0, x1, y int, c *widget.Clickable) (int, int) {
 	lo, hi := -1, -1
 	for x := x0; x < x1; x++ {
@@ -207,20 +178,10 @@ func (p *paneStripFrame) spanIn(x0, x1, y int, c *widget.Clickable) (int, int) {
 	return lo, hi
 }
 
-// paneMarkStride is what one mark and the gap after it spend: the box every
-// chrome mark in this window is drawn at and the pattern's measured band
-// between two bare marks.
+// The box every chrome mark in this window is drawn at, plus the pattern's
+// measured band between two bare marks.
 const paneMarkStride = int(shell.MarkDp) + pane.MarkGapDp
 
-// TestThePaneStripStandsAddFeedBeforeTheToggle reads the pane's top strip off
-// a composed window: Add feed, then the toggle at the trailing corner, each
-// the bare mark box wide, their drawn centres the measured stride apart, and
-// the toggle's own box one margin in from the pane's trailing edge where the
-// Pane pattern keeps it.
-//
-// Add feed stands nowhere in the toolbar beside the pane: it adds to the
-// collection the pane lists, so it waits for the pane, and the toolbar's
-// trailing group is walked end to end and must not answer for it.
 func TestThePaneStripStandsAddFeedBeforeTheToggle(t *testing.T) {
 	p := newPaneStripFrame(t, false)
 	p.frame()
@@ -257,18 +218,14 @@ func TestThePaneStripStandsAddFeedBeforeTheToggle(t *testing.T) {
 		t.Errorf("the toggle ends %d dp from the pane's trailing edge, want the pattern's margin of %d", got, want)
 	}
 
-	// The toolbar beside the pane, walked end to end on the line its own
-	// controls stand on.
 	toolbarY := p.gtx.Dp(shell.ToolbarDepth) / 2
 	if lo, hi := p.spanIn(region.Max.X, windowSize.X, toolbarY, &p.f.addClick); lo >= 0 {
 		t.Errorf("Add feed answers the toolbar at %d-%d; it stands on the pane and nowhere else", lo, hi)
 	}
 }
 
-// TestThePaneMarkPostsAnOpenAddFeed presses the strip's leading mark where
-// the strip stands it and reads back what the frame posted. Where it stands
-// is stated from the pane's trailing edge rather than read off the layout:
-// the toggle one margin in, and the mark before it one stride further.
+// The press point is stated from the pane's trailing edge rather than read off
+// the layout: the toggle one margin in, and the mark one stride further.
 func TestThePaneMarkPostsAnOpenAddFeed(t *testing.T) {
 	p := newPaneStripFrame(t, false)
 	p.frame()
@@ -290,8 +247,6 @@ func TestThePaneMarkPostsAnOpenAddFeed(t *testing.T) {
 	}
 }
 
-// postedOneOf reports whether a message of want's own kind is among what the
-// frame posted.
 func postedOneOf(got []mvu.Message, want mvu.Message) bool {
 	for _, m := range got {
 		if reflect.TypeOf(m) == reflect.TypeOf(want) {
@@ -301,12 +256,6 @@ func postedOneOf(got []mvu.Message, want mvu.Message) bool {
 	return false
 }
 
-// TestWithThePaneAwayTheToolbarHoldsTheToggleAlone reads the toolbar in the
-// collapsed state: the toggle that brings the pane back at its leading end,
-// and not one stand-in for the mark that went with the pane. Only the toggle
-// travels, which is what this platform's own sidebars do — so while the pane
-// is away the window offers Add feed nowhere, and a screen reader is told of
-// no such control either.
 func TestWithThePaneAwayTheToolbarHoldsTheToggleAlone(t *testing.T) {
 	p := newPaneStripFrame(t, true)
 	p.frame()
