@@ -34,6 +34,10 @@ const barWord = "The Fee"
 // At 10 pt the light target is DERIVED from the 13 pt row in em: 0.785 px. No
 // stored capture holds an e at 10 pt.
 //
+// The dark case accepts 0.07 px because the stored reference's section "What
+// the horizontal strokes measure at 13 pt and 10 pt" records the library's
+// crossbar of the e 0.07 px under the platform's in dark at 13 pt.
+//
 // The top bar of a capital is reported and not held: its proportion to the
 // crossbar is the typeface's own.
 func TestTheCrossbarIsThePlatforms(t *testing.T) {
