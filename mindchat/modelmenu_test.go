@@ -13,8 +13,6 @@ import (
 	"github.com/vibrantgio/components/golden"
 )
 
-// The header anchor names the model in effect and nothing else: the default-ness
-// of that model is the menu's story, not the anchor's.
 func TestAnchorLabelNamesTheModelOnly(t *testing.T) {
 	base := Model{
 		Providers: []Provider{
@@ -44,12 +42,9 @@ func TestAnchorLabelNamesTheModelOnly(t *testing.T) {
 		t.Fatalf("explicit pick of the default = %+v, want %+v", anchorKeyOf(sameAsDefault), fromDefault)
 	}
 
-	// Opening the menu does not part two keys. The anchor's mark is the
-	// component's pop-up pair and it does not move — a pair of chevrons
-	// pointing opposite ways says the control holds one of several values and
-	// cannot say "this is open" — so an open menu draws the identical anchor
-	// and rebuilding its subscription for one would be rebuilding for a frame
-	// that looks the same.
+	// The anchor's mark is the component's pop-up pair and it does not move: a
+	// pair of chevrons that point opposite ways cannot say that a menu is open.
+	// So an open menu draws the identical anchor and keeps the key.
 	open := base
 	open.ModelMenu = true
 	if anchorKeyOf(open) != fromDefault {
@@ -61,13 +56,9 @@ func TestAnchorLabelNamesTheModelOnly(t *testing.T) {
 	}
 }
 
-// TestTheModelMenuOpenAtTheTrailingEdgeLiesInsideTheWindow lays the window out
-// at its own size on a wider capture painted a colour the window never uses,
-// with the model menu open. The menu's anchor stands at the toolbar's
-// trailing edge, so a surface centred on it would run past the window's
-// trailing edge; the window reports its available room, and the surface is
-// shifted back inside it. No pixel of the surface's fill may land on the
-// capture beyond the window.
+// The capture is wider than the window and painted a colour the window
+// never uses. The menu's anchor stands at the toolbar's trailing edge, so a
+// surface centred on it would run past the window's trailing edge.
 func TestTheModelMenuOpenAtTheTrailingEdgeLiesInsideTheWindow(t *testing.T) {
 	saved := windowButtonsEnd
 	defer func() { windowButtonsEnd = saved }()

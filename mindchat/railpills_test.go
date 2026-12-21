@@ -20,9 +20,7 @@ import (
 	"golang.org/x/exp/shiny/materialdesign/icons"
 )
 
-// railThemed is the token snapshot a rail needs: the palette's own colours
-// plus every mark a row draws, rastered the way the live pipeline rasters
-// them.
+// The marks are rastered the way the live pipeline rasters them.
 func railThemed(t *testing.T, c tokens.PlatformColors) themed {
 	t.Helper()
 	th := schemeThemed(t, c)
@@ -43,18 +41,11 @@ func railThemed(t *testing.T, c tokens.PlatformColors) themed {
 	return th
 }
 
-// railPillSize is the rail the reading below is taken from: the pane's own
-// width at the window's opening size, tall enough for its strip and a few
-// rows.
+// The pane's own width at the window's opening size, tall enough for its
+// strip and a few rows.
 var railPillSize = image.Pt(240, 320)
 
-// TestTheRailDrawsThePlatformsTwoPills reads both pill states off a rendered
-// rail in both appearances: the accent pill under a white title while the
-// rail holds the keyboard, and the grey pill under the title in the accent
-// colour while it does not.
-//
-// The rail is ONE focusable, so what hands it the keyboard is the keyboard
-// landing on its own tag — which is what the frame below does through a real
+// The frame below lands the keyboard on the rail's own tag through a real
 // router, so gtx.Focused answers as the window would.
 func TestTheRailDrawsThePlatformsTwoPills(t *testing.T) {
 	const open = "Reading list.md"
@@ -65,10 +56,8 @@ func TestTheRailDrawsThePlatformsTwoPills(t *testing.T) {
 			rail := newRailState()
 			var newChat widget.Clickable
 			col := SidebarPane(th, chats, open, nil, rail, &newChat, postMessage)
-			// The pane's column laid out on its own, as the arrangement
-			// lays it out inside the pane: the lead the strip's content may
-			// start at, and the Toggle Sidebar button the arrangement draws
-			// last of the marks.
+			// The pane's column is laid out on its own, as the arrangement lays it out
+			// inside the pane.
 			pane := func(gtx layout.Context) layout.Dimensions {
 				dims, _ := col.Layout(gtx, sc.c, transcriptInsetDp, nil)
 				return dims
@@ -133,7 +122,6 @@ func TestTheRailDrawsThePlatformsTwoPills(t *testing.T) {
 	}
 }
 
-// railPillRowMidY finds the middle row of the grey pill in a rendered rail.
 func railPillRowMidY(img *image.RGBA, c tokens.PlatformColors) int {
 	want := sidebar.SelectionFill(c, true)
 	lo, hi := -1, -1

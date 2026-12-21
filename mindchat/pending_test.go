@@ -22,15 +22,8 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// rowTag names a row by who it is from and what kind of line it is, the
-// two the pane now reads separately.
 func rowTag(m Message) string { return m.Role + "/" + string(m.Kind) }
 
-// TestVisibleHistoryShowsWaitingRowUntilTheFirstToken pins the rule that
-// covers the blank gap: from the moment a stream is registered for the
-// current chat until the first delta opens the assistant row, the pane
-// stands an empty arriving row. Once a delta has landed the answer itself is
-// the arriving row, so no second one is added beside it.
 func TestVisibleHistoryShowsWaitingRowUntilTheFirstToken(t *testing.T) {
 	user := Message{Role: RoleUser, Kind: KindTurn, Content: "explain monoids"}
 	partial := Message{Role: RoleAssistant, Kind: KindArriving, Content: "A monoid"}
@@ -122,10 +115,8 @@ func TestVisibleHistoryShowsWaitingRowUntilTheFirstToken(t *testing.T) {
 	}
 }
 
-// drawIndicator lays a layout.Widget out at one instant against a live
-// input.Source and reports its dimensions and whether it asked to be
-// repainted. The wakeup is what op.InvalidateCmd sets, so it answers "does
-// this animate?" exactly, with no reference to pixels.
+// The wakeup is what op.InvalidateCmd sets, so it answers whether w
+// animates, with no reference to pixels.
 func drawIndicator(now time.Time, w func(gtx layout.Context) layout.Dimensions) (layout.Dimensions, bool) {
 	var router input.Router
 	var ops op.Ops
@@ -142,8 +133,7 @@ func drawIndicator(now time.Time, w func(gtx layout.Context) layout.Dimensions) 
 	return dims, wakeup
 }
 
-// paintedBox is the box of the pixels inside r that differ from fill by
-// more than 8 levels in any channel. An empty box means r is bare.
+// An empty box means that r is bare.
 func paintedBox(img *image.RGBA, r image.Rectangle, fill color.NRGBA) image.Rectangle {
 	var box image.Rectangle
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -157,8 +147,6 @@ func paintedBox(img *image.RGBA, r image.Rectangle, fill color.NRGBA) image.Rect
 	return box
 }
 
-// TestArrivingTextIsOnePhraseEndingInTheEllipsis holds the arriving turn's
-// text to the phrase with the one ellipsis character, never three full stops.
 func TestArrivingTextIsOnePhraseEndingInTheEllipsis(t *testing.T) {
 	if arrivingText != "Thinking\u2026" {
 		t.Errorf("the arriving turn's text is %q, want %q", arrivingText, "Thinking\u2026")
@@ -168,12 +156,6 @@ func TestArrivingTextIsOnePhraseEndingInTheEllipsis(t *testing.T) {
 	}
 }
 
-// TestTheArrivingTurnDrawsTheIndicatorAtTheBodysTrailingEnd renders an
-// assistant turn before its first token in both schemes. The body's trailing
-// end holds the indeterminate indicator at its measured 16 × 16, and the
-// body's leading end holds the arriving text in the label colour over the
-// transcript. No pixel is the accent colour. Once the first text arrives,
-// the indicator and the arriving text are removed.
 func TestTheArrivingTurnDrawsTheIndicatorAtTheBodysTrailingEnd(t *testing.T) {
 	size := image.Pt(720, 80)
 	for _, sc := range schemes {
@@ -232,8 +214,6 @@ func TestTheArrivingTurnDrawsTheIndicatorAtTheBodysTrailingEnd(t *testing.T) {
 	}
 }
 
-// TestTheArrivingTurnAnimatesOnTheFramesClock lays the arriving turn out at a
-// fixed instant and checks that the indicator asks for the next frame.
 func TestTheArrivingTurnAnimatesOnTheFramesClock(t *testing.T) {
 	th := goldenThemed(t, tokens.PlatformLight)
 	rows := newDocCache().Rows([]Message{{Role: RoleAssistant, Kind: KindArriving}})
@@ -245,12 +225,6 @@ func TestTheArrivingTurnAnimatesOnTheFramesClock(t *testing.T) {
 	}
 }
 
-// TestAnInFlightSidebarRowDrawsTheIndicatorAtItsTrailingEnd renders one
-// sidebar row at rest and selected, in both schemes. While its chat is in
-// flight the row draws the indicator at its measured 16 × 16, at the
-// trailing end of the title's column. That column ends the controls' own
-// 6 dp gap before the row's two reserved controls begin. While the chat is
-// not in flight that place is bare.
 func TestAnInFlightSidebarRowDrawsTheIndicatorAtItsTrailingEnd(t *testing.T) {
 	size := image.Pt(240, int(sidebar.RowHeight))
 	n := int(progress.Size)

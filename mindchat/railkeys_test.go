@@ -19,21 +19,15 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// railKeyFrameSize is the column the rail's keys are driven in below: the
-// pane's own width, tall enough for every row the fixture carries.
+// The pane's own width, tall enough for every row of the fixture.
 var railKeyFrameSize = image.Pt(220, 400)
 
-// railKeyChats is the fixture: three conversations with the first one open,
-// which is where the cursor starts.
+// The first conversation is open, and the cursor starts on it.
 var railKeyChats = ChatList{"Alpha.jsonl", "Beta.jsonl", "Gamma.jsonl"}
 
-// railFrame drives the rail's own column through a real router, records what
-// it posts, and answers where the keyboard is after each frame.
-//
-// The column is laid out directly rather than through the window, for the
-// reason feeds' rail is: what is under test is the rail's one focus tag and
-// the rows' pointer targets, and nothing about either turns on what else the
-// window draws.
+// The rail's column is laid out directly and not through the window: what
+// is under test is the rail's one focus tag and the rows' pointer targets,
+// and neither depends on what else the window draws.
 type railFrame struct {
 	t      *testing.T
 	rail   *railState
@@ -41,14 +35,12 @@ type railFrame struct {
 	router *gioinput.Router
 	posted []mvu.Message
 
-	// sentinel is the next focusable after the rail, standing where the
-	// pane's own next control stands: what a forward focus move must reach
-	// once the rail lets go.
+	// It stands where the pane's next control stands: a forward focus move must
+	// reach it once the rail lets go.
 	sentinel struct{ _ byte }
 
-	// takeKeys asks the next frame to hand the rail the keyboard, executed
-	// inside a frame that lays the rail out: a focus command naming a tag the
-	// frame never registered reaches nothing.
+	// The focus command runs inside a frame that lays the rail out: a focus
+	// command naming a tag the frame never registered reaches nothing.
 	takeKeys bool
 
 	onRail     bool
@@ -92,7 +84,6 @@ func (f *railFrame) frame() {
 	f.router.Frame(ops)
 }
 
-// focusRail hands the rail the keyboard and settles it.
 func (f *railFrame) focusRail() {
 	f.t.Helper()
 	f.frame() // registers the rail's tags
@@ -109,14 +100,9 @@ func (f *railFrame) press(name key.Name) {
 	f.frame()
 }
 
-// TestTheRailsArrowsWalkItsConversationsAndReturnOpensOne drives the rail's
-// keys through a real input.Router and reads the conversation they stand on.
-//
-// A list is a focusable wherever it stands, so the rail takes the keyboard on
-// one tag of its own and the arrows walk its rows. The cursor starts on the
-// conversation on screen — a reader who puts the keys on the rail without
-// having walked them starts from the one in front of them — and Return does
-// not move: it opens the conversation the cursor stands on.
+// The cursor starts on the conversation on screen: a reader who puts the
+// keys on the rail without having walked them starts from the one in front
+// of them.
 func TestTheRailsArrowsWalkItsConversationsAndReturnOpensOne(t *testing.T) {
 	f := newRailFrame(t)
 	f.focusRail()
@@ -158,10 +144,8 @@ func TestTheRailsArrowsWalkItsConversationsAndReturnOpensOne(t *testing.T) {
 	}
 }
 
-// TestTheRailIgnoresTheOutlineKeys reads what this rail does not answer. Its
-// conversations stand in one run with nothing above them to open or close, so
-// the platform's outline keys have nothing to act on: they move neither the
-// cursor nor anything else, and the rail posts nothing for them.
+// The rail's conversations are one run with nothing above them to open or
+// close, so the platform's outline keys have nothing to act on.
 func TestTheRailIgnoresTheOutlineKeys(t *testing.T) {
 	f := newRailFrame(t)
 	f.focusRail()
@@ -182,11 +166,9 @@ func TestTheRailIgnoresTheOutlineKeys(t *testing.T) {
 	}
 }
 
-// TestAClickOnAConversationRowHandsTheRailTheKeys reads the other half of the
-// rail's keyboard: a row's target is a pointer gesture and takes no keyboard
-// of its own, so the click asks for the rail's — without which the arrows
-// would land wherever the reader last tabbed and the rail would answer
-// nothing.
+// A row's target is a pointer gesture and takes no keyboard of its own, so
+// the click asks for the rail's keyboard. Without it, the arrows would land
+// wherever the reader last tabbed.
 func TestAClickOnAConversationRowHandsTheRailTheKeys(t *testing.T) {
 	f := newRailFrame(t)
 	f.frame() // registers the rail's tags
@@ -194,8 +176,8 @@ func TestAClickOnAConversationRowHandsTheRailTheKeys(t *testing.T) {
 		t.Fatal("the rail holds the keyboard before anything asked it to")
 	}
 
-	// The second row, at its own middle: the rail's rows stand at the
-	// sidebar's measured row height from the column's leading edge.
+	// The rail's rows stand at the sidebar's measured row height from the
+	// column's leading edge.
 	rowH := float32(sidebar.RowHeight)
 	on := f32.Pt(float32(railKeyFrameSize.X)/2, 1.5*rowH)
 	for _, kind := range []pointer.Kind{pointer.Press, pointer.Release} {
@@ -225,21 +207,14 @@ func TestAClickOnAConversationRowHandsTheRailTheKeys(t *testing.T) {
 		t.Errorf("the click posted %v, want the one SelectChat for %q", opened, railKeyChats[1])
 	}
 
-	// And the arrows walk from where the click landed.
 	f.press(key.NameDownArrow)
 	if f.rail.cursor != railKeyChats[2] {
 		t.Errorf("Down after the click put the cursor on %q, want the row under the one clicked, %q", f.rail.cursor, railKeyChats[2])
 	}
 }
 
-// TestTabLeavesTheRailForTheNextFocusable drives forward focus moves through
-// a real input.Router over the rail's own column.
-//
-// A list is ONE focusable wherever it stands: the rail takes the keys on its
-// one tag, and the very next move hands them on to what stands after it, as
-// the platform's sidebar does. A focus filter per row — which is what a
-// widget.Clickable registers — would instead walk Tab through the rows one by
-// one, and the arrows would go dead the moment it did.
+// A focus filter per row, which is what a widget.Clickable registers, would
+// walk Tab through the rows one by one, and the arrows would go dead.
 func TestTabLeavesTheRailForTheNextFocusable(t *testing.T) {
 	f := newRailFrame(t)
 	f.frame() // registers the tags

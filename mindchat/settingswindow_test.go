@@ -32,7 +32,6 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// firstOf returns the first value of obs.
 func firstOf[T any](t *testing.T, obs rx.Observable[T]) T {
 	t.Helper()
 	got := make(chan T, 1)
@@ -54,8 +53,6 @@ func firstOf[T any](t *testing.T, obs rx.Observable[T]) T {
 	}
 }
 
-// groupContents resolves the first content of each of the application's
-// groups in the theme th.
 func groupContents(t *testing.T, th theme.Theme, m Model) []layout.Widget {
 	t.Helper()
 	groups := SettingsGroups(rx.Of(m), desktop.ScrollBarsWhenScrolling)
@@ -70,19 +67,17 @@ func groupContents(t *testing.T, th theme.Theme, m Model) []layout.Widget {
 	return contents
 }
 
-// drawnWindow is the application's groups drawn as the Settings window draws
-// them. height is the content height in dp that the groups ask for. name is
-// the centre of the Name field, in the window's pixels at 1x.
+// height is the content height in dp that the groups ask for. name is the
+// centre of the Name field, in the window's pixels at 1x.
 type drawnWindow struct {
 	w      layout.Widget
 	height int
 	name   f32.Point
 }
 
-// settingsWindow draws the application's groups in the colours c. The
-// library does not export the window's own layout, so this layout uses the
-// window's tokens: an S5 margin, an S5 gap, and a group of the group pattern
-// that fits its content.
+// The library does not export the window's own layout, so this layout uses
+// the window's tokens: an S5 margin, an S5 gap, and a group of the group
+// pattern that fits its content.
 func settingsWindow(t *testing.T, c tokens.PlatformColors, m Model) drawnWindow {
 	t.Helper()
 	th := golden.StaticTheme(c)
@@ -128,8 +123,8 @@ func settingsWindow(t *testing.T, c tokens.PlatformColors, m Model) drawnWindow 
 	return d
 }
 
-// twoProviders is the window with two providers and the first selected. A
-// refused model holds the name of the second provider in the Name field.
+// When refused is true, the Name field holds the name of the second
+// provider.
 func twoProviders(refused bool) Model {
 	m, _ := Update(demoModel(), settings.Message{})
 	if refused {
@@ -138,8 +133,7 @@ func twoProviders(refused bool) Model {
 	return m
 }
 
-// withVerdict gives the selected provider a key with a check that gave
-// failure: an empty failure is a key that works.
+// An empty failure is a key that works.
 func withVerdict(m Model, failure string) Model {
 	sel, _ := m.SelectedProvider()
 	sel.APIKey = "sk-demo-key"
@@ -148,8 +142,7 @@ func withVerdict(m Model, failure string) Model {
 	return m
 }
 
-// driven gives the window to a router of its own and drives it one frame. A
-// click at at, when at is not nil, comes in a frame of its own. Then each
+// A click at at, when at is not nil, comes in a frame of its own. Then each
 // event comes in a frame of its own.
 func driven(w layout.Widget, size image.Point, at *f32.Point, events ...event.Event) layout.Widget {
 	r := new(gioinput.Router)
@@ -181,9 +174,8 @@ func driven(w layout.Widget, size image.Point, at *f32.Point, events ...event.Ev
 	}
 }
 
-// queueAsTheWindow gives r the event e as Gio's app.Window gives it: the
-// window and not the router moves the keyboard on a Tab that no control
-// takes.
+// Gio's app.Window, and not the router, moves the keyboard on a Tab that no
+// control takes.
 func queueAsTheWindow(r *gioinput.Router, e event.Event) {
 	dir := key.FocusDirection(-1)
 	if k, ok := e.(key.Event); ok && k.State == key.Press && k.Name == key.NameTab {
@@ -222,11 +214,6 @@ func TestTheSettingsWindowHasOneHeight(t *testing.T) {
 	}
 }
 
-// Goldens of the Settings window with the application's groups, in light and
-// dark. The selected provider's key has a check that passed, so the key row
-// shows its verdict. The name-taken goldens have the Name field focused, with
-// the name of the other provider typed in it: the Error badge is beside the
-// field and the sentence is under it.
 func TestTheSettingsWindowGolden(t *testing.T) {
 	for _, state := range []struct {
 		name    string
@@ -253,8 +240,6 @@ func TestTheSettingsWindowGolden(t *testing.T) {
 	}
 }
 
-// The key row shows the verdict of the last check: a key that works and a
-// key that failed draw two different windows.
 func TestTheWindowShowsTheVerdictOfTheKey(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -268,8 +253,7 @@ func TestTheWindowShowsTheVerdictOfTheKey(t *testing.T) {
 	}
 }
 
-// ringBox gives the bounds of the pixels in the colour of the keyboard focus
-// ring over the window's fill. An empty rectangle means no ring.
+// An empty rectangle means no ring.
 func ringBox(img *image.RGBA, c tokens.PlatformColors) image.Rectangle {
 	band := vgcolor.Flatten(c.KeyboardFocusIndicator, c.WindowBackground)
 	var box image.Rectangle
@@ -285,10 +269,7 @@ func ringBox(img *image.RGBA, c tokens.PlatformColors) image.Rectangle {
 }
 
 // The Settings window has no Tab cycle of its own: Gio's window moves the
-// keyboard through the focusable controls in the order of the layout. A click
-// gives the Name field the keyboard. Tab then moves it to the Base URL field
-// and then to the API key field, each lower in the window. Shift+Tab moves it
-// back to the Base URL field.
+// keyboard through the focusable controls in the order of the layout.
 func TestTabMovesTheKeyboardDownTheFields(t *testing.T) {
 	tab := key.Event{Name: key.NameTab, State: key.Press}
 	shiftTab := key.Event{Name: key.NameTab, Modifiers: key.ModShift, State: key.Press}
@@ -317,7 +298,7 @@ func TestTabMovesTheKeyboardDownTheFields(t *testing.T) {
 	}
 }
 
-// modelsOf is one provider with n models and the first one the default.
+// n is the number of models, and the first one is the default.
 func modelsOf(n int) Model {
 	models := make([]string, n)
 	for i := range models {
@@ -331,12 +312,9 @@ func modelsOf(n int) Model {
 }
 
 // The library's own test proves that the Settings window gives a group's
-// content the window's available room. This test proves the application's
-// part: the Default Model group's content gives its picker the available
-// room at the picker's own offset. The test sets the available room to a
-// window's rectangle and puts the content at an offset near the foot of that
-// rectangle, as the window does. The capture is larger than the window, so a
-// surface that leaves the window shows where it lands.
+// content the window's available room; this test proves the application's
+// part. The capture is larger than the window, so a surface that leaves the
+// window shows where it lands.
 //
 // The colours give the surface's edge magenta and the shadow no coverage,
 // so the edge gives the rectangle of the surface without its shadow. The
@@ -407,8 +385,7 @@ func TestTheDefaultModelPickerOpensInsideTheWindow(t *testing.T) {
 	}
 }
 
-// changedWhere gives the bounds of the pixels that differ between a and b
-// and, when edge is not nil, that edge accepts in b.
+// When edge is not nil, only the pixels that edge accepts in b count.
 func changedWhere(a, b *image.RGBA, edge func(color.RGBA) bool) image.Rectangle {
 	var box image.Rectangle
 	for y := a.Rect.Min.Y; y < a.Rect.Max.Y; y++ {
@@ -435,7 +412,6 @@ func TestAWriteThatWaitsIsWrittenAfterItsDelay(t *testing.T) {
 	}
 }
 
-// An edit stays in the model after the window closes and when it opens again.
 func TestAnEditStaysWhenTheWindowOpensAgain(t *testing.T) {
 	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, EditProvider{Field: FieldBaseURL, Text: "https://eu.api.openai.com/v1"})

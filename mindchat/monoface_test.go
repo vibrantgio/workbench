@@ -1,9 +1,5 @@
 package main
 
-// Headless confirmations for the F1.5 migration: the chat bodies' markdown
-// style resolves the THEME's mono code face (the F1.4 technique), and the
-// app palette reads the platform's own names rather than stale literals.
-
 import (
 	"image"
 	"image/color"
@@ -22,29 +18,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestChatCodeShapesInMonoFace is the F1.5 headless confirmation that chat
-// bodies render code spans and fences in the mono face. It exercises the
-// exact pieces ContentLayer composes for the default theme —
-// messageMarkdownStyle over the theme-emitted tokens, and the theme's
-// cached Typography shaper MessageRow lays the Document out with — in
-// three layers (the F1.4 technique):
-//  1. the style the app builds names the theme Code role's "Roboto Mono"
-//     typeface at the Code role's size;
-//  2. that typeface resolves in the app's shaper to a real distinct face —
-//     the shaper holds no system fonts, so glyphs coming back proves
-//     resolution; the advance differs from proportional Roboto; and the
-//     glyph IDs differ (a Gio GlyphID packs the face index, so this is
-//     face identity, not just metrics);
-//  3. a real assistant answer with a Go code fence, drawn through the
-//     app's own MessageRow with the app's style and shaper, renders
-//     different pixels than the same answer with Mono forced back to
-//     Roboto — the mono face visibly reaches the composed row.
 func TestChatCodeShapesInMonoFace(t *testing.T) {
 	typ := tokens.DefaultTypography
 	style := messageMarkdownStyle(tokens.PlatformLight, typ)
 	shaper := typ.DeterministicShaper()
 
-	// 1. The style resolves the theme's Code role.
 	if got, want := string(style.Mono), typ.Code.Typeface; got != want {
 		t.Fatalf("Style.Mono = %q, want the theme Code role's %q", got, want)
 	}
@@ -52,7 +30,9 @@ func TestChatCodeShapesInMonoFace(t *testing.T) {
 		t.Errorf("Style.CodeSize = %v, want the Code role's %v", got, want)
 	}
 
-	// 2. The mono face resolves and is a distinct face from Roboto.
+	// The shaper holds no system fonts, so glyphs that come back prove that the
+	// mono face resolves. A Gio GlyphID packs the face index, so different glyph
+	// IDs prove a different face and not only different metrics.
 	shapeRun := func(f font.Font) (fixed.Int26_6, []text.GlyphID) {
 		shaper.LayoutString(text.Parameters{
 			Font:     f,
@@ -79,7 +59,6 @@ func TestChatCodeShapesInMonoFace(t *testing.T) {
 		t.Errorf("mono and Roboto shaped to identical glyph IDs; the two requests collapsed onto one face")
 	}
 
-	// 3. The mono face changes the rendered pixels of a real answer.
 	body := "Try `wiiim` inline:\n\n```go\nfunc main() { wiiim := \"....\" }\n```\n"
 	propStyle := style
 	propStyle.Mono = "Roboto"
@@ -92,10 +71,6 @@ func TestChatCodeShapesInMonoFace(t *testing.T) {
 	}
 }
 
-// TestTheChromaStyleFollowsTheAppearance confirms the one appearance-driven
-// choice this app makes about a message body: the chroma style is picked off
-// the fill the transcript actually rests on, so a fence in a dark window is
-// highlighted for a dark page.
 func TestTheChromaStyleFollowsTheAppearance(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -118,8 +93,7 @@ func TestTheChromaStyleFollowsTheAppearance(t *testing.T) {
 	}
 }
 
-// testThemed builds the themed snapshot MessageRow needs, the way
-// ContentLayer builds it for one theme emission.
+// It builds the snapshot as ContentLayer builds it for one theme emission.
 func testThemed(t *testing.T, md markdown.Style) themed {
 	t.Helper()
 	c := tokens.PlatformLight
@@ -132,8 +106,6 @@ func testThemed(t *testing.T, md markdown.Style) themed {
 	return themed{palette: p, col: c, avatar: avatar, md: md, typ: typ, shaper: typ.DeterministicShaper(), sp: tokens.Spacing, rad: tokens.Radius}
 }
 
-// chatScene renders one assistant message row — parsed through the app's
-// own docCache pipeline — over a solid background.
 func chatScene(th themed, body string, bg color.NRGBA) layout.Widget {
 	rows := newDocCache().Rows([]Message{{Role: RoleAssistant, Kind: KindTurn, Content: body}})
 	return func(gtx layout.Context) layout.Dimensions {

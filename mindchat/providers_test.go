@@ -6,8 +6,6 @@ import (
 	"github.com/vibrantgio/patterns/settings"
 )
 
-// providersModel is testModel with a two-provider catalogue, a default
-// model, and a loaded current chat.
 func providersModel() Model {
 	m := testModel()
 	m.CurrentChat.Loaded = true
@@ -244,8 +242,8 @@ func TestApplyTemplateUniquifiesTakenName(t *testing.T) {
 	}
 }
 
-// The default-model picker holds its own open state (it is a components/picker
-// field), so the Model carries the CHOICE and nothing about the menu.
+// The default-model picker is a components/picker field and holds its own
+// open state, so the Model holds the choice and nothing about the menu.
 func TestSetDefaultModelPicksThePair(t *testing.T) {
 	m, _ := Update(providersModel(), settings.Message{})
 	m, _ = Update(m, SetDefaultModel{Provider: "OpenAI", Model: "gpt-4o"})

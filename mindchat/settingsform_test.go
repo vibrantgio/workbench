@@ -13,9 +13,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// formThemed is the slice of settingsThemed the form's two columns are a
-// function of: the palette the labels are drawn in, and the type they are
-// set in.
 func formThemed(c tokens.PlatformColors) settingsThemed {
 	typ := tokens.DefaultTypography
 	return settingsThemed{
@@ -26,10 +23,6 @@ func formThemed(c tokens.PlatformColors) settingsThemed {
 	}
 }
 
-// TestTheFormLabelsEndOnOneColumn reads the dialog's label column back off
-// the drawing: every row label is right-aligned in it, so all four end
-// together whatever their length.
-//
 // MEASURED, save-dialog-{light,dark}.png: "Save As:", "Tags:" and "Where:"
 // lead at x 206, 225 and 214 and all three end at x=255.
 func TestTheFormLabelsEndOnOneColumn(t *testing.T) {
@@ -74,10 +67,6 @@ func TestTheFormLabelsEndOnOneColumn(t *testing.T) {
 	}
 }
 
-// TestTheFormContentStandsOnTheFieldColumn reads the other column back: a
-// row's content begins the measured gap past the label column, whatever the
-// row's own label is, and a row with no label begins there too.
-//
 // MEASURED, save-dialog-{light,dark}.png: the "Save As:" and "Tags:" field
 // boxes and the "Where:" pop-up all begin at x=264 against a label column
 // ending at x=255.

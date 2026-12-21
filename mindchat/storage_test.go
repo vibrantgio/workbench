@@ -10,9 +10,8 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// run subscribes a command and returns its messages and its error. It is the
-// runner in main.go reduced to what a test needs: the same Observable, drained
-// to completion on this goroutine.
+// It is the runner in main.go reduced to what a test needs: the same
+// Observable, drained to completion on this goroutine.
 func run(t *testing.T, cmd mvu.Command) ([]mvu.Message, error) {
 	t.Helper()
 	var msgs []mvu.Message
@@ -28,15 +27,10 @@ func run(t *testing.T, cmd mvu.Command) ([]mvu.Message, error) {
 	return msgs, failure
 }
 
-// TestFirstRunOnAnEmptyDataDir is the fresh-install test: it drives the
-// application's OWN startup sequence (InitIn, exactly what Init runs once the
-// OS data directory is resolved) against a directory that contains nothing,
-// and then Load Chat List, Load History and Append Prompt.
+// InitIn is what Init runs once the OS data directory is resolved.
 //
-// It creates no directory of its own, and that restraint is load-bearing:
-// every other storage test calls os.MkdirAll(dir, "chats") in its setup,
-// standing in for the application. Do not "fix" a failure here by adding a
-// MkdirAll to the test.
+// The test creates no directory of its own, and that restraint is
+// load-bearing. Do not fix a failure here by adding a MkdirAll to the test.
 func TestFirstRunOnAnEmptyDataDir(t *testing.T) {
 	datadir := t.TempDir()
 	model, startup := InitIn(datadir, "")
@@ -51,11 +45,9 @@ func TestFirstRunOnAnEmptyDataDir(t *testing.T) {
 			"so every read and write below fails on a fresh install", err, err == nil && info.IsDir())
 	}
 
-	// The startup sequence ends in a Config, and the reducer answers it with
-	// Load Chat List and (when there is a last chat) Load History. Both are
-	// driven here from the reducer's own output rather than hand-built, so a
-	// fallback config naming a chat no fresh install has fails here rather
-	// than only on a real first run.
+	// Load Chat List and Load History are driven from the reducer's own output
+	// and not built by hand, so a fallback config naming a chat that no fresh
+	// install has fails here and not only on a real first run.
 	if len(startupMsgs) != 1 {
 		t.Fatalf("startup emitted %d messages, want one Config", len(startupMsgs))
 	}
@@ -72,10 +64,9 @@ func TestFirstRunOnAnEmptyDataDir(t *testing.T) {
 		t.Fatalf("the reducer's answer to the first-run config: %v", err)
 	}
 
-	// Load Chat List over the empty directory. An empty directory yields no
-	// entries and so no ChatList message at all — the scan has nothing to
-	// accumulate — which leaves the model's nil list alone and is the right
-	// first-run sidebar. A MISSING directory is what errored.
+	// An empty directory yields no ChatList message, which leaves the model's
+	// nil list alone and is the right first-run sidebar. A missing directory is
+	// what errored.
 	msgs, err := run(t, LoadChatList(model.ChatDir()))
 	if err != nil {
 		t.Fatalf("Load Chat List: %v", err)
@@ -84,15 +75,14 @@ func TestFirstRunOnAnEmptyDataDir(t *testing.T) {
 		t.Fatalf("Load Chat List over an empty chats/ = %#v, want no emission", msgs)
 	}
 
-	// Append Prompt: the first message a new user types. The reducer issues
-	// this before the request runs, so it is what stands between the composer
-	// accepting the text and the text existing anywhere.
+	// The reducer issues Append Prompt before the request runs, so it is what
+	// stands between the composer accepting the text and the text existing
+	// anywhere.
 	name := FreshChatName(model.ChatList)
 	if _, err := run(t, AppendChatEvent(model.ChatFile(name), ChatEvent{Type: "user", Text: "hello"})); err != nil {
 		t.Fatalf("Append Prompt: %v", err)
 	}
 
-	// Load Chat List again: the chat the first prompt created is now listed.
 	msgs, err = run(t, LoadChatList(model.ChatDir()))
 	if err != nil {
 		t.Fatalf("Load Chat List after the first prompt: %v", err)
@@ -104,7 +94,6 @@ func TestFirstRunOnAnEmptyDataDir(t *testing.T) {
 		t.Fatalf("chat list = %#v, want just %q", msgs[0], name)
 	}
 
-	// Load History: the same chat reopened. The prompt must come back.
 	msgs, err = run(t, LoadHist(name, model.ChatFile(name)))
 	if err != nil {
 		t.Fatalf("Load History: %v", err)
@@ -121,9 +110,6 @@ func TestFirstRunOnAnEmptyDataDir(t *testing.T) {
 	}
 }
 
-// TestMigrateChatsConvertsLegacyFiles runs the startup migration command
-// against both legacy formats: the originals must be parked under
-// .migrated and the .jsonl conversions must replay identically.
 func TestMigrateChatsConvertsLegacyFiles(t *testing.T) {
 	chatdir := filepath.Join(t.TempDir(), "chats")
 	if err := os.MkdirAll(chatdir, 0o755); err != nil {
@@ -165,14 +151,11 @@ func TestMigrateChatsConvertsLegacyFiles(t *testing.T) {
 		t.Fatalf("bare.jsonl replay = %+v, %v", cf, err)
 	}
 
-	// A second sweep over the already-converted directory is a no-op.
 	if err := MigrateChats(chatdir).Wait(); err != nil {
 		t.Fatal(err)
 	}
 }
 
-// TestAppendChatEventRoundTrip appends the event kinds a live exchange
-// produces and replays the file the way the chat loader does.
 func TestAppendChatEventRoundTrip(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "chat.jsonl")
 	events := []ChatEvent{
@@ -202,10 +185,9 @@ func TestAppendChatEventRoundTrip(t *testing.T) {
 	}
 }
 
-// TestParseChatFileAdoptsLegacyKindRows reads chat files written before role
-// and kind were separate — the role field then carried both — in each of the
-// three stored formats. Every row whose role named no sender arrives as the
-// kind it meant, under the role that kind implies.
+// Chat files written before role and kind were separate hold both in the
+// role field. Every row whose role named no sender arrives as the kind it
+// meant, under the role that kind implies.
 func TestParseChatFileAdoptsLegacyKindRows(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -274,9 +256,6 @@ func TestParseChatFileAdoptsLegacyKindRows(t *testing.T) {
 	}
 }
 
-// TestChatFileWritesRoleAndKindSeparately is the other direction: a file
-// written now states each row's role and its kind in fields of their own,
-// and replays into exactly the rows it was given.
 func TestChatFileWritesRoleAndKindSeparately(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "chat.jsonl")
 	if err := AppendChatEvent(file, ChatEvent{Type: "meta", Provider: "xAI", Model: "grok-4.5"}).Wait(); err != nil {

@@ -1,9 +1,5 @@
 package main
 
-// A provider name that is empty or that another provider has does not
-// apply, under the Settings entry: the choice keeps its last value, and the
-// Name field shows that the value did not apply.
-
 import (
 	"image"
 	"testing"
@@ -31,8 +27,6 @@ func openedOnOpenAI(t *testing.T) Model {
 	return m
 }
 
-// checkFile fails when the file the model writes holds an empty provider
-// name or one name twice.
 func checkFile(t *testing.T, m Model) {
 	t.Helper()
 	providers := m.Config().Providers
@@ -186,9 +180,8 @@ func TestTheFileNeverHoldsAnEmptyNameOrANameTwice(t *testing.T) {
 	}
 }
 
-// typedInto drives the window through its opening frames and then the
-// events, so that the Name field, which holds the keyboard when the dialog
-// opens, holds the typed text.
+// The opening frames come first, so that the Name field, which holds the
+// keyboard when the dialog opens, holds the typed text.
 func typedInto(w layout.Widget, size image.Point, events ...event.Event) layout.Widget {
 	r := new(gioinput.Router)
 	drive := func() {

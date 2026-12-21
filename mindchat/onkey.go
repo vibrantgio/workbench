@@ -10,20 +10,13 @@ import (
 	"gioui.org/op/clip"
 )
 
-// OnShortcutKey returns a layout.Widget that invokes cb on each press of the given
-// key with the platform shortcut modifier (Cmd on macOS, Ctrl elsewhere).
-// Lay it out over the area the shortcut should be live in — typically the
-// whole window. A focused component that claims the same chord (e.g. a text
-// editor's own Cmd-Z undo) receives it first; that is correct layering, not
-// a conflict.
+// Lay it out over the area the shortcut should be live in, typically the
+// whole window. A focused component that claims the same chord, as a text
+// editor claims Cmd-Z for its own undo, receives it first.
 func OnShortcutKey(name key.Name, cb func(gtx layout.Context)) layout.Widget {
 	tag := new(int)
 	return func(gtx layout.Context) layout.Dimensions {
 		size := gtx.Constraints.Max
-		// The window-wide area exists only to receive KEY events; PassOp
-		// keeps it transparent to pointer input. Without it, gio input
-		// areas OCCLUDE pointer events by default — laid out over the
-		// content, this area would swallow every click in the app.
 		defer pointer.PassOp{}.Push(gtx.Ops).Pop()
 		defer clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops).Pop()
 		event.Op(gtx.Ops, tag)

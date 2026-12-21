@@ -14,8 +14,7 @@ import (
 	"gioui.org/widget"
 )
 
-// driveKeyFrame lays w out once against a live input router, exactly like a
-// real window frame.
+// It lays w out against a live input router, as a real window frame does.
 func driveKeyFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.Point) {
 	ops.Reset()
 	gtx := layout.Context{
@@ -28,9 +27,6 @@ func driveKeyFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router, size image.
 	r.Frame(ops)
 }
 
-// TestOnShortcutKeyFiresOnChord drives a real Cmd/Ctrl-Z key event through a
-// gio input router and asserts the callback fires — the mechanics behind the
-// undo shortcut.
 func TestOnShortcutKeyFiresOnChord(t *testing.T) {
 	fired := 0
 	w := OnShortcutKey("Z", func(layout.Context) { fired++ })
@@ -48,14 +44,12 @@ func TestOnShortcutKeyFiresOnChord(t *testing.T) {
 		t.Fatalf("callback fired %d times after Cmd-Z press, want 1", fired)
 	}
 
-	// A release must not fire again.
 	r.Queue(key.Event{Name: "Z", Modifiers: key.ModShortcut, State: key.Release})
 	driveKeyFrame(w, ops, r, size)
 	if fired != 1 {
 		t.Fatalf("callback fired %d times after release, want still 1", fired)
 	}
 
-	// The bare key without the shortcut modifier must not fire.
 	r.Queue(key.Event{Name: "Z", State: key.Press})
 	driveKeyFrame(w, ops, r, size)
 	if fired != 1 {
@@ -63,11 +57,6 @@ func TestOnShortcutKeyFiresOnChord(t *testing.T) {
 	}
 }
 
-// TestOnShortcutKeyDoesNotOccludePointer holds the pointer-transparency
-// invariant: gio input areas occlude pointer events by default, so a
-// window-wide key area laid out over the content would swallow every click in
-// the app. The helper's PassOp must keep it pointer-transparent even when it
-// is laid out ON TOP of a clickable.
 func TestOnShortcutKeyDoesNotOccludePointer(t *testing.T) {
 	clicked := 0
 	click := new(widget.Clickable)
@@ -103,15 +92,9 @@ func TestOnShortcutKeyDoesNotOccludePointer(t *testing.T) {
 	}
 }
 
-// TestTheWindowsChordsAreLiveOnTheirNames drives each of the accelerators
-// this window binds through a real router: new chat, settings and the pane
-// toggle. The undo chord is covered above. These three are the ones the
-// floating pane's composition depends on: with the pane away, Cmd-comma is
-// the only route to settings.
-//
-// The name each is bound to is what the check is for: a chord bound to the
-// wrong key name is silently dead, and a settings control only operable by
-// a chord that does not fire is not operable at all.
+// With the pane away, Cmd-comma is the only route to settings. A chord bound
+// to the wrong key name is silently dead, and a settings control that only
+// a dead chord operates is not operable at all.
 func TestTheWindowsChordsAreLiveOnTheirNames(t *testing.T) {
 	for _, tc := range []struct {
 		name key.Name

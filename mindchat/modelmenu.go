@@ -1,24 +1,3 @@
-// modelmenu.go owns the chat header's model picker: components/picker's
-// chrome-variant toolbar trigger, naming the model the prompts in the current
-// chat use, standing under the picker menu that lists Default plus every
-// provider's cached models. Picking an entry reduces SetChatModel — a per-chat override
-// persisted in the chat file. Open state is model state (Model.ModelMenu), the
-// mindchat idiom.
-//
-// A chrome-variant menu is a floating surface placed against the window and
-// patterns/popover places it, so the trigger and the menu meet here rather
-// than inside the component: the trigger is the popover's anchor slot and the
-// menu its content slot.
-//
-// The room the popover gets is the whole toolbar row inside the content
-// column's gutters (frame.go), because that room is what the open menu may
-// use and the popover keeps its surface inside it. Two things follow. The
-// trigger is stood at that room's trailing edge by the popover, so the
-// control lands on the toolbar's own trailing gutter whatever the title
-// says; and because the room is the row rather than the control, the two
-// things that are NOT entitled to all of it cap themselves — the trigger at
-// [ToolbarWidth], the surface at [MenuWidth] — over the constraints the
-// popover offers, which for content is half that room.
 package main
 
 import (
@@ -41,21 +20,23 @@ import (
 	"github.com/vibrantgio/theme/theme"
 )
 
-// menuEntry is one pickable row: what it says and what picking it sets. An
-// empty provider and model is the Default entry, which clears the override.
+// An empty provider and model is the Default entry, which clears the
+// override.
 type menuEntry struct {
 	title    string
 	provider string
 	model    string
 }
 
-// ModelMenu builds the chat header picker stream: the layout.Widget it emits
-// is laid out by ChatPane in the header's picker box and draws the anchor
-// (the popover's own anchor) plus, while open, the model list surface.
+// A chrome-variant menu is a floating surface placed against the window,
+// and patterns/popover places it, so the trigger and the menu meet here and
+// not inside the component. The popover gets the whole toolbar row as its
+// room, because that room is what the open menu may use and the popover
+// keeps its surface inside it.
 func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], popArb *popover.Arbiter, bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
-	// Whether the menu stands, kept where the anchor's click handler can read
-	// it: the anchor's mark does not flip, so the open state is not part of
-	// what the anchor is a function of and must not rebuild it.
+	// The anchor's click handler reads the open state here: the anchor's mark
+	// does not flip, so the open state is not part of what the anchor is a
+	// function of and must not rebuild it.
 	var menuOpen atomic.Bool
 
 	openObs := rx.Map(modelObs, func(m Model) bool {
@@ -63,12 +44,12 @@ func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], pop
 		return m.ModelMenu
 	}).Pipe(rx.DistinctUntilChanged(func(a, b bool) bool { return a == b }))
 
-	// Interaction state at construction scope: the anchor's clickable, held
-	// outside the switch below so hover, press and focus survive a rebuild.
+	// The anchor's clickable is held outside the switch below, so that hover,
+	// press and focus survive a rebuild.
 	var anchorClick widget.Clickable
 
-	// The anchor and content are static popover props; the live streams
-	// reach them through cells (the observable-over-static-slot hand-off).
+	// The anchor and content are static popover props, so the live streams
+	// reach them through cells.
 	var anchorCell, contentCell atomic.Value
 	slot := func(cell *atomic.Value) layout.Widget {
 		return func(gtx layout.Context) layout.Dimensions {
@@ -79,12 +60,11 @@ func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], pop
 		}
 	}
 
-	// Both halves are live components rather than something this file draws, so
-	// each is a stream of its own: components/picker takes its props once per
-	// subscription, so a control whose value is data needs a new subscription
-	// when that data changes. That is why each key is deduplicated first —
-	// Model emits on every streamed token, and a subscription per token is not
-	// a rate a component was built for.
+	// Each half is a stream of its own: components/picker takes its props once
+	// per subscription, so a control whose value is data needs a new
+	// subscription when that data changes. Each key is deduplicated first:
+	// Model emits on every streamed token, and a component is not built for a
+	// subscription per token.
 	anchorObs := rx.Map(rx.SwitchMap(
 		rx.Map(modelObs, anchorKeyOf).
 			Pipe(rx.DistinctUntilChanged(func(a, b anchorKey) bool { return a == b })),
@@ -92,11 +72,10 @@ func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], pop
 			return picker.Toolbar(th, picker.ToolbarProps{
 				Title:       k.title,
 				Description: "Model for this chat",
-				// The anchor reports the shape it drew and nothing wider: the
-				// popover aims its tail at that rect, and a control that
-				// widened its report to reach the trailing edge would be
-				// pointed at from the middle of a box nothing was drawn in.
-				// Reaching the edge is the popover's alignment below.
+				// The anchor reports the shape it drew and nothing wider: the popover aims
+				// its tail at that rect, and a widened report would point the tail at the
+				// middle of a box with nothing drawn in it. The popover's alignment below
+				// reaches the edge.
 				Clickable: &anchorClick,
 				OnClick: func(gtx layout.Context) {
 					if menuOpen.Load() {
@@ -118,13 +97,9 @@ func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], pop
 			return rx.Map(picker.Menu(th, picker.MenuProps{
 				Options:  titlesOf(entries),
 				Selected: k.selected,
-				// The header's catalogue is the same forty to sixty rows as
-				// the Settings window's, and the popover that places this
-				// menu makes room for whatever it is handed: uncapped, a
-				// full catalogue is taller than the window it floats in.
+				// The popover makes room for whatever it is handed, so an uncapped
+				// catalogue is taller than the window it floats in.
 				MaxHeight: MenuMaxHeight,
-				// The menu's own bar follows the reader's "Show scroll
-				// bars" setting, as every other bar in this window does.
 				Scrollbar: scrollBarsSpent(bars),
 				OnSelect: func(gtx layout.Context, i int) {
 					e := entries[i]
@@ -149,16 +124,15 @@ func ModelMenu(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], pop
 		},
 	})
 
-	// Fold the anchor and content streams onto the popover stream so their
+	// The anchor and content streams join the popover stream so that their
 	// updates repaint it.
 	return rx.Map(rx.CombineLatest3(popObs, anchorObs, contentObs), func(next rx.Tuple3[layout.Widget, int, int]) layout.Widget {
 		return next.First
 	})
 }
 
-// anchorBox caps how far the header control may run before its title is
-// truncated. The popover offers the anchor the whole room it has, and the
-// name of a model is not entitled to the width of the toolbar.
+// The popover offers the anchor the whole room it has, and the name of a
+// model is not entitled to the width of the toolbar.
 func anchorBox(anchor layout.Widget, width unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(width))
@@ -166,10 +140,9 @@ func anchorBox(anchor layout.Widget, width unit.Dp) layout.Widget {
 	}
 }
 
-// menuSurface gives a picker menu the width this app's floating surfaces are
-// drawn at and room to stack every row it has. Both halves are needed: the
-// popover measures its content at half the room it was handed, and half a
-// toolbar is neither this width nor tall enough for a catalogue.
+// The popover measures its content at half the room it was handed, and half
+// a toolbar is neither the width of this app's floating surfaces nor tall
+// enough for a catalogue.
 func menuSurface(menu layout.Widget, width unit.Dp) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints = layout.Constraints{Max: image.Pt(gtx.Dp(width), 1<<20)}
@@ -177,24 +150,18 @@ func menuSurface(menu layout.Widget, width unit.Dp) layout.Widget {
 	}
 }
 
-// anchorKey is everything the header anchor is a function of, which is the
-// title alone: the mark is the component's and does not move, so the open
-// state is not in here and opening the menu does not rebuild the control.
-//
-// The fill the anchor stands on is not in here either. The platform gives its
-// toolbar control a fill of its own, so the trigger's paint no longer depends
-// on what it is drawn over and a scheme change reaches it through the theme it
-// is already subscribed to.
+// The open state is not in the key: the mark is the component's and does
+// not move, so opening the menu does not rebuild the control. The fill the
+// anchor stands on is not in the key either: the platform gives its toolbar
+// control a fill of its own, so a scheme change reaches the trigger through
+// the theme it is already subscribed to.
 type anchorKey struct {
 	title string
 }
 
-// anchorKeyOf reads the effective model out of the Model and names it:
-// provider then model, nothing else. The anchor answers one question — which
-// model is this chat talking to — and the answer is the same string whether it
-// came from the chat's own override or from the global default. Where it came
-// from is a different question, it is asked rarely, and the menu answers it in
-// full: the Default row is there, selected exactly when no override is set.
+// The anchor shows the same name whether the model comes from the chat's
+// own override or from the global default. The menu tells the two apart:
+// its Default row is selected exactly when no override is set.
 func anchorKeyOf(m Model) anchorKey {
 	title := "No model configured"
 	if provider, id, ok := m.EffectiveModel(); ok {
@@ -203,19 +170,18 @@ func anchorKeyOf(m Model) anchorKey {
 	return anchorKey{title: title}
 }
 
-// menuKey is the option list and the row standing on the inverse plane, with
-// the identity the deduplication compares on — a rebuild of a menu whose rows
-// and selection are unchanged would be a rebuild for an identical frame.
+// A rebuild of a menu whose rows and selection are unchanged would be a
+// rebuild for an identical frame, so the deduplication compares the
+// identity.
 type menuKey struct {
 	id       string
 	entries  []menuEntry
 	selected int
 }
 
-// menuKeyOf flattens the pickable entries: Default first, then every
-// provider's cached models. Each model row carries its provider's name,
-// because the surface is a flat option list and which provider a model belongs
-// to is part of what the row has to say.
+// Each model row carries its provider's name, because the surface is a flat
+// option list and which provider a model belongs to is part of what the row
+// has to say.
 func menuKeyOf(m Model) menuKey {
 	defaultTitle := "Default"
 	if p, ok := m.ProviderNamed(m.DefaultProvider); ok {
@@ -241,8 +207,6 @@ func menuKeyOf(m Model) menuKey {
 	return menuKey{id: identityOf(entries, selected), entries: entries, selected: selected}
 }
 
-// titlesOf is the option list a picker menu takes: the entries' titles in the
-// order they are drawn.
 func titlesOf(entries []menuEntry) []string {
 	out := make([]string, len(entries))
 	for i, e := range entries {
@@ -251,9 +215,8 @@ func titlesOf(entries []menuEntry) []string {
 	return out
 }
 
-// identityOf names an option list and its selection in one comparable string,
-// so a stream of Models can be deduplicated down to the emissions that
-// actually change what the menu offers.
+// The identity lets a stream of Models be deduplicated down to the
+// emissions that change what the menu offers.
 func identityOf(entries []menuEntry, selected int) string {
 	var b strings.Builder
 	for _, e := range entries {

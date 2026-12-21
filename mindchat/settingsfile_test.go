@@ -14,8 +14,7 @@ import (
 	"github.com/vibrantgio/mvu"
 )
 
-// runSettings drives the real mvu.Loop over a catalogue with no key, so no
-// message reaches the network, and returns the config file's path.
+// The catalogue holds no key, so no message reaches the network.
 func runSettings(t *testing.T, messages ...mvu.Message) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -35,8 +34,7 @@ func runSettings(t *testing.T, messages ...mvu.Message) string {
 	return filepath.Join(dir, "config.json")
 }
 
-// keptName polls the config file until the deadline and returns the first
-// provider's name it holds, or "" when the file holds none.
+// It returns "" when the file holds no provider name by the deadline.
 func keptName(file string, until time.Time) string {
 	name := ""
 	for time.Now().Before(until) {

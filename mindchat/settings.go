@@ -43,9 +43,8 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// settingsThemed is one value of the Settings window's theme with the icons
-// built in its colours, because a rasterisation built with a colour cannot
-// take another.
+// The icons are built in the theme's colours, because a rasterisation built
+// with a colour cannot take another.
 type settingsThemed struct {
 	palette Palette
 	// The segmented control takes the platform's colour names, not this
@@ -62,8 +61,8 @@ type settingsThemed struct {
 	boxOn   layout.Widget
 	boxOff  layout.Widget
 
-	// badgeStyle sizes the badge's box while no verdict is in it, so the
-	// key row does not move when a check completes.
+	// It sizes the badge's box while no verdict is in it, so the key row does
+	// not move when a check completes.
 	badgeStyle tokens.TextStyle
 	verdictOK  layout.Widget
 	verdictBad layout.Widget
@@ -78,14 +77,12 @@ type settingsTarget struct {
 	hasProvider      bool
 }
 
-// settingsFields holds the three text fields of one epoch.
 type settingsFields struct {
 	name, url, key layout.Widget
 }
 
-// SettingsGroups returns the application's groups of the Settings window, in
-// their order. models must give its latest model to each new subscriber,
-// because each window that the Settings item opens subscribes again.
+// models must give its latest model to each new subscriber, because each
+// window that the Settings item opens subscribes again.
 func SettingsGroups(models rx.Observable[Model], bars desktop.ScrollBarSetting) []settings.Group {
 	return []settings.Group{
 		{Title: "Providers", Content: func(th rx.Observable[theme.Theme]) rx.Observable[layout.Widget] {
@@ -97,8 +94,7 @@ func SettingsGroups(models rx.Observable[Model], bars desktop.ScrollBarSetting) 
 	}
 }
 
-// settingsThemedOf builds the icons and the badges from th, which is the
-// Settings window's theme: its shaper is the window's own.
+// th is the Settings window's theme: its shaper is the window's own.
 func settingsThemedOf(th rx.Observable[theme.Theme], bars desktop.ScrollBarSetting) rx.Observable[settingsThemed] {
 	return rx.SwitchMap(th, func(t theme.Theme) rx.Observable[settingsThemed] {
 		return rx.Map(rx.CombineLatest2(t.Platform, t.Typography), func(ct rx.Tuple2[tokens.PlatformColors, tokens.Typography]) settingsThemed {
@@ -135,8 +131,7 @@ func settingsThemedOf(th rx.Observable[theme.Theme], bars desktop.ScrollBarSetti
 	})
 }
 
-// providersState is the interaction state of one Providers group. Each
-// window makes its own, and only that window's goroutine uses it.
+// Each window makes its own, and only that window's goroutine uses it.
 type providersState struct {
 	provClicks                     map[int]*widget.Clickable
 	tplClicks                      []*widget.Clickable
@@ -145,8 +140,6 @@ type providersState struct {
 	name                           *nameFocusWatch
 }
 
-// providersContent is the Providers group: the list of providers above the
-// fields of the selected provider.
 func providersContent(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	targetObs := rx.Map(modelObs, func(m Model) settingsTarget {
 		t := settingsTarget{epoch: m.Settings.Epoch, nameEpoch: m.Settings.NameEpoch}
@@ -203,9 +196,8 @@ func providersContent(th rx.Observable[theme.Theme], modelObs rx.Observable[Mode
 	})
 }
 
-// providersGroup lays out the list of providers and the form under it. It is
-// SettingsProvidersHeight tall in every state, so the Settings window keeps
-// one height while the user types.
+// It is SettingsProvidersHeight tall in every state, so the Settings window
+// keeps one height while the user types.
 func providersGroup(gtx layout.Context, t settingsThemed, m Model, f settingsFields, st *providersState) layout.Dimensions {
 	s := m.Settings
 	selected, hasProvider := m.SelectedProvider()
@@ -271,8 +263,6 @@ func providersGroup(gtx layout.Context, t settingsThemed, m Model, f settingsFie
 	return layout.Dimensions{Size: size}
 }
 
-// defaultModelContent is the Default Model group: one form row with the
-// picker of the default model.
 func defaultModelContent(th rx.Observable[theme.Theme], modelObs rx.Observable[Model], bars desktop.ScrollBarSetting) rx.Observable[layout.Widget] {
 	// The field keeps its own open state for each subscription, so a value
 	// of the model that changes neither the options nor the pick must not
@@ -287,8 +277,8 @@ func defaultModelContent(th rx.Observable[theme.Theme], modelObs rx.Observable[M
 				Selected:    k.selected,
 				// The field is the window's last row.
 				Drop: picker.DropUp,
-				// A catalogue holds forty to sixty models, so the window
-				// and not a number of this application bounds the menu.
+				// A catalogue holds many models, so the window and not a number of this
+				// application bounds the menu.
 				AvailableRoom: attachment.AvailableRoom,
 				Scrollbar:     scrollBarsSpent(bars),
 				Placeholder:   "Choose model…",
@@ -321,25 +311,16 @@ func defaultModelContent(th rx.Observable[theme.Theme], modelObs rx.Observable[M
 	})
 }
 
-// settingsRowLabels are the form's labels, written as the platform writes a
-// row label: a noun and a colon. They are listed together because the label
-// column is as wide as the widest of them and every row shares it.
+// A row label is written as the platform writes one: a noun and a colon.
+// The labels are listed together because the label column is as wide as the
+// widest of them and every row shares it.
 var settingsRowLabels = []string{"Name:", "Base URL:", "API key:", "Default model:"}
 
-// settingsColumns is the two columns of the Providers group's form, as the
-// save dialog's rows are measured: the labels right-aligned in one column, the fields
-// beginning on one column beside it.
-//
-// MEASURED at 1x, save-dialog-{light,dark}.png, identical in both
-// appearances: the sheet's row labels "Save As:", "Tags:" and "Where:" all
-// end at column x=255 whatever their length, and every field and pop-up
-// beside them begins its box at x=264 — eight clear columns between the two.
-// The label column is as wide as its widest label needs, which is what the
-// sheet's own column is: "File Format:" reaches x=185 where "Tags:" reaches
-// only x=225.
+// MEASURED, save-dialog-{light,dark}.png: the row labels end at x=255
+// whatever their length, and each field begins at x=264. The label column
+// is as wide as its widest label.
 type settingsColumns struct{ label, gap int }
 
-// formColumns measures that pair for one frame.
 func formColumns(gtx layout.Context, t settingsThemed) settingsColumns {
 	mg := gtx
 	mg.Constraints = layout.Constraints{Max: image.Pt(1<<20, 1<<20)}
@@ -352,13 +333,9 @@ func formColumns(gtx layout.Context, t settingsThemed) settingsColumns {
 	return settingsColumns{label: widest, gap: gtx.Dp(SettingsLabelGap)}
 }
 
-// formRow lays one row of the form: the label right-aligned in the label
-// column, its cap band centred on the control's box, and the content
-// beginning on the field column beside it. MEASURED,
-// save-dialog-{light,dark}.png: the "Save As:" label's cap band runs y
-// 215-224 in a field box running y 207-232, so the two centres are the same
-// row. An empty label is the content alone on the field column, which is
-// where the sheet stands its "Options:" checkboxes.
+// MEASURED, save-dialog-{light,dark}.png: the label's cap band is centred on
+// the control's box. An empty label leaves the content alone on the field
+// column, where the sheet puts its "Options:" checkboxes.
 func formRow(t settingsThemed, cols settingsColumns, label string, height unit.Dp, content layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(height))
@@ -377,22 +354,16 @@ func formRow(t settingsThemed, cols settingsColumns, label string, height unit.D
 	}
 }
 
-// blankRow reserves the height a row asks for and draws nothing: the
-// default-model row's trigger is painted over it, after the body, because
-// the menu it drops floats.
+// The default-model row's trigger is painted over this row after the body,
+// because the menu it drops floats.
 func blankRow(gtx layout.Context) layout.Dimensions {
 	return layout.Dimensions{Size: gtx.Constraints.Max}
 }
 
-// providerSegments draws the four provider templates as the platform's
-// segmented control, with the template the edited provider already matches
-// drawn as the chosen segment. Clicking a segment prefills that provider's
-// Name and Base URL.
-//
-// It is one control and not four push buttons: four detached pills carrying
-// the push button's fill say four things are about to happen, where a
-// segmented control says one of four is in force. The chosen segment has
-// the patch the platform fills it with, measured off Finder's view control.
+// Four detached push buttons would say that four things are about to
+// happen, where a segmented control says that one of four is in force. The
+// chosen segment has the patch the platform fills it with, measured off
+// Finder's view control.
 func providerSegments(gtx layout.Context, t settingsThemed, prov Provider, tplClicks []*widget.Clickable) layout.Dimensions {
 	chosen := matchingTemplate(prov)
 	segs := make([]button.BorderedSegment, len(ProviderTemplates))
@@ -422,20 +393,17 @@ func providerSegments(gtx layout.Context, t settingsThemed, prov Provider, tplCl
 			},
 		}
 	}
-	// No drop shadow: it is the chrome variant's, measured on a band, and
-	// this control is in a group's body. What tells it from the fill it is on
-	// is its rim and the patch on the segment in force.
+	// No drop shadow: the shadow is the chrome variant's, measured on a band,
+	// and this control is in a group's body.
 	//
 	// The row hands over the fields' column exactly, and a segmented control
-	// divides the width it is asked for evenly, so the four segments span
-	// that column as a field spans it.
+	// divides the width it is asked for evenly, so the four segments span that
+	// column as a field spans it.
 	return button.BorderedSegments(gtx, t.shaper, t.colors, tokens.Radius, t.typ.SystemFont, tokens.Comfortable, segs)
 }
 
-// matchingTemplate is the template the edited provider already stands for —
-// the segment drawn as chosen — or -1 while it stands for none of them. A
-// template is its name and its base URL together, which is what applying one
-// writes.
+// -1 means that the provider matches no template. A template is its name
+// and its base URL together, which is what applying one writes.
 func matchingTemplate(prov Provider) int {
 	for i, tpl := range ProviderTemplates {
 		if tpl.Name == prov.Name && tpl.BaseURL == prov.BaseURL {
@@ -445,10 +413,6 @@ func matchingTemplate(prov Provider) int {
 	return -1
 }
 
-// keyRow is the API-key line: the key field, the key-check verdict badge
-// (a Success disc with a check = the last /models fetch succeeded, an Error
-// disc with a cross = it failed, empty while unchecked), and the manual
-// re-check affordance.
 func keyRow(gtx layout.Context, t settingsThemed, s SettingsState, prov Provider, field layout.Widget, refreshClick *widget.Clickable) layout.Dimensions {
 	size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsFieldHeight))
 	gtx.Constraints = layout.Exact(size)
@@ -481,16 +445,12 @@ func keyRow(gtx layout.Context, t settingsThemed, s SettingsState, prov Provider
 	)
 }
 
-// keyCheckSymbol and keyCrossSymbol are the two verdict signs the key-check
-// badge speaks with, stroked as vectors rather than rasterised from the icon
-// set: a Symbol is handed the colour the badge derived for its variant, and a
+// The signs are stroked as vectors and not rasterised from the icon set: a
+// Symbol is handed the colour the badge derived for its variant, and a
 // pre-coloured rasterisation cannot take a colour it was not built with.
-//
-// Each spans most of the square it is handed and is centred on it, which is
-// what the Symbol contract asks — the badge reserves the box, and a sign that
-// under-fills it reads as a gap in the line. Both span the same 0.16 to 0.84
-// of that square, so the pair reads as one shape varying rather than as two
-// icon sets.
+// Each spans most of its square, as the Symbol contract asks: a sign that
+// under-fills the box reads as a gap in the line. Both span the same 0.16
+// to 0.84 of the square, so the pair reads as one shape.
 func keyCheckSymbol(gtx layout.Context, sizePx int, col color.NRGBA) {
 	w := float32(sizePx)
 	var p clip.Path
@@ -512,8 +472,8 @@ func keyCrossSymbol(gtx layout.Context, sizePx int, col color.NRGBA) {
 	paint.FillShape(gtx.Ops, col, clip.Stroke{Path: p.End(), Width: symbolStroke(gtx)}.Op())
 }
 
-// symbolStroke is the verdict signs' stroke width in pixels, floored at one:
-// a sub-pixel stroke leaves a smear rather than a sign.
+// In pixels, floored at one: a sub-pixel stroke leaves a smear and not a
+// sign.
 func symbolStroke(gtx layout.Context) float32 {
 	if s := float32(gtx.Dp(unit.Dp(1.5))); s >= 1 {
 		return s
@@ -521,10 +481,8 @@ func symbolStroke(gtx layout.Context) float32 {
 	return 1
 }
 
-// webSearchRow is the provider's server-side search opt-in. With the box
-// checked every request attaches the web_search tool, which xAI and
-// OpenAI execute on their servers (citations come back as annotations);
-// providers that reject unknown tools should leave it off.
+// xAI and OpenAI run the web_search tool on their servers. A provider that
+// rejects unknown tools should leave the box off.
 func webSearchRow(gtx layout.Context, t settingsThemed, on bool, click *widget.Clickable) layout.Dimensions {
 	for click.Clicked(gtx) {
 		mvu.MessageOp{Message: ToggleWebSearch{}}.Add(gtx.Ops)
@@ -550,17 +508,15 @@ func webSearchRow(gtx layout.Context, t settingsThemed, on bool, click *widget.C
 	})
 }
 
-// defaultPickerKey holds the options and the pick of the default-model
-// field, and id is what the deduplication compares.
+// id is what the deduplication compares.
 type defaultPickerKey struct {
 	id       string
 	entries  []menuEntry
 	selected int
 }
 
-// defaultPickerKeyOf flattens the providers' cached models into the field's
-// options. Each row carries its provider's name, because the option list is
-// flat and which provider a model belongs to is part of what the row says.
+// Each row carries its provider's name, because the option list is flat and
+// which provider a model belongs to is part of what the row says.
 func defaultPickerKeyOf(m Model) defaultPickerKey {
 	var entries []menuEntry
 	selected := -1
@@ -583,8 +539,6 @@ func defaultPickerKeyOf(m Model) defaultPickerKey {
 	}
 }
 
-// providerColumn is the list of providers on its own pane, with the
-// add/remove pair under the rows.
 func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 	provClicks map[int]*widget.Clickable, addClick, removeClick *widget.Clickable, rows *list.State,
 ) layout.Dimensions {
@@ -623,21 +577,19 @@ func providerColumn(gtx layout.Context, t settingsThemed, m Model,
 	return layout.Dimensions{Size: size}
 }
 
-// settingsNoProvidersLine is what the providers well says when the
-// catalogue holds nothing. It is the group's own line and names no
-// control: the add segment under the well is the action, and a line
-// spelling that control out would name a thing the reader can already see.
+// The line names no control: the add segment under the well is the action,
+// and a line spelling that control out would name a thing the reader can
+// already see.
 const settingsNoProvidersLine = "No Providers"
 
-// providerWellEmpty draws the well's empty state in the frame the rows
-// would have occupied — not the well's whole box, which holds the
-// add/remove pair below them — at the size the rows are set at, which is
-// the Settings window's text size and not a content column's.
+// The empty state is drawn in the frame the rows would have used, not the
+// well's whole box, which holds the add/remove pair, and at the Settings
+// window's text size, not a content column's.
 //
-// Actions stay empty. The pair under the well is the platform's own
-// control for editing this list and it stands there whether the list has
-// rows or not, so an add button handed to the empty state as well would
-// draw the same control twice in one field.
+// Actions stay empty. The pair under the well is the platform's own control
+// for editing this list and it stands there whether the list has rows or
+// not, so an add button in the empty state would draw the same control
+// twice.
 //
 // An empty well draws no bar, so the frame takes no lane.
 func providerWellEmpty(gtx layout.Context, t settingsThemed) layout.Dimensions {
@@ -649,24 +601,20 @@ func providerWellEmpty(gtx layout.Context, t settingsThemed) layout.Dimensions {
 	return layout.Dimensions{Size: size}
 }
 
-// addRemovePair draws the well's add and remove controls as the platform
-// draws them under a list it lets the reader edit: ONE bordered control of two
-// momentary segments, not two bare symbols. Two detached marks on the pane say
-// two unrelated things; the bordered pair says one list is being edited.
+// One bordered control of two momentary segments, not two bare symbols: two
+// detached marks say two unrelated things, and the bordered pair says that
+// one list is edited.
 //
-// It is the segmented control in a BODY, so it draws at the height measured
-// on the save dialog's controls ([SettingsAddRemoveHeight]) in the form's own
-// shape — the push button's rounded rectangle — with each mark in the room
-// the Save panel's pop-up leaves its own, and it casts no shadow: the shadow
-// is the chrome variant's and was measured on a band. The seam and the rim
-// are the ones components/button reads off Finder's back/forward pair. The
-// platform's own pair under a list is a smaller control than a toolbar's and
-// no stored capture holds one, so its segment WIDTH is unmeasured; the
-// capture is on the list and that number stands until it.
+// It is the segmented control in a body, so it draws at the height measured
+// on the save dialog's controls, in the push button's shape, and casts no
+// shadow: the shadow is the chrome variant's and was measured on a band.
+// The seam and the rim are the ones components/button reads off Finder's
+// back/forward pair. UNMEASURED: the platform's pair under a list is smaller
+// than a toolbar's and no stored capture holds one, so its segment width is
+// not measured.
 //
-// Neither segment is ever Checked: a momentary segment performs an action and
-// records no state, which is what tells this pair from the templates' control
-// above, where one of four is always in force.
+// Neither segment is ever Checked: a momentary segment performs an action
+// and records no state.
 func addRemovePair(gtx layout.Context, t settingsThemed, addClick, removeClick *widget.Clickable) layout.Dimensions {
 	seg := func(click *widget.Clickable, mark marks.Painter, title string) button.BorderedSegment {
 		return button.BorderedSegment{
@@ -697,8 +645,6 @@ func addRemovePair(gtx layout.Context, t settingsThemed, addClick, removeClick *
 	return button.BorderedSegments(cg, t.shaper, t.colors, tokens.Radius, t.typ.SystemFont, tokens.Comfortable, segs)
 }
 
-// providerRow is one selectable provider entry, in the sidebar row idiom
-// (hover fill, selected fill + accent bar).
 func providerRow(gtx layout.Context, t settingsThemed, prov Provider, selected bool, index int, click *widget.Clickable) layout.Dimensions {
 	p := t.palette
 	for click.Clicked(gtx) {
@@ -710,9 +656,6 @@ func providerRow(gtx layout.Context, t settingsThemed, prov Provider, selected b
 	}
 	return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		size := image.Pt(gtx.Constraints.Max.X, gtx.Dp(SettingsRowHeight))
-		// The provider list is a content list, so its selected row is drawn in the
-		// platform's content selection rather than the sidebar's pill, and no
-		// row tints under the pointer.
 		textColor := p.FloatingText
 		if selected {
 			FillRect(gtx, image.Rectangle{Max: size}, 0, p.ListSelected)
@@ -725,15 +668,11 @@ func providerRow(gtx layout.Context, t settingsThemed, prov Provider, selected b
 	})
 }
 
-// statusLine spells out the selected provider's key check: the fetch
-// error, a hint while the key is missing or being checked, or the size of
-// the listed catalogue.
 func statusLine(gtx layout.Context, t settingsThemed, s SettingsState, prov Provider) layout.Dimensions {
 	p := t.palette
-	// A status caption, not a field's own text: the platform sets a form's
-	// captions in secondaryLabelColor, the same name the row labels beside
-	// them take. A failed check is the one that leaves it, for the system's
-	// red.
+	// The platform sets a form's captions in secondaryLabelColor, the same name
+	// the row labels beside them take. A failed check leaves it for the
+	// system's red.
 	text, col := "", p.FloatingHeading
 	switch s.KeyStatus(prov) {
 	case KeyBad:
@@ -783,9 +722,8 @@ func nameRow(gtx layout.Context, t settingsThemed, held NameHeld, field layout.W
 	)
 }
 
-// nameFocusWatch sends EndNameEdit when the Name field loses the keyboard
-// while it holds a name that did not apply. The text field reports no loss
-// of the keyboard, so the row reads the focus of the field's tag each frame.
+// The text field reports no loss of the keyboard, so the row reads the
+// focus of the field's tag each frame.
 type nameFocusWatch struct {
 	tag     *atomic.Value
 	focused bool
