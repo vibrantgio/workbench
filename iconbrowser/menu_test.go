@@ -19,11 +19,9 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// menuFrameSize is the size of the frame the tests below lay out, at one
-// pixel per dp.
+// At one pixel per dp.
 var menuFrameSize = image.Pt(900, 600)
 
-// driveFrame lays one frame of w out through r.
 func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router) {
 	ops.Reset()
 	w(layout.Context{
@@ -35,8 +33,6 @@ func driveFrame(w layout.Widget, ops *op.Ops, r *gioinput.Router) {
 	r.Frame(ops)
 }
 
-// postedByChord drives the key areas ChordAreas builds and returns every
-// message they post for one press of name with the modifiers mods.
 func postedByChord(t *testing.T, name key.Name, mods key.Modifiers) []mvu.Message {
 	t.Helper()
 	var posted []mvu.Message
@@ -55,7 +51,6 @@ func postedByChord(t *testing.T, name key.Name, mods key.Modifiers) []mvu.Messag
 	return posted
 }
 
-// The bar holds Find in Edit on Command-F, posting Find.
 func TestTheBarHoldsFind(t *testing.T) {
 	items := MenuItems()
 	if len(items) != 1 {
@@ -67,8 +62,6 @@ func TestTheBarHoldsFind(t *testing.T) {
 	}
 }
 
-// Each item with a key equivalent posts the same message as the chord the
-// window lays out for that key. The bare key posts nothing.
 func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	chords := 0
 	for _, item := range MenuItems() {
@@ -90,7 +83,6 @@ func TestTheMenuItemsPostTheSameMessagesAsTheChords(t *testing.T) {
 	}
 }
 
-// Find counts a request and keeps the query.
 func TestFindCountsARequest(t *testing.T) {
 	got := ReduceModel(Model{Query: "arrow"}, Find{})
 	if got.Finds != 1 || got.Query != "arrow" {
@@ -98,8 +90,6 @@ func TestFindCountsARequest(t *testing.T) {
 	}
 }
 
-// focusAfterFrames lays out two frames of the page for model and reports
-// whether a control holds the keyboard after them.
 func focusAfterFrames(t *testing.T, model Model) bool {
 	t.Helper()
 	th := rx.Of(golden.StaticTheme(tokens.PlatformLight))
@@ -123,8 +113,6 @@ func focusAfterFrames(t *testing.T, model Model) bool {
 	return !r.Source().Focused(nil)
 }
 
-// The page gives the keyboard to the search field on the first frame after
-// the Find count changes, and not while the count stays at zero.
 func TestFindGivesTheKeyboardToTheSearchField(t *testing.T) {
 	if focusAfterFrames(t, Model{}) {
 		t.Errorf("with no Find request a control holds the keyboard")

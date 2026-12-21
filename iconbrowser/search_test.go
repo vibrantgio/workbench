@@ -23,14 +23,10 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// searchFieldSize is the room the page gives the field: its measured width,
-// at the comfortable search field height.
 var searchFieldSize = image.Pt(int(SearchFieldWidth), int(tokens.Comfortable.SearchFieldHeight))
 
-// driveSearchField builds the field ContentLayer lays out and returns a frame
-// driver, the queries it has posted so far, and the router the frames run
-// through. The field is the live one — searchField's, with its own editor,
-// its clear mark and its Escape — not a copy of it.
+// The field is the live one that searchField builds, with its own editor, its
+// clear mark and its Escape, not a copy of it.
 func driveSearchField(t *testing.T) (func(), *[]SetQuery, *gioinput.Router) {
 	t.Helper()
 
@@ -68,9 +64,8 @@ func driveSearchField(t *testing.T) (func(), *[]SetQuery, *gioinput.Router) {
 	return frame, &posted, r
 }
 
-// typeIntoSearchField presses in the field to take the keyboard and types one
-// string into it, a frame per step, so the field reports the edit the way a
-// reader's typing does.
+// A frame per step, so the field reports the edit the way a reader's typing
+// does.
 func typeIntoSearchField(frame func(), r *gioinput.Router, s string) {
 	frame()
 	mid := f32.Pt(float32(searchFieldSize.X)/2, float32(searchFieldSize.Y)/2)
@@ -83,9 +78,8 @@ func typeIntoSearchField(frame func(), r *gioinput.Router, s string) {
 	frame()
 }
 
-// Escape empties the field and posts the empty query, which brings the whole
-// catalogue back. The field on this page has nothing to close, so Escape does
-// what the clear mark does and the keyboard stays in the field.
+// The field on this page has nothing to close, so Escape does what the clear
+// mark does and the keyboard stays in the field.
 func TestEscapeClearsTheSearchFieldAndPostsTheEmptyQuery(t *testing.T) {
 	frame, posted, r := driveSearchField(t)
 
@@ -120,12 +114,8 @@ func TestEscapeClearsTheSearchFieldAndPostsTheEmptyQuery(t *testing.T) {
 	}
 }
 
-// The window drawn with a query in the field draws the clear mark at the
-// field's trailing end, and the window with no query draws none there. The
-// field is the page's first row, Padding in from the window's leading edge at
-// its measured width, and the page is held down past the title-bar strip; the
-// clear mark is drawn inside the last 40 dp of it, where neither query's text
-// reaches.
+// The clear mark is drawn inside the last 40 dp of the field, where neither
+// query's text reaches.
 func TestTheFilteredWindowDrawsTheClearMark(t *testing.T) {
 	top := int(titleBandDp + Padding)
 	right := int(Padding + SearchFieldWidth)
@@ -151,10 +141,9 @@ func TestTheFilteredWindowDrawsTheClearMark(t *testing.T) {
 	}
 }
 
-// The page gives the search field its measured width at the page's leading
-// Padding, and the field draws across exactly that extent. A probe in the
-// field's place says what the page hands it; the field's own edge, read
-// across its centre row, says that the field draws there and nowhere else.
+// A probe in the field's place says what the page hands it; the field's own
+// edge, read across its centre row, says that the field draws there and
+// nowhere else.
 func TestTheSearchFieldKeepsTheMeasuredWidth(t *testing.T) {
 	top := int(titleBandDp + Padding)
 	height := int(tokens.Comfortable.SearchFieldHeight)

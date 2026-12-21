@@ -5,13 +5,8 @@ import (
 	"testing"
 )
 
-// TestGridColumnsTakeALaneOnlyForADrawnBar holds the grid's column count
-// against the rule that a lane exists only for a bar that is
-// drawn: rows that fit at the full width take no lane, rows that overflow take
-// it, and icons that fit only at the full width take none.
 func TestGridColumnsTakeALaneOnlyForADrawnBar(t *testing.T) {
 	const pad, lane, cellW, cellH = 20, 17, 100, 80
-	// Four cells and half a lane fit across inside the padding.
 	width := 2*pad + 4*cellW + lane/2
 	cases := []struct {
 		name   string

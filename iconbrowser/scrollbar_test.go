@@ -1,10 +1,5 @@
 package main
 
-// The icon grid's bar, read at the reader's two kinds of setting: a bar that
-// stands at Always, with a lane of its own the cells stop short of, and a
-// bar that fades otherwise, lying over the rows' trailing end and drawing
-// nothing on a frame nothing has scrolled.
-
 import (
 	"image"
 	"image/color"
@@ -23,7 +18,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// gridAt is one theme snapshot of the window at the given setting.
 func gridAt(t *testing.T, c tokens.PlatformColors, bars desktop.ScrollBarSetting) themed {
 	t.Helper()
 	tok := staticThemed(t, c)
@@ -31,17 +25,8 @@ func gridAt(t *testing.T, c tokens.PlatformColors, bars desktop.ScrollBarSetting
 	return tok
 }
 
-// TestTheGridDrawsTheWindowsBar lays the whole catalogue out in a frame far
-// shorter than it, once per setting, on a frame nothing has scrolled. The
-// frame is three cells and half a lane wide inside the page's Padding on
-// each side, so three columns fit where no lane is taken and two where one
-// is.
-//
-// At Always the thumb is drawn at rest in the trailing lane, inside the
-// lane's padding, and the cells end before the lane: two columns are drawn,
-// since a third cell would end inside it. Where the
-// bar fades the cells take the whole width inside the Padding: a third
-// column is drawn.
+// The frame is three cells and half a lane wide inside the page's Padding on
+// each side, so three columns fit where no lane is taken and two where one is.
 func TestTheGridDrawsTheWindowsBar(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -103,11 +88,6 @@ func TestTheGridDrawsTheWindowsBar(t *testing.T) {
 	}
 }
 
-// TestTheBarIsDrawnAgainstTheWindowsTrailingEdge composes the whole window
-// at Always over the whole catalogue. The region that scrolls is the page's
-// column with the Padding inside it, so the resting thumb is drawn in the
-// lane at the window's trailing edge, inside the lane's padding, and not
-// Padding in from it.
 func TestTheBarIsDrawnAgainstTheWindowsTrailingEdge(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,10 +102,6 @@ func TestTheBarIsDrawnAgainstTheWindowsTrailingEdge(t *testing.T) {
 				return page(gtx)
 			})
 			fill := opaque(tok.palette.Backdrop)
-			// The thumb at rest starts at the column's top, below the field,
-			// the marks and the catalogue's heading; its bounds are read off
-			// the column's picture over the window's trailing lane and the
-			// Padding beside it.
 			column := gridFrame(t, tc.c, Model{})
 			lanes := image.Rect(windowSize.X-lane-int(Padding), column.Min.Y, windowSize.X, windowSize.Y)
 			thumb := gridTextBox(img, lanes, fill)
@@ -144,9 +120,6 @@ func TestTheBarIsDrawnAgainstTheWindowsTrailingEdge(t *testing.T) {
 	}
 }
 
-// TestTheGridsEmptyStateTakesNoLane holds the grid's empty state against
-// the setting: an empty grid draws no bar, so the line stands where it
-// stands when the bar fades, even where the bar would stand.
 func TestTheGridsEmptyStateTakesNoLane(t *testing.T) {
 	size := image.Pt(600, 300)
 	for _, tc := range windowSchemes {
@@ -172,7 +145,6 @@ func TestTheGridsEmptyStateTakesNoLane(t *testing.T) {
 	}
 }
 
-// opaque is a fill as pixelAt reports it.
 func opaque(c color.NRGBA) color.NRGBA {
 	c.A = 0xff
 	return c

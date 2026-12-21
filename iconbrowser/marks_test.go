@@ -1,10 +1,8 @@
 package main
 
-// What the marks section shows, read off the pixels of one cell.
-//
 // The cell is captured on its own rather than out of the whole-window frame:
-// MarkGrid is handed an exact CellW × CellH frame, so the one cell in it is
-// the frame. The mark's square is arithmetic on the layout constants.
+// MarkGrid is handed an exact CellW × CellH frame, so the one cell in it is the
+// frame. The mark's square is arithmetic on the layout constants.
 
 import (
 	"image"
@@ -20,16 +18,15 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// markThemed is the snapshot MarkGrid needs, and no more: the palette and the
-// pinned typography. The prebuilt Material icons staticThemed carries are the
-// catalogue grid's, and the marks section draws none of them — it paints
-// through the icons package.
+// The prebuilt Material icons staticThemed carries are the catalogue grid's,
+// and the marks section draws none of them: it paints through the icons
+// package.
 func markThemed(c tokens.PlatformColors) themed {
 	return themed{palette: PaletteFrom(c), typ: staticTypo(tokens.DefaultTypography)}
 }
 
-// markCellFrame renders one mark's cell alone, on the window's own fill so
-// that what is not the mark can be told from what is.
+// On the window's own fill, so that what is not the mark can be told from what
+// is.
 func markCellFrame(t *testing.T, c tokens.PlatformColors, name marks.Name) *image.RGBA {
 	t.Helper()
 	tok := markThemed(c)
@@ -41,16 +38,15 @@ func markCellFrame(t *testing.T, c tokens.PlatformColors, name marks.Name) *imag
 	})
 }
 
-// markSquare is the square markCell draws the mark in: IconSize wide,
-// centred across the cell, 8 dp below its top, as a catalogue cell's symbol.
+// The square markCell draws the mark in: IconSize wide, centred across the
+// cell, 8 dp below its top, as a catalogue cell's symbol.
 func markSquare() image.Rectangle {
 	x := (int(CellW) - int(IconSize)) / 2
 	return image.Rect(x, 8, x+int(IconSize), 8+int(IconSize))
 }
 
-// drawnMask reads r as a grid of symbol-or-fill decisions, row-major. A pixel
-// counts as symbol when it has travelled more than half the way from the fill
-// to the symbol colour, which is what puts an anti-aliased edge on one side or
+// A pixel counts as symbol when it has travelled more than half the way from
+// the fill to the symbol colour, which puts an anti-aliased edge on one side or
 // the other without a per-scheme threshold.
 func drawnMask(img *image.RGBA, r image.Rectangle, fill, symbol color.NRGBA) []bool {
 	full := channelDistance(symbol, fill)
@@ -63,9 +59,8 @@ func drawnMask(img *image.RGBA, r image.Rectangle, fill, symbol color.NRGBA) []b
 	return mask
 }
 
-// channelDistance is the summed per-channel distance between two opaque
-// colours: a scale on which "half way from the fill to the symbol" means the
-// same thing in either scheme.
+// On this scale "half way from the fill to the symbol" means the same thing in
+// either scheme.
 func channelDistance(a, b color.NRGBA) int {
 	d := 0
 	for _, p := range [][2]uint8{{a.R, b.R}, {a.G, b.G}, {a.B, b.B}} {
@@ -88,12 +83,10 @@ func drawnCount(mask []bool) int {
 	return n
 }
 
-// agreement is how much of the two masks' DRAWN cells decide alike: the cells
-// both set, over the cells either sets. Counting the empty square with them
-// would make any two sparse drawings agree — the icon set's one measured band
-// puts a chevron at 24 dp on a little over a dozen cells of five hundred and
-// seventy-six, so emptiness alone would answer 96 per cent for two marks that
-// share nothing.
+// Only the drawn cells count: counting the empty square too would make any two
+// sparse drawings agree. The icon set's one measured band puts a chevron at 24
+// dp on a little over a dozen cells of five hundred and seventy-six, so
+// emptiness alone would answer 96 per cent for two marks that share nothing.
 func agreement(a, b []bool, _ int) float64 {
 	both, either := 0, 0
 	for i := range a {
@@ -111,7 +104,6 @@ func agreement(a, b []bool, _ int) float64 {
 	return float64(both) / float64(either)
 }
 
-// drawnColumns reports the first and last column of r carrying symbol pixels.
 func drawnColumns(img *image.RGBA, r image.Rectangle, fill, symbol color.NRGBA) (first, last int) {
 	first, last = -1, -1
 	for x := r.Min.X; x < r.Max.X; x++ {
@@ -126,8 +118,6 @@ func drawnColumns(img *image.RGBA, r image.Rectangle, fill, symbol color.NRGBA) 
 	return first, last
 }
 
-// markAlone paints one mark into an n×n square on the window's own fill, the
-// way the cell paints each of its squares.
 func markAlone(t *testing.T, c tokens.PlatformColors, name marks.Name, n int) *image.RGBA {
 	t.Helper()
 	p := PaletteFrom(c)
@@ -143,9 +133,6 @@ func markAlone(t *testing.T, c tokens.PlatformColors, name marks.Name, n int) *i
 	})
 }
 
-// TestTheChevronDownCellDrawsTheSetsChevronDown reads off the frame that the
-// mark a row whose disclosure is open draws is the set's own chevron-down at
-// the catalogue's size.
 func TestTheChevronDownCellDrawsTheSetsChevronDown(t *testing.T) {
 	n := int(IconSize)
 	// The floor is "the cell drew the mark at all", not a count the drawing
@@ -169,10 +156,6 @@ func TestTheChevronDownCellDrawsTheSetsChevronDown(t *testing.T) {
 	}
 }
 
-// TestEachMarkIsDrawnOnceAtTheCataloguesCellSize: every mark's cell draws
-// the mark once, in the catalogue's IconSize square. The square agrees with
-// the mark drawn alone at IconSize. The cell paints nothing else above its
-// caption.
 func TestEachMarkIsDrawnOnceAtTheCataloguesCellSize(t *testing.T) {
 	p := PaletteFrom(tokens.PlatformLight)
 	n := int(IconSize)
@@ -193,8 +176,6 @@ func TestEachMarkIsDrawnOnceAtTheCataloguesCellSize(t *testing.T) {
 	}
 }
 
-// TestTheNoteNamesTheShippedSizes: the section's note names the three sizes
-// the set ships each mark at.
 func TestTheNoteNamesTheShippedSizes(t *testing.T) {
 	const want = "the set ships each mark at 16, 20 and 24 dp"
 	if got := MarkSizeNote(nil); got != want {
@@ -202,9 +183,6 @@ func TestTheNoteNamesTheShippedSizes(t *testing.T) {
 	}
 }
 
-// TestTheNoteSaysWhatChevronDownIsFor: the note says what chevron-down is
-// drawn for whenever that mark's cell is on screen. It says nothing of it
-// when a query keeps no chevron-down.
 func TestTheNoteSaysWhatChevronDownIsFor(t *testing.T) {
 	const clause = "chevron-down, for a row whose disclosure is open"
 	plain := MarkSizeNote([]marks.Name{marks.ChevronLeft, marks.ChevronRight})

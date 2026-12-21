@@ -1,24 +1,5 @@
 package main
 
-// A whole-window render, headless, plus the surface-grammar assertions that
-// read off it. Both layers the app stacks are plain layout.Widgets over
-// pre-resolved tokens, so composing the same two paints into a headless image
-// at the size the window opens at produces the frame the window would show.
-//
-// The frames are drawn under a stated title-bar strip, because the app takes
-// the full-size-content treatment: its fill runs to the top edge and its page
-// starts below a strip the platform no longer draws. desktop.TopInset reports 0
-// without a live macOS window behind it, so the height is stated rather than
-// measured.
-//
-// Run it with -window.dump=<dir> to write the frames out for a pair of eyes:
-//
-//	go test ./ -run TestWholeWindowRender -window.dump=/tmp/iconbrowser
-//
-// Without the flag it still renders every scheme and every query state each
-// run, which makes it a smoke test of the whole view: a panic in the backdrop,
-// the search field, either grid or the no-match notice fails it.
-
 import (
 	"flag"
 	"image"
@@ -46,24 +27,21 @@ import (
 
 var windowDump = flag.String("window.dump", "", "directory to write whole-window renders into")
 
-// windowSize is the size the Icon browser window opens at, and the only size
-// these frames are drawn at. golden.Capture renders at one pixel per dp, so
-// every dp figure below is also a pixel figure.
+// golden.Capture renders at one pixel per dp, so every dp figure below is also
+// a pixel figure.
 var windowSize = image.Pt(int(winW), int(winH))
 
-// titleBandDp is the strip desktop.TopInset reports on a full-size-content
-// macOS window. The number is the stored reference's plain title bar band,
-// 32 px.
+// desktop.TopInset reports 0 without a live macOS window behind it. The number
+// is the stored reference's plain title bar band, 32 px.
 const titleBandDp unit.Dp = 32
 
-// The frames carry the theme's real radius scale rather than a pinned-sharp
-// one, so the stored window goldens hold the search field's anti-aliased
-// corners as the window draws them, and every assertion below counts pixels
-// with room to spare for a few anti-aliased ones.
+// The frames carry the theme's real radius scale, so the stored window goldens
+// hold the search field's anti-aliased corners as the window draws them, and
+// every assertion below counts pixels with room to spare for a few
+// anti-aliased ones.
 
-// staticTheme is one theme emission as a snapshot: every stream is rx.Of, so
-// the components built from it — the search field is the only one here —
-// resolve synchronously through First().
+// Every stream is rx.Of, so the components built from it resolve
+// synchronously through First().
 func staticTheme(c tokens.PlatformColors, typo tokens.Typography) theme.Theme {
 	return theme.Theme{
 		Platform:   rx.Of(c),
@@ -75,9 +53,9 @@ func staticTheme(c tokens.PlatformColors, typo tokens.Typography) theme.Theme {
 	}
 }
 
-// staticTypo builds Type by hand rather than through TypeFrom, which would
-// take the theme's own cached shaper — whatever typeface the host happens to
-// own. A render made outside the window has to name the one it shapes with.
+// Not through TypeFrom, which would take the theme's own cached shaper:
+// whatever typeface the host happens to own. A render made outside the window
+// has to name the one it shapes with.
 func staticTypo(typo tokens.Typography) Type {
 	return Type{
 		Shaper:  typo.DeterministicShaper(),
@@ -86,11 +64,7 @@ func staticTypo(typo tokens.Typography) Type {
 	}
 }
 
-// staticThemed is the snapshot ContentLayer's own themes stream builds per
-// emission, built once per scheme here instead: the palette, the pinned
-// typography, and the whole icon table prebuilt in the palette's text colour.
-// The prebuild is the app's own — `raster.Widget` decodes a viewBox up front and
-// rasterises lazily — and it is cached across frames so that four renders of a
+// The prebuilt icons are cached across frames, so that four renders of a
 // 961-symbol catalogue cost one pass over it.
 func staticThemed(t *testing.T, c tokens.PlatformColors) themed {
 	t.Helper()
@@ -103,36 +77,26 @@ func staticThemed(t *testing.T, c tokens.PlatformColors) themed {
 	return staticSnapshot(c, p, widgets)
 }
 
-// staticSnapshot is one theme emission as the view sees it, over the pinned
-// typography a render made outside the window has to name.
 func staticSnapshot(c tokens.PlatformColors, p Palette, icons []layout.Widget) themed {
 	typo := tokens.DefaultTypography
 	return themed{palette: p, typ: staticTypo(typo), icons: icons,
 		platform: c, typography: typo}
 }
 
-// prebuilt caches the icons per text colour, which is the only thing
-// about a scheme they depend on.
+// Keyed by text colour, which is the only thing about a scheme the icons
+// depend on.
 var prebuilt = map[color.NRGBA][]layout.Widget{}
 
-// staticSearch is the page's search field, resolved off a static theme
-// snapshot: the field searchField builds for ContentLayer, with the pinned
-// shaper a render made outside the window has to name. It is the
-// window's topmost paint, so it is the thing the clearance assertions are about.
-//
 // The field's text is set to the query, as the running window's field holds
-// the text the user typed and passes it to the model as the query. A render
-// that set the query on the model alone would draw the filtered grid under an
-// empty field with its placeholder, a frame the window never shows.
+// the text the user typed. A render that set the query on the model alone
+// would draw the filtered grid under an empty field with its placeholder, a
+// frame the window never shows.
 func staticSearch(t *testing.T, c tokens.PlatformColors, query string) layout.Widget {
 	t.Helper()
 	w, _ := staticSearchEditor(t, c, query)
 	return w
 }
 
-// staticSearchEditor is staticSearch with the field's editor, which the field
-// passes to FocusTag when it is created, so a test can read the text the
-// field holds.
 func staticSearchEditor(t *testing.T, c tokens.PlatformColors, query string) (layout.Widget, *widget.Editor) {
 	t.Helper()
 	typo := tokens.DefaultTypography
@@ -153,13 +117,8 @@ func staticSearchEditor(t *testing.T, c tokens.PlatformColors, query string) (la
 	return w, editor
 }
 
-// windowFrame composes the window exactly as buildLayers stacks it: the
-// backdrop first, full-bleed to the window's top edge, then the page over it,
-// held down past the strip of the given height and with that strip claimed for
-// the window's drag.
-//
-// band is the strip height to render under; 0 draws the window as every
-// platform but macOS shows it, with the page at the window's own top edge.
+// band 0 draws the window as every platform but macOS shows it, with the page
+// at the window's own top edge.
 func windowFrame(t *testing.T, c tokens.PlatformColors, model Model, band unit.Dp) layout.Widget {
 	t.Helper()
 	tok := staticThemed(t, c)
@@ -179,8 +138,7 @@ func renderWindow(t *testing.T, c tokens.PlatformColors, query string, band unit
 	return golden.Capture(t, windowSize, windowFrame(t, c, Model{Query: query}, band))
 }
 
-// topmostDrawn reports the first row of the frame carrying a pixel that is
-// not the fill it is given, and how many rows were scanned when there is none.
+// When no row is drawn, it reports how many rows were scanned.
 func topmostDrawn(img *image.RGBA, fill color.NRGBA) int {
 	size := img.Bounds().Size()
 	for y := 0; y < size.Y; y++ {
@@ -193,14 +151,12 @@ func topmostDrawn(img *image.RGBA, fill color.NRGBA) int {
 	return size.Y
 }
 
-// pixelAt reads one pixel as an opaque NRGBA, which is what every token in the
-// set is.
+// Opaque, which is what every token in the set is.
 func pixelAt(img *image.RGBA, p image.Point) color.NRGBA {
 	r, g, b, _ := img.At(p.X, p.Y).RGBA()
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 0xff}
 }
 
-// countFill counts the pixels inside r that are exactly want.
 func countFill(img *image.RGBA, r image.Rectangle, want color.NRGBA) int {
 	n := 0
 	for y := r.Min.Y; y < r.Max.Y; y++ {
@@ -213,7 +169,6 @@ func countFill(img *image.RGBA, r image.Rectangle, want color.NRGBA) int {
 	return n
 }
 
-// windowSchemes is the pair every rule below is checked against.
 var windowSchemes = []struct {
 	name string
 	c    tokens.PlatformColors
@@ -222,12 +177,9 @@ var windowSchemes = []struct {
 	{"dark", tokens.PlatformDark},
 }
 
-// windowQueries are the four shapes the page takes: no query, which shows the
-// whole catalogue under both section labels; "folder", which matches two marks
-// and five icons of the grid; "chevron-", which matches only marks, so the
-// Material section is removed; and "zzzz", which matches nothing, so both
-// sections are removed and the region under the field draws the empty state's
-// line.
+// "folder" matches two marks and five icons of the grid; "chevron-" matches
+// only marks, so the Material section is removed; "zzzz" matches nothing, so
+// both sections are removed.
 var windowQueries = []struct {
 	name  string
 	query string
@@ -238,8 +190,9 @@ var windowQueries = []struct {
 	{"nomatch", noMatchQuery},
 }
 
-// TestWholeWindowRender draws the composed window in both schemes on every
-// query state, and writes the frames out when -window.dump names a directory.
+// Without -window.dump it is still a smoke test of the whole view: a panic in
+// the backdrop, the search field, either grid or the no-match notice fails
+// it.
 func TestWholeWindowRender(t *testing.T) {
 	for _, tc := range windowSchemes {
 		for _, q := range windowQueries {
@@ -269,10 +222,6 @@ func TestWholeWindowRender(t *testing.T) {
 	}
 }
 
-// TestTheGridRestsOnTheWindowsPlane reads the window's fill off the frame:
-// the catalogue draws straight onto the window's own plane, so the plane is
-// what most of the frame is. Nothing here is a second fill — the catalogue's
-// paint is a symbol and a caption centred in each cell, never a tile.
 func TestTheGridRestsOnTheWindowsPlane(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -301,10 +250,6 @@ func TestTheGridRestsOnTheWindowsPlane(t *testing.T) {
 	}
 }
 
-// TestTheBackdropReachesTheWindowsTopEdge pins that the strip shows the
-// full-bleed backdrop already painted under it rather than a second fill drawn
-// over it, which is why this window paints no band. The strip must be the
-// resting fill and nothing else: no page paint in it, and no unpainted glass.
 func TestTheBackdropReachesTheWindowsTopEdge(t *testing.T) {
 	band := int(titleBandDp)
 	for _, tc := range windowSchemes {
@@ -325,9 +270,8 @@ func TestTheBackdropReachesTheWindowsTopEdge(t *testing.T) {
 	}
 }
 
-// TestThePageStartsBelowTheStrip is the other half: the fill runs under the
-// strip, the page does not. Read off the frame rather than off the inset, so
-// that a page which grew a layer of its own outside the cap would fail here.
+// Read off the frame rather than off the inset, so that a page which grew a
+// layer of its own outside the cap would fail here.
 func TestThePageStartsBelowTheStrip(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -339,24 +283,14 @@ func TestThePageStartsBelowTheStrip(t *testing.T) {
 	}
 }
 
-// TestThePageClearsTheWindowButtons: with the native strip gone the platform's
-// three control buttons float over the top-leading corner of whatever the
-// application drew there, and this page's first row is the search field, which
-// starts at the very corner they stand in. Nothing here is centred out of their
-// way, so the clearance is the inset's alone and it is asserted off the frame
-// rather than trusted to the arithmetic. The run comes from desktop's
-// derivation of the platform's rule rather than a guess at where the circles
-// are.
-//
-// Measured off these frames: with the strip the page's topmost paint is row 44 of
-// 700, and without it row 12 — while the buttons in a 32 dp band run rows 9 to
-// 23 and reach 69 dp along (desktop.ButtonRunIn(32): leading 9, centre 16,
-// trailing 69). The field's own Padding would put it eleven rows inside the
-// run, so the inset is the whole of the 21 dp of clearance it has.
-//
-// It is checked on every query state, because the field is the first row of all
-// three and a page that reflowed under a query would still have to keep it
-// clear.
+// This page's first row is the search field, which starts at the very corner
+// the buttons stand in. Nothing here is centred out of their way, so the
+// clearance is the inset's alone and it is asserted off the frame rather than
+// trusted to the arithmetic. Measured off these frames: with the strip the
+// page's topmost paint is row 44 of 700, and without it row 12, while the
+// buttons in a 32 dp band run rows 9 to 23 and reach 69 dp along
+// (desktop.ButtonRunIn(32)). It is checked on every query state, because a
+// page that reflowed under a query would still have to keep the field clear.
 func TestThePageClearsTheWindowButtons(t *testing.T) {
 	run := desktop.ButtonRunIn(titleBandDp)
 	bottom := int(run.Leading + run.Diameter)
@@ -381,10 +315,6 @@ func TestThePageClearsTheWindowButtons(t *testing.T) {
 	}
 }
 
-// TestTheInsetIsWhatBuysTheClearance guards the inset itself: laid out at the
-// window's own top edge, the search field paints inside the run the platform's
-// three control buttons stand in. The inset is what takes it out of there, not
-// the field's own Padding.
 func TestTheInsetIsWhatBuysTheClearance(t *testing.T) {
 	run := desktop.ButtonRunIn(titleBandDp)
 	bottom := int(run.Leading + run.Diameter)

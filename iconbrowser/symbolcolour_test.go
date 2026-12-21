@@ -1,9 +1,5 @@
 package main
 
-// The colour every symbol is drawn in, read off the pixels: an icon on the
-// content is drawn in the text colour, and the accent is passed only to a
-// selected one, which this window has none of.
-
 import (
 	"image"
 	"image/color"
@@ -17,15 +13,12 @@ import (
 	"github.com/vibrantgio/components/list"
 )
 
-// blendTolerance is how far, in summed channel distance, a pixel may sit off
-// the line from the fill to the text colour and still count as an
-// anti-aliased step of a symbol in the text colour. It covers rounding in
-// the rasteriser's coverage and the sRGB encoding, and is far short of the
-// distance between the text colour and the accent in either scheme.
+// In summed channel distance. It covers rounding in the rasteriser's coverage
+// and the sRGB encoding, and is far short of the distance between the text
+// colour and the accent in either scheme.
 const blendTolerance = 12
 
-// offBlend is how far c sits from the nearest colour on the line from fill
-// to the drawn colour, in summed channel distance.
+// In summed channel distance.
 func offBlend(c, fill, drawn color.NRGBA) int {
 	best := -1
 	for a := 0; a <= 255; a++ {
@@ -38,9 +31,6 @@ func offBlend(c, fill, drawn color.NRGBA) int {
 	return best
 }
 
-// checkSymbolColour fails when the box draws nothing in the text colour, or
-// draws any pixel off the line from the fill to the text colour, or any pixel
-// nearer the line from the fill to the accent than that line.
 func checkSymbolColour(t *testing.T, img *image.RGBA, box image.Rectangle, fill, text, accent color.NRGBA) {
 	t.Helper()
 	full, off, accented := 0, 0, 0
@@ -72,9 +62,6 @@ func checkSymbolColour(t *testing.T, img *image.RGBA, box image.Rectangle, fill,
 	}
 }
 
-// TestACatalogueSymbolIsDrawnInTheTextColour renders one catalogue cell, the
-// first icon of the table, through the grid the window draws, and reads its
-// symbol's square.
 func TestACatalogueSymbolIsDrawnInTheTextColour(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -94,8 +81,6 @@ func TestACatalogueSymbolIsDrawnInTheTextColour(t *testing.T) {
 	}
 }
 
-// TestAMarkIsDrawnInTheTextColour reads the square of one mark's cell
-// in the marks section.
 func TestAMarkIsDrawnInTheTextColour(t *testing.T) {
 	for _, tc := range windowSchemes {
 		t.Run(tc.name, func(t *testing.T) {

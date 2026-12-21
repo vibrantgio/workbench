@@ -1,14 +1,5 @@
 package main
 
-// The icon grid standing with nothing to show, held against the platform's
-// empty state: the line is drawn by patterns/shell in the frame the page
-// hands its content region, and it spends the platform's tertiary label
-// over the window's own plane.
-//
-// The frame is read off a render rather than recomputed from the page's
-// insets: a probe stands in for the grid, paints the whole frame it is
-// given, and the picture says where that frame was.
-
 import (
 	"image"
 	"image/color"
@@ -28,19 +19,15 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// noMatchQuery is a search no icon's name carries, which is the state the
-// grid stands empty in, and noMatchLine what the page then says.
+// No icon's name carries this query, so the grid stands empty.
 const noMatchQuery = "zzzz"
 
 var noMatchLine = NoMatchLine(noMatchQuery)
 
-// marksOnlyQuery matches four of the design system's marks and no icon of
-// the Material Design icons: their names are Go identifiers with no hyphen.
+// It matches four of the design system's marks and no Material Design icon:
+// their names are Go identifiers with no hyphen.
 const marksOnlyQuery = "chevron-"
 
-// A query that matches only marks removes the Material section with its
-// heading and its count: the page lays out no catalogue region, and every
-// row under the marks section is the window's plane.
 func TestAQueryMatchingOnlyMarksRemovesTheCatalogueSection(t *testing.T) {
 	names := FilterMarks(marksOnlyQuery)
 	if len(FilterIcons(marksOnlyQuery)) != 0 || len(names) == 0 {
@@ -72,8 +59,6 @@ func TestAQueryMatchingOnlyMarksRemovesTheCatalogueSection(t *testing.T) {
 	}
 }
 
-// A query that matches nothing draws one empty state line under the field
-// and nothing else: no section heading, no count, and no second line.
 func TestAQueryMatchingNothingDrawsOneEmptyStateLine(t *testing.T) {
 	top := int(titleBandDp) + 2*int(Padding) + int(tokens.Comfortable.SearchFieldHeight)
 	style := tokens.DefaultTypography.EmptyStateLine
@@ -98,11 +83,6 @@ func TestAQueryMatchingNothingDrawsOneEmptyStateLine(t *testing.T) {
 	}
 }
 
-// TestTheGridsEmptyStateCentresInItsFrame holds the line's placement
-// against the arrangement the window actually laid out: it centres both
-// ways in the frame the page gives the grid, at the measured size a
-// content region's empty state is set at, and in the platform's tertiary
-// label over the window's plane.
 func TestTheGridsEmptyStateCentresInItsFrame(t *testing.T) {
 	model := Model{Query: noMatchQuery}
 	for _, tc := range windowSchemes {
@@ -117,7 +97,6 @@ func TestTheGridsEmptyStateCentresInItsFrame(t *testing.T) {
 				t.Fatal("the grid is bare, want the line the empty state draws")
 			}
 
-			// What the pattern draws by itself in a frame of this size.
 			ref := gridEmptyStateProbe(t, tc.c, frame.Size())
 			refBox := gridTextBox(ref, ref.Bounds(), plane)
 			if want := refBox.Add(frame.Min); got != want {
@@ -137,7 +116,6 @@ func TestTheGridsEmptyStateCentresInItsFrame(t *testing.T) {
 					float64(c)/2, float64(want)/2)
 			}
 
-			// In the role a content region's empty state is set in.
 			style := tokens.DefaultTypography.EmptyStateLine
 			style.LineHeight = 0
 			if h, want := got.Dy(), gridLineHeight(t, tc.c, style); h != want {
@@ -145,7 +123,6 @@ func TestTheGridsEmptyStateCentresInItsFrame(t *testing.T) {
 					h, int(style.Size), want)
 			}
 
-			// And it spends the platform's tertiary label over the plane.
 			want := vgcolor.Flatten(tc.c.TertiaryLabel, plane)
 			if p := gridPlateau(renderWindow(t, tc.c, noMatchQuery, titleBandDp), plane, frame); p != want {
 				t.Errorf("the line's text plateaus at #%02x%02x%02x, want TertiaryLabel over the plane, #%02x%02x%02x",
@@ -155,10 +132,8 @@ func TestTheGridsEmptyStateCentresInItsFrame(t *testing.T) {
 	}
 }
 
-// gridFrame is the frame the page hands its content region, read off a
-// render of the window with a probe standing in for the icon grid: the
-// probe paints every pixel of the frame it is given, so the picture says
-// where that frame was.
+// A probe stands in for the icon grid: the probe paints every pixel of the
+// frame it is given, so the picture says where that frame was.
 func gridFrame(t *testing.T, c tokens.PlatformColors, model Model) image.Rectangle {
 	t.Helper()
 	tok := staticThemed(t, c)
@@ -193,8 +168,7 @@ func gridFrame(t *testing.T, c tokens.PlatformColors, model Model) image.Rectang
 	return box
 }
 
-// gridEmptyStateProbe draws the pattern alone in a frame of the given size
-// on the window's own plane, which is the fill the grid stands on.
+// The window's own plane is the fill the grid stands on.
 func gridEmptyStateProbe(t *testing.T, c tokens.PlatformColors, size image.Point) *image.RGBA {
 	t.Helper()
 	plane := c.WindowBackground
@@ -206,8 +180,6 @@ func gridEmptyStateProbe(t *testing.T, c tokens.PlatformColors, size image.Point
 	})
 }
 
-// gridLineHeight is how tall the line's painted text stands when it is
-// set at a stated style in the colour the empty state spends.
 func gridLineHeight(t *testing.T, c tokens.PlatformColors, style tokens.TextStyle) int {
 	t.Helper()
 	plane := c.WindowBackground
@@ -220,9 +192,6 @@ func gridLineHeight(t *testing.T, c tokens.PlatformColors, style tokens.TextStyl
 	return gridTextBox(img, img.Bounds(), plane).Dy()
 }
 
-// gridTextBox is the box the line's painted text occupies inside one
-// region of a render: every pixel the region's own fill does not account
-// for.
 func gridTextBox(img *image.RGBA, region image.Rectangle, fill color.NRGBA) image.Rectangle {
 	box := image.Rectangle{}
 	first := true
@@ -241,8 +210,8 @@ func gridTextBox(img *image.RGBA, region image.Rectangle, fill color.NRGBA) imag
 	return box
 }
 
-// gridPlateau is the painted colour furthest from the fill inside a
-// region, which is the colour of the pixels the text covers wholly.
+// The colour furthest from the fill is the colour of the pixels the text
+// covers wholly.
 func gridPlateau(img *image.RGBA, fill color.NRGBA, region image.Rectangle) color.NRGBA {
 	var found color.NRGBA
 	far := -1
@@ -258,7 +227,6 @@ func gridPlateau(img *image.RGBA, fill color.NRGBA, region image.Rectangle) colo
 	return found
 }
 
-// abs is the distance of n from nought.
 func abs(n int) int {
 	if n < 0 {
 		return -n
