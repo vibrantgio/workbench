@@ -1,39 +1,23 @@
 package main
 
-// The proxy: the RP2040 is the SK150's only Modbus master, and the host on
-// USB talks to the RP2040 as if it were the SK150. Every host frame is
-// forwarded unchanged and the device's reply is relayed unchanged, so the
-// desktop app sees exactly the device it already knows; a device that stays
-// silent leaves the host to time out, as it would on the FTDI cable.
-//
-// The one thing the proxy interprets is a write to the baud register: the
-// SK150 adopts a new baud only at its next power cycle, so the link
-// remembers what it was told, and once the device stops answering it
-// re-probes, trying that speed first.
-//
-// Everything in this file is hardware-free (the port interface is all it
-// needs) so the logic runs under the plain Go test tool; main.go binds it
-// to the RP2040's UART, USB and LED.
-
 import (
 	"errors"
 	"sync"
 	"time"
 )
 
-// port is the byte-level serial surface TinyGo's UART and USB CDC share.
+// TinyGo's UART and USB CDC share this byte-level serial interface.
 type port interface {
 	Buffered() int
 	ReadByte() (byte, error)
 	Write(p []byte) (int, error)
 }
 
-// baudRates is the SK-family encoding of the baud register: 0 is 9600
-// (confirmed on the SK150), 6 is 115200 (the XY6020L documentation) and
-// the unit's own menu offers options 0..8. The rows in between and above are the
-// classic nine-entry serial list those two fixed points sit in; the probe
-// tries every entry anyway, so a wrong row costs a little probe time, not
-// the link.
+// The index is the SK-family value of the baud register: 0 is 9600
+// (confirmed on the SK150), 6 is 115200 (the XY6020L documentation) and the
+// unit's own menu offers options 0..8. The other rows are the classic
+// nine-entry serial list those two fixed points sit in. The probe tries
+// every entry, so a wrong row costs a little probe time, not the link.
 var baudRates = [...]uint32{9600, 14400, 19200, 38400, 56000, 57600, 115200, 128000, 256000}
 
 const (
@@ -53,9 +37,8 @@ var (
 
 var errTimeout = errors.New("no reply")
 
-// link is the SK150 side of the proxy: the sole owner of the UART. The
-// mutex serialises the host's requests against whatever else the firmware
-// grows to run on the bus.
+// The mutex serialises the host's requests against whatever else the
+// firmware grows to run on the bus.
 type link struct {
 	mu      sync.Mutex
 	port    port
@@ -80,7 +63,6 @@ func (l *link) use(baud uint32) {
 	l.setBaud(baud)
 }
 
-// Transact forwards one host request to the device and returns its reply.
 // A broadcast returns nil, nil. errTimeout means the device stayed silent.
 func (l *link) Transact(req []byte) ([]byte, error) {
 	l.mu.Lock()
@@ -105,9 +87,7 @@ func (l *link) Transact(req []byte) ([]byte, error) {
 	return resp, err
 }
 
-// exchange writes req and collects the reply: as many bytes as the request
-// implies, or, for a function whose reply length is unknown, until the line
-// falls silent. Callers hold l.mu.
+// Callers hold l.mu.
 func (l *link) exchange(req []byte, wait time.Duration) ([]byte, error) {
 	if l.busy != nil {
 		l.busy(true)
@@ -118,7 +98,7 @@ func (l *link) exchange(req []byte, wait time.Duration) ([]byte, error) {
 		return nil, err
 	}
 	if responseLen(req, nil) == 0 {
-		return nil, nil // broadcast: nothing to wait for
+		return nil, nil
 	}
 	var buf [maxFrame]byte
 	n := 0
@@ -153,17 +133,15 @@ func (l *link) exchange(req []byte, wait time.Duration) ([]byte, error) {
 	return out, nil
 }
 
-// drain discards stale bytes waiting on the UART before a new request.
 func (l *link) drain() {
 	for l.port.Buffered() > 0 {
 		l.port.ReadByte()
 	}
 }
 
-// Probe finds the speed the device listens at, trying the speed it was
-// told to adopt first, then the current one, then the whole table. It
-// returns whether the device answered. Each candidate gets two tries: the
-// first frame after a speed change can be spoiled by a half-received byte.
+// It returns whether the device answered. Each candidate gets two tries:
+// the first frame after a speed change can be spoiled by a half-received
+// byte.
 func (l *link) Probe() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -196,8 +174,6 @@ func (l *link) probe() bool {
 	return false
 }
 
-// proxy is the host side: it frames the bytes arriving over USB, runs each
-// request through the link, and relays the reply.
 type proxy struct {
 	host port
 	link *link
@@ -207,13 +183,13 @@ type proxy struct {
 
 func newProxy(host port, l *link) *proxy { return &proxy{host: host, link: l} }
 
-// hostGap is the silence after which a partial host frame of unknown
-// length is taken as complete (USB delivers a frame in one packet, so any
-// real gap is far shorter than this).
+// After this silence a partial host frame of unknown length is taken as
+// complete. USB delivers a frame in one packet, so any real gap is far
+// shorter than this.
 const hostGap = 100 * time.Millisecond
 
-// step handles the bytes waiting from the host and reports whether it did
-// anything; the main loop sleeps briefly when it did not.
+// It reports whether it did anything; the main loop sleeps briefly when it
+// did not.
 func (p *proxy) step() bool {
 	if p.host.Buffered() == 0 {
 		if p.f.pending() && time.Since(p.last) > hostGap {
@@ -237,6 +213,8 @@ func (p *proxy) step() bool {
 	return true
 }
 
+// A device that stays silent leaves the host to time out, as it would on
+// the FTDI cable.
 func (p *proxy) handle(req []byte) {
 	resp, err := p.link.Transact(req)
 	if err != nil {
@@ -248,8 +226,8 @@ func (p *proxy) handle(req []byte) {
 	}
 }
 
-// logTo receives diagnostics; nil discards them. It must never be the USB
-// port, which carries Modbus.
+// A nil logTo discards diagnostics. It must never be the USB port, which
+// carries Modbus.
 var logTo port
 
 func logs(parts ...string) {
@@ -262,7 +240,7 @@ func logs(parts ...string) {
 	logTo.Write([]byte("\r\n"))
 }
 
-// utoa is a strconv-free integer formatter; fmt would bloat the firmware.
+// It uses no strconv; fmt would bloat the firmware.
 func utoa(v uint32) string {
 	if v == 0 {
 		return "0"

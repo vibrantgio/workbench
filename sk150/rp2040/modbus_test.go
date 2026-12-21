@@ -109,13 +109,11 @@ func TestFramer(t *testing.T) {
 		t.Fatalf("clean frame: %v", got)
 	}
 
-	// Leading garbage is slid out; the frame after it is still found.
 	noisy := append([]byte{0x00, 0xFF, 0x01}, docRequest...)
 	if got := feed(&f, noisy); len(got) != 1 || !bytes.Equal(got[0], docRequest) {
 		t.Fatalf("frame after garbage: %v", got)
 	}
 
-	// Two back-to-back frames of different shapes.
 	multi := writeMultiReq(0x50, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14)
 	stream := append(append([]byte(nil), multi...), docRequest...)
 	got := feed(&f, stream)
@@ -123,7 +121,6 @@ func TestFramer(t *testing.T) {
 		t.Fatalf("two frames: %v", got)
 	}
 
-	// An unknown function is left buffered and comes out on flush.
 	odd := []byte{1, 0x11}
 	c := crc16(odd)
 	odd = append(odd, byte(c), byte(c>>8))
@@ -137,8 +134,6 @@ func TestFramer(t *testing.T) {
 		t.Fatal("flush must clear the buffer")
 	}
 
-	// Leftovers ahead of an unknown-function frame are skipped at the gap
-	// too, and pure leftovers yield nothing.
 	feed(&f, append([]byte{0x03, 0x06}, odd...))
 	if got := f.flush(); !bytes.Equal(got, odd) {
 		t.Fatalf("flush past leftovers = % X", got)

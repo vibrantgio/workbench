@@ -16,7 +16,7 @@ func init() {
 	pollSleep = 100 * time.Microsecond
 }
 
-// fakeDevice is an SK150 on the far side of a UART: it answers a request
+// It stands in for an SK150 on the far side of a UART: it answers a request
 // only when the link runs at its speed, with whatever reply says.
 type fakeDevice struct {
 	in, out  []byte
@@ -48,8 +48,6 @@ func (d *fakeDevice) Write(p []byte) (int, error) {
 
 func (d *fakeDevice) setBaud(b uint32) { d.linkBaud = b }
 
-// echoDevice answers every read with zeros and every write with an echo,
-// like a well-behaved slave.
 func echoDevice(baud uint32) *fakeDevice {
 	d := &fakeDevice{baud: baud}
 	d.reply = func(req []byte) []byte {
@@ -86,7 +84,6 @@ func TestTransactRelaysReplies(t *testing.T) {
 		t.Fatalf("device saw % X", d.requests[0])
 	}
 
-	// An exception is relayed as the five bytes it is.
 	odd := []byte{1, 0x11}
 	c := crc16(odd)
 	odd = append(odd, byte(c), byte(c>>8))
@@ -95,7 +92,6 @@ func TestTransactRelaysReplies(t *testing.T) {
 		t.Fatalf("exception relay: % X %v", resp, err)
 	}
 
-	// A broadcast is forwarded and gets no reply.
 	bcast := append([]byte(nil), writeReq(0x12, 1)...)
 	bcast[0] = 0
 	c = crc16(bcast[:6])
@@ -143,7 +139,6 @@ func TestBaudWriteIsRememberedAndTriedFirst(t *testing.T) {
 	if l.pending != 115200 {
 		t.Fatalf("pending = %d, want 115200", l.pending)
 	}
-	// The write also reaches the device untouched.
 	if !bytes.Equal(d.requests[0], writeReq(regBaud, 6)) {
 		t.Fatalf("device saw % X", d.requests[0])
 	}
@@ -164,8 +159,6 @@ func TestBaudWriteIsRememberedAndTriedFirst(t *testing.T) {
 		t.Fatalf("%d requests on the wire, want %d", len(d.requests), missesBeforeProbe+1)
 	}
 
-	// A multi-register write that covers the register counts too, with an
-	// out-of-table value ignored.
 	if _, err := l.Transact(writeMultiReq(regSlaveAddr, 1, 3)); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +219,6 @@ func TestProxyStep(t *testing.T) {
 		t.Fatalf("host got % X", host.out)
 	}
 
-	// A frame of unknown length is completed by the gap timeout.
 	host.out = nil
 	odd := []byte{1, 0x11}
 	c := crc16(odd)
