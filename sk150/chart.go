@@ -1,12 +1,8 @@
 package main
 
-// The monitor's history strip: output voltage and output current over time, as two
-// stacked panes sharing the time axis — deliberately NOT one dual-axis
-// chart (two y-scales on one plot is the classic chart defect; two measures
-// of different scale get two panes). One series per pane, so the pane
-// title carries identity and no legend is needed; the series colour is the
-// same theme-derived colour the monitor readout is drawn in, axis text stays in
-// text tokens, and the grid is a recessive hairline.
+// Voltage and current get two stacked panes and not one dual-axis chart: two
+// y-scales on one plot is the classic chart defect. With one series per pane,
+// the pane title carries identity and no legend is needed.
 
 import (
 	"fmt"
@@ -26,20 +22,14 @@ import (
 	"github.com/vibrantgio/theme/typeset"
 )
 
-// hoverState is the crosshair's cross-frame state. It lives at subscription
-// scope in ContentLayer and is read and written only during layout (the one
-// frame goroutine), llms.txt rule 2. It doubles as the pointer event tag,
-// shared by both panes so the crosshair tracks in sync.
+// The hover state lives at subscription scope in ContentLayer and is read and
+// written only during layout, on the one frame goroutine. Both panes share it
+// as the pointer event tag, so the crosshair tracks in sync.
 type hoverState struct {
 	active bool
 	frac   float64 // cursor position as a fraction of the plot width
 }
 
-// chartPanes is the monitor's history strip under the readout block:
-// the two stacked panes sharing the height they are given. Until there is a
-// history to draw, the region's content is still arriving: it draws the
-// indeterminate indicator above the phrase, centred as one group in the
-// height and width the panes would occupy.
 func chartPanes(t themed, m Model, hov *hoverState) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		if len(m.History) < 2 {
@@ -60,9 +50,6 @@ func chartPanes(t themed, m Model, hov *hoverState) layout.Widget {
 	}
 }
 
-// chartPane draws one series over the shared time window: the platform's
-// box fill, three recessive gridlines, the 2 dp series stroke, min/max
-// labels at the secondary strength, and the synced hover crosshair.
 func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 	foreground color.NRGBA, valFmt string, minSpan float64, hov *hoverState) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
@@ -74,8 +61,8 @@ func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 			return layout.Dimensions{Size: size}
 		}
 
-		// This frame's pointer events, before drawing, so the crosshair
-		// tracks without a frame of lag.
+		// The pointer events are read before drawing, so the crosshair tracks without a
+		// frame of lag.
 		for {
 			e, ok := gtx.Event(pointer.Filter{
 				Target: hov,
@@ -97,27 +84,21 @@ func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 			}
 		}
 
-		// The pane's fill. The platform's box carries no hairline and no
-		// shadow: its edge is where the plane gives way to the fill.
 		rr := clip.UniformRRect(image.Rectangle{Max: size}, gtx.Dp(6))
 		paint.FillShape(gtx.Ops, p.ChartPane, rr.Op(gtx.Ops))
 
-		// The pointer area for the crosshair.
 		area := clip.Rect(image.Rectangle{Max: size}).Push(gtx.Ops)
 		event.Op(gtx.Ops, hov)
 		area.Pop()
 
-		// Recessive grid: three horizontal hairlines.
 		for i := 1; i < 4; i++ {
 			y := plot.Min.Y + i*plot.Dy()/4
 			paint.FillShape(gtx.Ops, p.Grid,
 				clip.Rect(image.Rect(plot.Min.X, y, plot.Max.X, y+1)).Op())
 		}
 
-		// Scales. X is time from the oldest to the newest sample; Y is the
-		// padded data range, floored at zero (both measures are physical
-		// non-negatives) and held open to minSpan so a flat line sits
-		// mid-pane instead of hugging an edge.
+		// Y is floored at zero, because both measures are physical non-negatives. Y is
+		// held open to minSpan so a flat line sits mid-pane instead of hugging an edge.
 		lo, hi := rangeOf(samples, sel, minSpan)
 		t0 := samples[0].At
 		span := samples[len(samples)-1].At.Sub(t0)
@@ -131,7 +112,6 @@ func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 			return float32(plot.Max.Y) - float32((v-lo)/(hi-lo))*float32(plot.Dy())
 		}
 
-		// The series, strided down to at most one point per pixel column.
 		step := 1
 		if n := len(samples); n > plot.Dx() {
 			step = (n + plot.Dx() - 1) / plot.Dx()
@@ -154,7 +134,6 @@ func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 		paint.FillShape(gtx.Ops, foreground,
 			clip.Stroke{Path: path.End(), Width: float32(gtx.Dp(2))}.Op())
 
-		// Scale labels in text tokens, tucked inside the plot corners.
 		inset := gtx.Dp(4)
 		label := func(txt string, ax, ay float64, r image.Rectangle) {
 			sz := textdraw.MeasureText(gtx, typ.Shaper, typ.Small, txt)
@@ -169,8 +148,6 @@ func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 		label("-"+fmtAge(span), 0.35, 1, in)
 		label("now", 1, 1, in)
 
-		// The crosshair: a hairline at the cursor with the nearest
-		// sample's value and age in the top-right corner.
 		if hov.active {
 			cx := plot.Min.X + int(hov.frac*float64(plot.Dx()))
 			paint.FillShape(gtx.Ops, p.SecondaryLabel,
@@ -184,8 +161,6 @@ func chartPane(t themed, samples []Sample, sel func(Sample) float64,
 	}
 }
 
-// rangeOf returns the padded [lo, hi] display range of one series: 10%
-// headroom, at least minSpan wide, floored at zero.
 func rangeOf(samples []Sample, sel func(Sample) float64, minSpan float64) (lo, hi float64) {
 	lo, hi = sel(samples[0]), sel(samples[0])
 	for _, s := range samples[1:] {
@@ -209,8 +184,7 @@ func rangeOf(samples []Sample, sel func(Sample) float64, minSpan float64) (lo, h
 	return lo, hi
 }
 
-// nearestSample returns the sample closest in time to at; samples are
-// oldest-first.
+// The samples are oldest-first.
 func nearestSample(samples []Sample, at time.Time) Sample {
 	best := samples[0]
 	bestD := absDur(best.At.Sub(at))
@@ -229,8 +203,6 @@ func absDur(d time.Duration) time.Duration {
 	return d
 }
 
-// fmtAge renders a duration the way an instrument pane would: 42s, 3m07s,
-// 1h04m.
 func fmtAge(d time.Duration) string {
 	d = d.Round(time.Second)
 	switch {

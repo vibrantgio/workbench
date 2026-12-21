@@ -1,11 +1,5 @@
 package main
 
-// The Presets and Device tabs while their content is arriving: the
-// platform's indeterminate indicator stands above the application's own
-// sentence, the two centred as one group in the frame the list would occupy,
-// and no row of the list is drawn; once the content has arrived both are
-// removed.
-
 import (
 	"image"
 	"testing"
@@ -16,10 +10,8 @@ import (
 	vgcolor "github.com/vibrantgio/theme/color"
 )
 
-// arrivingTabs are the two list tabs, each with the model field that says
-// its content has arrived, its sentence, and the room under its list: the
-// Device tab's footer row keeps the tab's 4 dp and the page's bottom
-// Padding under the list, the Presets list runs to the window's bottom edge.
+// The Device tab's footer row keeps the tab's 4 dp and the page's bottom
+// Padding under the list; the Presets list runs to the window's bottom edge.
 type arrivingTab struct {
 	screen   string
 	arrive   func(m *Model)
@@ -33,9 +25,7 @@ var arrivingTabs = []arrivingTab{
 	{"device", func(m *Model) { m.HaveD = true }, deviceArriving, "Reading the device settings…", 4 + int(Padding)},
 }
 
-// listFrame is the frame the tab's list occupies, read off the arrangement:
-// from the row under the tab strip's trim to the list's foot, across the
-// page's column, which runs to the window's edges at either setting: a list
+// The page's column runs to the window's edges at either bar setting: a list
 // with no rows draws no bar, so it takes no lane.
 func listFrame(t *testing.T, img *image.RGBA, tc int, under int) image.Rectangle {
 	t.Helper()
@@ -50,26 +40,14 @@ func renderTab(t *testing.T, tc int, m Model, bars desktop.ScrollBarSetting) *im
 	return golden.Capture(t, windowSize, w)
 }
 
-// TestThePresetsTabDrawsTheIndicatorAboveTheArrivingSentence holds the Presets tab while
-// the memory slots are arriving; see [checkArrivingSentence].
 func TestThePresetsTabDrawsTheIndicatorAboveTheArrivingSentence(t *testing.T) {
 	checkArrivingSentence(t, arrivingTabs[0])
 }
 
-// TestTheDeviceTabDrawsTheIndicatorAboveTheArrivingSentence holds the Device tab while the
-// device settings are arriving; see [checkArrivingSentence].
 func TestTheDeviceTabDrawsTheIndicatorAboveTheArrivingSentence(t *testing.T) {
 	checkArrivingSentence(t, arrivingTabs[1])
 }
 
-// checkArrivingSentence holds one tab while its content is arriving, in
-// both schemes and at both bar settings: the frame the list would occupy
-// holds two runs of painted rows and no row of the list. The first run is
-// the indicator, 16 px tall and centred across the frame. The second is the
-// sentence's line, its glyphs beginning under the indicator at the DERIVED
-// gap, painted in the label colour over the page's fill. The two centre down
-// the frame as one group. After the content arrives both are removed: the
-// tab's first painted run begins at the list's top, where the rows begin.
 func checkArrivingSentence(t *testing.T, tab arrivingTab) {
 	for i, sc := range schemes {
 		{
@@ -150,12 +128,6 @@ func checkArrivingSentence(t *testing.T, tab arrivingTab) {
 	}
 }
 
-// TestTheMonitorTabDrawsTheIndicatorAboveCollectingSamples holds the Monitor
-// tab's history strip while the samples are arriving, in both schemes: the
-// last two runs of painted rows in the tab are the indicator, 16 px square
-// and centred across the window, and the phrase under it at the DERIVED gap.
-// Once the history arrives neither is drawn: no run is the 16 px indicator
-// standing over a run of text.
 func TestTheMonitorTabDrawsTheIndicatorAboveCollectingSamples(t *testing.T) {
 	for i, sc := range schemes {
 		t.Run(sc.name, func(t *testing.T) {

@@ -15,14 +15,6 @@ import (
 	"github.com/vibrantgio/mvu/desktop"
 )
 
-// TestPresetsColumnHeadsStayAboveTheRows draws the Presets tab at Always in a
-// frame shorter than its slots, at rest and after a scroll partway, in both
-// schemes.
-//
-// The heading, its line and the column heads are drawn above the region that
-// scrolls: after the scroll the column heads are drawn at the same place, the
-// slots under them have moved, and the bar's lane starts under the heads, so
-// the thumb is never drawn beside them.
 func TestPresetsColumnHeadsStayAboveTheRows(t *testing.T) {
 	size := image.Pt(int(winW), 300)
 	// The page's column runs to the window's trailing edge; the tab strip

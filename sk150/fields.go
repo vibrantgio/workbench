@@ -1,11 +1,5 @@
 package main
 
-// The numeric settings the UI writes, as data: each Field is either a slot
-// in a memory group (the Limits tab writes it in M0, the preset editor in
-// Mn) or a device-wide register. Row captions, placeholders, ranges,
-// scaling and display formats all come from this table, so a new setting
-// is one line here plus one row in the view.
-
 import (
 	"fmt"
 	"math"
@@ -34,8 +28,8 @@ const (
 )
 
 type fieldSpec struct {
-	Key      string  // field slot key
-	Label    string  // row caption
+	Key      string
+	Label    string
 	Short    string  // the device's own name, for compact grids
 	Unit     string  // field placeholder
 	Lo, Hi   float64 // accepted range in user units
@@ -65,22 +59,18 @@ var fieldSpecs = [fieldCount]fieldSpec{
 	FSleep:     {"sleep", "Screen sleep", "SLP", "minutes", 0, 999, 1, "%.0f min", -1, regSleep, false},
 }
 
-// presetFields lists the group fields in editor order.
+// The order is the editor's.
 var presetFields = []Field{FVSet, FISet, FLVP, FOVP, FOCP, FOPP, FOTP, FOHPH, FOHPM, FOAH, FOWH}
 
-// limitFields is the Limits tab's order: protections first, then the
-// output budget limits.
 var limitFields = []Field{FLVP, FOVP, FOCP, FOPP, FOTP, FOHPH, FOHPM, FOAH, FOWH}
 
-// deviceFields is the Device tab's numeric rows.
 var deviceFields = []Field{FMPPTPct, FBatCutoff, FCPWatts, FBacklight, FSleep}
 
 func (f Field) spec() fieldSpec { return fieldSpecs[f] }
 
-// Now formats the field's current value for the "now …" column.
 func (f Field) Now(v float64) string { return "now " + fmt.Sprintf(f.spec().Format, v) }
 
-// Value reads a group field in user units.
+// The result is in user units.
 func (p Preset) Value(f Field) float64 {
 	switch f {
 	case FVSet:
@@ -109,7 +99,7 @@ func (p Preset) Value(f Field) float64 {
 	return 0
 }
 
-// With returns the group with one field replaced (user units).
+// v is in user units.
 func (p Preset) With(f Field, v float64) Preset {
 	switch f {
 	case FVSet:
@@ -138,7 +128,7 @@ func (p Preset) With(f Field, v float64) Preset {
 	return p
 }
 
-// Value reads a device field in user units.
+// The result is in user units.
 func (d DeviceSettings) Value(f Field) float64 {
 	switch f {
 	case FMPPTPct:
@@ -155,7 +145,6 @@ func (d DeviceSettings) Value(f Field) float64 {
 	return 0
 }
 
-// Switch identifies one boolean setting the toggle switches drive.
 type Switch int
 
 const (
@@ -185,7 +174,6 @@ var switchSpecs = [switchCount]switchSpec{
 	SwPresetPowerOn: {"sw.pini", "Output on at power-up", "POn"},
 }
 
-// state reads the switch's current value off the model.
 func (s Switch) state(m Model) bool {
 	switch s {
 	case SwMPPT:

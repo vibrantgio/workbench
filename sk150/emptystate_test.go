@@ -1,9 +1,7 @@
 package main
 
-// The Monitor tab before the first reading: one empty state in the tab's
-// content frame — the line and the demo button under it, centred as one
-// group — read off a render of the whole window, because the frame the group
-// centres in is the arrangement's.
+// The empty state is read off a render of the whole window, because the frame
+// the group centres in is the arrangement's.
 
 import (
 	"image"
@@ -27,15 +25,11 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// unconnectedModel is the window as it opens with no device reachable: on
-// the Monitor tab, no reading, the demo not running, the connection status
-// the failed connect left.
 func unconnectedModel() Model {
 	return Model{Screen: "monitor", Status: "no serial adapter found", EditPreset: noEdit}
 }
 
-// renderUnconnected draws the whole window with no device reachable. Two
-// frames are drawn and the second kept, for the reason renderWindow does.
+// Two frames are drawn and the second kept, for the reason renderWindow does.
 func renderUnconnected(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	t.Helper()
 	w := windowFrame(t, c, unconnectedModel())
@@ -43,17 +37,11 @@ func renderUnconnected(t *testing.T, c tokens.PlatformColors) *image.RGBA {
 	return golden.Capture(t, windowSize, w)
 }
 
-// monitorFrame is the Monitor tab's content frame, read off the
-// arrangement: it begins on the row under the tab strip's trim, which is
-// the hairline inside the strip's foot, spans the strip's width, and ends
-// at the page's own padding at the window's foot, where the tabs end when
-// no notice stands under them.
 func monitorFrame(t *testing.T, img *image.RGBA, c tokens.PlatformColors) image.Rectangle {
 	t.Helper()
 	return monitorFrameIn(t, img, c, windowSize)
 }
 
-// monitorFrameIn is [monitorFrame] in a window of the given size.
 func monitorFrameIn(t *testing.T, img *image.RGBA, c tokens.PlatformColors, windowSize image.Point) image.Rectangle {
 	t.Helper()
 	fill := pageFill(c)
@@ -81,12 +69,10 @@ func monitorFrameIn(t *testing.T, img *image.RGBA, c tokens.PlatformColors, wind
 	return image.Rect(left, row+1, right, windowSize.Y-int(Padding))
 }
 
-// sameColour answers whether two painted colours are the same, alpha aside.
 func sameColour(a, b color.NRGBA) bool { return a.R == b.R && a.G == b.G && a.B == b.B }
 
-// paintedRuns are the runs of rows inside the frame that hold any pixel not of
-// the fill, top to bottom: the line and the button, in that order, because
-// the gap between the group's parts is bare rows.
+// The runs are the line and the button, in that order, because the gap between
+// the group's parts is bare rows.
 func paintedRuns(img *image.RGBA, frame image.Rectangle, fill color.NRGBA) []image.Rectangle {
 	var runs []image.Rectangle
 	open := false
@@ -115,14 +101,9 @@ func paintedRuns(img *image.RGBA, frame image.Rectangle, fill color.NRGBA) []ima
 	return runs
 }
 
-// TestMonitorEmptyStateCentresInTheTabsFrame holds the group's placement:
-// the line and the button stand as two parts, and the block they make
-// centres across and down in the tab's content frame.
-//
-// The block's top is the line's glyphs and not its line box, so the block
-// read off the pixels stands a few pixels lower than the group the pattern
-// centres; the old placement, anchored at the tab's top, stood hundreds of
-// pixels higher.
+// The block's top is the line's glyphs and not its line box, so the block read
+// off the pixels stands a few pixels lower than the group that the pattern
+// centres.
 func TestMonitorEmptyStateCentresInTheTabsFrame(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -148,10 +129,7 @@ func TestMonitorEmptyStateCentresInTheTabsFrame(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateLineSpendsTertiaryLabel pins the colour the line's
-// glyphs plateau at: the platform's tertiary label flattened over the tab's
-// fill, which is the fill the strip stands on. A fully covered pixel is
-// painted the flattened colour exactly.
+// A fully covered pixel is painted the flattened colour exactly.
 func TestMonitorEmptyStateLineSpendsTertiaryLabel(t *testing.T) {
 	for _, tc := range schemes {
 		t.Run(tc.name, func(t *testing.T) {
@@ -181,9 +159,6 @@ func TestMonitorEmptyStateLineSpendsTertiaryLabel(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateDemoButtonPostsEnterDemo drives the live demo button
-// the window lays out through a real input.Router, at the site read off the
-// render, and reads back what the window's post was handed.
 func TestMonitorEmptyStateDemoButtonPostsEnterDemo(t *testing.T) {
 	c := tokens.PlatformLight
 	img := renderUnconnected(t, c)
@@ -231,9 +206,6 @@ func TestMonitorEmptyStateDemoButtonPostsEnterDemo(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateWaitsWithoutActions holds the second state: once a
-// device or the demo answers and no reading has come, the tab stands its
-// own line alone, with no description and no button.
 func TestMonitorEmptyStateWaitsWithoutActions(t *testing.T) {
 	for _, m := range []Model{
 		{Screen: "monitor", Online: true, Status: "connected", EditPreset: noEdit},
@@ -247,9 +219,6 @@ func TestMonitorEmptyStateWaitsWithoutActions(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateHasNoDescription holds the empty state while no
-// device is connected: the line and the demo button, and no description,
-// because the header's status line already shows the connection status.
 func TestMonitorEmptyStateHasNoDescription(t *testing.T) {
 	m := unconnectedModel()
 	p := monitorEmptyState(m, slotSet{})
@@ -259,10 +228,6 @@ func TestMonitorEmptyStateHasNoDescription(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateDemoButtonTooltip holds the demo button's tooltip:
-// its text is the sentence, and a pointer resting on the button through a
-// real input.Router shows the tooltip's surface under the button once the
-// tooltip's delay has passed, and not before.
 func TestMonitorEmptyStateDemoButtonTooltip(t *testing.T) {
 	if demoTooltip != "Shows demo readings until you quit" {
 		t.Errorf("the demo button's tooltip text is %q, want %q", demoTooltip, "Shows demo readings until you quit")
@@ -297,9 +262,6 @@ func TestMonitorEmptyStateDemoButtonTooltip(t *testing.T) {
 		w(ctx(&ops))
 		r.Frame(&ops)
 	}
-	// below is the band under the button the surface takes: the rows
-	// between the button's foot and the foot of the tab's frame, across the
-	// button's width.
 	below := image.Rect(button.Min.X, button.Max.Y+1, button.Max.X, button.Max.Y+40)
 	painted := func() bool {
 		shot := golden.Capture(t, windowSize, func(gtx layout.Context) layout.Dimensions {
@@ -335,13 +297,10 @@ func TestMonitorEmptyStateDemoButtonTooltip(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateDemoTooltipIsDrawnWholeInANarrowWindow narrows the
-// window until the demo button extends to its trailing padding and rests the
-// pointer on the button. The tooltip's surface with its text whole is wider
-// than the window; it is drawn whole inside the window, because the
-// window's content area is set as the available room at the root and moved
-// by every layer down to the empty state. The window cuts the edge and the
-// shadow at its sides, so only the surface can paint past the window.
+// The tooltip is drawn whole inside the window, because the window's content
+// area is set as the available room at the root and moved by every layer down
+// to the empty state. The window cuts the edge and the shadow at its sides, so
+// only the surface can paint past the window.
 func TestMonitorEmptyStateDemoTooltipIsDrawnWholeInANarrowWindow(t *testing.T) {
 	size := image.Pt(180, windowSize.Y)
 	tip := demoTooltipDrawn(t, size)
@@ -355,13 +314,10 @@ func TestMonitorEmptyStateDemoTooltipIsDrawnWholeInANarrowWindow(t *testing.T) {
 	}
 }
 
-// TestMonitorEmptyStateDemoTooltipIsDrawnWholeUnderTheStrip lays the window
-// out under a 32 dp title-bar strip, at a height where the tooltip has no
-// room under the demo button. The window sets the available room above the
-// cap and makes no correction for the strip. The tooltip is drawn whole
-// inside the window, because the cap moves the room by the inset it pushes.
-// The shadow under the surface runs into the button's rows, which the scan
-// leaves out, so the text's rows are the measure of a whole tooltip.
+// The tooltip is drawn whole inside the window, because the cap moves the
+// available room by the inset it pushes. The shadow under the surface runs into
+// the button's rows, which the scan leaves out, so the text's rows are the
+// measure of a whole tooltip.
 func TestMonitorEmptyStateDemoTooltipIsDrawnWholeUnderTheStrip(t *testing.T) {
 	tall := demoTooltipDrawn(t, image.Pt(180, windowSize.Y))
 
@@ -386,36 +342,26 @@ func TestMonitorEmptyStateDemoTooltipIsDrawnWholeUnderTheStrip(t *testing.T) {
 	}
 }
 
-// tipBandMargin is the width of the marked band drawn around the window in
-// the tooltip captures: a tooltip surface placed past the window's edge
-// paints into it.
+// A tooltip surface placed past the window's edge paints into the band.
 const tipBandMargin = 64
 
-// tipBandMarker is the band's colour, one the window and the tooltip never
-// paint.
+// The window and the tooltip never paint this colour.
 var tipBandMarker = color.NRGBA{R: 0xff, G: 0x00, B: 0xff, A: 0xff}
 
-// tooltipDrawn is what the demo button's tooltip changed in the window, in
-// window coordinates, outside the button's rows.
+// The rectangles are in window coordinates and leave out the button's rows.
 type tooltipDrawn struct {
-	// button is the demo button's box.
 	button image.Rectangle
-	// drawn is every pixel inside the window that changed: the surface, its
-	// edge and its shadow.
-	drawn image.Rectangle
-	// text is every pixel that turned from light to dark: the tooltip's
-	// text. The edge and the shadow darken a light pixel by less than a
-	// third, so they never turn it dark.
+	drawn  image.Rectangle
+	// The edge and the shadow darken a light pixel by less than a third, so they
+	// never turn it dark.
 	text image.Rectangle
-	// past is every pixel in the band that changed. The tooltip cuts its
-	// edge and its shadow to the window, so only its surface paints there.
+	// The tooltip cuts its edge and its shadow to the window, so only its surface
+	// paints in the band.
 	past image.Rectangle
 }
 
-// demoTooltipDrawn lays the unconnected window out at size, rests the
-// pointer on the demo button until the tooltip's delay runs out, and
-// returns what the tooltip changed. The window is captured inside a marked
-// band, so a surface that runs past the window's edge is read in the band.
+// The window is captured inside a marked band, so a surface that runs past the
+// window's edge is read in the band.
 func demoTooltipDrawn(t *testing.T, size image.Point) tooltipDrawn {
 	t.Helper()
 	c := tokens.PlatformLight

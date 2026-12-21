@@ -17,11 +17,6 @@ import (
 	"github.com/vibrantgio/theme/tokens"
 )
 
-// TestAHoveredHintCellShowsTheLibrarysTooltipBelowIt moves the pointer onto
-// the label of the Device tab's first settings cell through a real
-// input.Router and keeps it there. Once the tooltip's delay has passed the
-// library tooltip is drawn below the cell, inside the window; once the
-// pointer has left the cell no tooltip is drawn.
 func TestAHoveredHintCellShowsTheLibrarysTooltipBelowIt(t *testing.T) {
 	c := tokens.PlatformLight
 	fill := pageFill(c)
@@ -32,8 +27,6 @@ func TestAHoveredHintCellShowsTheLibrarysTooltipBelowIt(t *testing.T) {
 	golden.Capture(t, windowSize, w)
 	img := golden.Capture(t, windowSize, w)
 
-	// The grid's first column of labels: the heading, then the first cell's
-	// label.
 	frame := monitorFrame(t, img, c)
 	left := int(Padding) + 4
 	labels := paintedRuns(img, image.Rect(left, frame.Min.Y, left+int(compactLabelWidth), frame.Max.Y), fill)
@@ -102,8 +95,6 @@ func TestAHoveredHintCellShowsTheLibrarysTooltipBelowIt(t *testing.T) {
 		t.Errorf("the tooltip spans %v, outside the window %v", surface, windowSize)
 	}
 
-	// The pointer moves to the window's trailing margin, beside the grid:
-	// the cell is not hovered and its tooltip is not drawn.
 	r.Queue(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse,
 		Position: f32.Pt(float32(windowSize.X)-30, float32(label.Min.Y+label.Max.Y)/2)})
 	frameOnce()
@@ -114,7 +105,6 @@ func TestAHoveredHintCellShowsTheLibrarysTooltipBelowIt(t *testing.T) {
 	}
 }
 
-// differing is the bounding box of the pixels where a and b differ.
 func differing(a, b *image.RGBA) image.Rectangle {
 	var box image.Rectangle
 	for y := a.Rect.Min.Y; y < a.Rect.Max.Y; y++ {

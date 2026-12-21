@@ -1,14 +1,12 @@
 package main
 
-// The Modbus RTU client for the XY-SK150 buck-boost converter, and the
-// register map this app reads and writes. The SK150 is the display-limited
-// sibling of the XY6020L; the map below is the XY-SK family layout confirmed
-// against the live device (fw 136): voltages carry 2 decimals, currents 3
-// (the XY6020L's carry 2 — do not copy its scaling), power 1.
+// The register map is the XY-SK family layout, confirmed against the live device
+// (fw 136). Currents carry 3 decimals; the XY6020L's carry 2, so do not copy
+// its scaling.
 //
-// Labels on the device connector are from the master's perspective and the
-// unit is configured for 9600 baud (register 0x19 = 0; a change applies only
-// after a power cycle).
+// The labels on the device connector are from the master's perspective. The
+// unit is configured for 9600 baud (register 0x19 = 0); a change applies only
+// after a power cycle.
 
 import (
 	"encoding/binary"
@@ -53,12 +51,11 @@ const (
 	regOCP = 0x0054 // 0.001 A over-current protection
 	regOPP = 0x0055 // 0.1 W over-power protection
 
-	// regExtract recalls a memory group: writing 1..9 copies that group
-	// into the live M0 set (writing 0 has no effect); reading it reports
-	// the last recalled group.
+	// Reading the register reports the last recalled group.
 	regExtract = 0x001D
 
-	// Device settings (XY-SK series; confirmed present on the SK150).
+	// These device settings are the XY-SK series' registers, confirmed present on
+	// the SK150.
 	regLock      = 0x000F // key lock 0/1
 	regTempUnit  = 0x0013 // 0 = °C, 1 = °F
 	regBacklight = 0x0014 // 0..5
@@ -74,7 +71,6 @@ const (
 	deviceBlockOff = 0x000F // one read covers regLock..regCPWatts
 	deviceBlockLen = 0x0023 - 0x000F + 1
 
-	// Offsets inside a memory group (M0 live at 0x50, Mn at 0x50+n*0x10).
 	offVSet = 0  // 0.01 V
 	offISet = 1  // 0.001 A
 	offLVP  = 2  // 0.01 V
@@ -92,29 +88,23 @@ const (
 
 	monitorBlockLen  = 0x14 // registers 0x00..0x13 in one read
 	settingsBlockOff = 0x0050
-	settingsBlockLen = 14 // the live M0 data set, 0x50..0x5D
+	settingsBlockLen = 14
 
-	// The ten preset memory groups M0..M9: M0 is the live set at 0x50,
-	// the stored groups follow at a 0x10 stride (M3 = 0x50 + 3*0x10).
 	presetBase   = 0x0050
 	presetStride = 0x0010
 	presetRegs   = 14
 )
 
-// presetReg returns the address of one register inside memory group n.
 func presetReg(n int, off uint16) uint16 {
 	return presetBase + uint16(n)*presetStride + off
 }
 
-// protectNames maps regProtect values to the trip they report.
 var protectNames = []string{"", "OVP", "OCP", "OPP", "LVP", "OAH", "OHP", "OTP", "OEP", "OWH", "ICP"}
 
-// protectLVP is the regProtect value of an input low-voltage trip — the one
-// trip a Clear cannot reset: it re-arms while the cutoff is above the input
-// and heals itself once it is not.
+// The input low-voltage trip is the one trip a Clear cannot reset: it re-arms
+// while the cutoff is above the input and heals itself once it is not.
 const protectLVP = 4
 
-// ProtectName returns the short name of a protection status value.
 func ProtectName(v int) string {
 	if v > 0 && v < len(protectNames) {
 		return protectNames[v]
@@ -122,7 +112,6 @@ func ProtectName(v int) string {
 	return fmt.Sprintf("code %d", v)
 }
 
-// Reading is one poll of the live monitor block.
 type Reading struct {
 	VSet, ISet float64 // programmed setpoints, V / A
 	VOut, IOut float64 // live output, V / A
@@ -135,12 +124,10 @@ type Reading struct {
 	Secs       int
 	TempIn     float64 // internal temperature
 	CC         bool    // true = constant-current, false = constant-voltage
-	On         bool    // output enabled
-	Protect    int     // 0 = normal, else a protection trip (ProtectName)
+	On         bool
+	Protect    int // 0 = normal, else a protection trip (ProtectName)
 }
 
-// Preset is one memory group (M0..M9), all fourteen registers: a full
-// operating profile the device stores and recalls. M0 is the live set.
 type Preset struct {
 	VSet    float64 // V
 	ISet    float64 // A
@@ -156,10 +143,8 @@ type Preset struct {
 	PowerOn bool    // output on at power-up
 }
 
-// Settings is the live group (M0) — the same shape as a stored preset.
 type Settings = Preset
 
-// DeviceSettings are the unit-wide settings outside the memory groups.
 type DeviceSettings struct {
 	KeyLock       bool
 	Fahrenheit    bool
@@ -174,7 +159,6 @@ type DeviceSettings struct {
 	CPWatts       float64
 }
 
-// decodePreset unpacks the fourteen registers of a memory group.
 func decodePreset(r []uint16) Preset {
 	return Preset{
 		VSet:    float64(r[offVSet]) / 100,
@@ -192,7 +176,6 @@ func decodePreset(r []uint16) Preset {
 	}
 }
 
-// encodePreset packs a memory group for a write-multiple transaction.
 func encodePreset(p Preset) []uint16 {
 	r := make([]uint16, presetRegs)
 	r[offVSet] = scaled(p.VSet, 100)
@@ -214,7 +197,6 @@ func encodePreset(p Preset) []uint16 {
 	return r
 }
 
-// decodeDeviceSettings unpacks the regLock..regCPWatts block.
 func decodeDeviceSettings(r []uint16) DeviceSettings {
 	at := func(reg uint16) uint16 { return r[reg-deviceBlockOff] }
 	return DeviceSettings{
@@ -232,8 +214,6 @@ func decodeDeviceSettings(r []uint16) DeviceSettings {
 	}
 }
 
-// Bus is what the command layer talks to: the real serial device, or the
-// demo-mode simulator.
 type Bus interface {
 	Poll() (Reading, error)
 	ReadSettings() (Settings, error)
@@ -243,17 +223,16 @@ type Bus interface {
 	WriteRegs(start uint16, vals []uint16) error
 }
 
-// Device is the serial Modbus client. One instance serves the whole app;
-// the mutex serialises the poll chain against write commands.
+// One instance serves the whole app; the mutex serialises the poll chain
+// against write commands.
 type Device struct {
 	mu   sync.Mutex
 	port serial.Port
 	path string
 }
 
-// device is the real hardware client; activeBus is what commands use — the
-// device by default, the simulator once demo mode starts. Commands run
-// concurrently, so the swap goes through the RWMutex accessors.
+// Commands run concurrently, so the swap of activeBus goes through the RWMutex
+// accessors.
 var (
 	device    = &Device{}
 	busMu     sync.RWMutex
@@ -272,8 +251,6 @@ func setBus(b Bus) {
 	activeBus = b
 }
 
-// humane rewrites a transport error as something a person at the bench can
-// act on; the raw text is kept only for the unrecognised remainder.
 func humane(err error) string {
 	if err == nil {
 		return ""
@@ -317,23 +294,18 @@ func crc16(data []byte) uint16 {
 	return crc
 }
 
-// ftdiVID is the USB vendor ID of FTDI, whose adapter ships with the SK150.
+// The FTDI adapter ships with the SK150.
 const ftdiVID = "0403"
 
-// adapterGlobs is the fallback when port enumeration yields nothing: Linux's
-// stable udev names, then macOS's callout devices (FTDI shows up as
-// cu.usbserial-<id>, CDC-ACM adapters as cu.usbmodem*). Windows ports are
-// COMn names rather than files, so only enumeration finds them.
+// The globs are the fallback when port enumeration yields nothing. Windows ports
+// are COMn names rather than files, so only enumeration finds them.
 var adapterGlobs = []string{
 	"/dev/serial/by-id/*",
 	"/dev/cu.usbserial*",
 	"/dev/cu.usbmodem*",
 }
 
-// findAdapter returns the USB serial adapter to talk to, preferring an FTDI
-// one; empty when none is plugged in. The OS port enumeration works on
-// Linux, macOS and Windows alike; the path globs are a safety net for a
-// system where enumeration fails.
+// The result is empty when no adapter is plugged in.
 func findAdapter() string {
 	if ports, err := enumerator.GetDetailedPortsList(); err == nil {
 		first := ""
@@ -368,8 +340,7 @@ func findAdapter() string {
 	return ""
 }
 
-// open connects to the FTDI adapter (any USB serial adapter if none says
-// FTDI). Callers hold d.mu.
+// Callers hold d.mu.
 func (d *Device) open() error {
 	if d.port != nil {
 		return nil
@@ -390,7 +361,7 @@ func (d *Device) open() error {
 	return nil
 }
 
-// close drops the port so the next transact reopens; callers hold d.mu.
+// The next transact reopens the port. Callers hold d.mu.
 func (d *Device) close() {
 	if d.port != nil {
 		d.port.Close()
@@ -398,8 +369,6 @@ func (d *Device) close() {
 	}
 }
 
-// transact writes one request frame and collects respLen response bytes,
-// verifying the trailing CRC.
 func (d *Device) transact(req []byte, respLen int) ([]byte, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -434,7 +403,6 @@ func (d *Device) transact(req []byte, respLen int) ([]byte, error) {
 	return buf, nil
 }
 
-// ReadRegs reads count holding registers starting at start (function 0x03).
 func (d *Device) ReadRegs(start, count uint16) ([]uint16, error) {
 	req := make([]byte, 6, 8)
 	req[0], req[1] = slaveAddr, 0x03
@@ -452,7 +420,6 @@ func (d *Device) ReadRegs(start, count uint16) ([]uint16, error) {
 	return regs, nil
 }
 
-// WriteReg writes one holding register (function 0x06).
 func (d *Device) WriteReg(reg, val uint16) error {
 	req := make([]byte, 6, 8)
 	req[0], req[1] = slaveAddr, 0x06
@@ -463,8 +430,6 @@ func (d *Device) WriteReg(reg, val uint16) error {
 	return err
 }
 
-// WriteRegs writes consecutive holding registers (function 0x10) — one
-// transaction for a whole memory group or a 32-bit pair.
 func (d *Device) WriteRegs(start uint16, vals []uint16) error {
 	n := len(vals)
 	req := make([]byte, 7, 9+2*n)
@@ -480,7 +445,6 @@ func (d *Device) WriteRegs(start uint16, vals []uint16) error {
 	return err
 }
 
-// Poll reads the whole monitor block in one transaction.
 func (d *Device) Poll() (Reading, error) {
 	r, err := d.ReadRegs(regVSet, monitorBlockLen)
 	if err != nil {
@@ -505,7 +469,6 @@ func (d *Device) Poll() (Reading, error) {
 	}, nil
 }
 
-// ReadPreset reads one memory group (0 = the live set).
 func (d *Device) ReadPreset(n int) (Preset, error) {
 	r, err := d.ReadRegs(presetReg(n, 0), presetRegs)
 	if err != nil {
@@ -514,12 +477,10 @@ func (d *Device) ReadPreset(n int) (Preset, error) {
 	return decodePreset(r), nil
 }
 
-// ReadSettings reads the live profile: the ACTIVE data group's block. On
-// this firmware the active group (register 0x1D) is what the protections,
-// limits and power-on flag come from — the 0x50 block is merely group 0's
-// storage (verified: a recall changes 0x1D and the working setpoints but
-// never the 0x50 block; the power-on flag of the active group governs the
-// next boot).
+// On this firmware the active group (register 0x1D) is what the protections,
+// limits and power-on flag come from; the 0x50 block is only group 0's storage.
+// Verified: a recall changes 0x1D and the working setpoints but never the 0x50
+// block, and the power-on flag of the active group governs the next boot.
 func (d *Device) ReadSettings() (Settings, error) {
 	r, err := d.ReadRegs(regExtract, 1)
 	if err != nil {
@@ -532,7 +493,6 @@ func (d *Device) ReadSettings() (Settings, error) {
 	return d.ReadPreset(n)
 }
 
-// ReadDeviceSettings reads the unit-wide settings block.
 func (d *Device) ReadDeviceSettings() (DeviceSettings, error) {
 	r, err := d.ReadRegs(deviceBlockOff, deviceBlockLen)
 	if err != nil {
