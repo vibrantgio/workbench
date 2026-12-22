@@ -76,14 +76,8 @@ func MindChat() {
 	models, runner := mvu.Loop(rx.Merge(widths.Messages(mvuWin.Messages()), menu.Messages(), prefs.Messages()), opensOn(Init, widths.Arrangement()), update)
 	defer func() { runner.Unsubscribe(); runner.Wait() }()
 
-	renderErr := w.Render(buildLayers(models, widths, bars)).Wait()
-	// os.Exit below ends the process before the update could write an
-	// arrangement that changed inside the delay.
-	if !widths.Wait() {
-		fmt.Fprintln(os.Stderr, "mindchat: the update did not take the window's close, and the last arrangement may be lost")
-	}
-	if renderErr != nil {
-		fmt.Fprintln(os.Stderr, "mindchat:", renderErr)
+	if err := w.Render(buildLayers(models, widths, bars)).Wait(); err != nil {
+		fmt.Fprintln(os.Stderr, "mindchat:", err)
 		os.Exit(1)
 	}
 	os.Exit(0)

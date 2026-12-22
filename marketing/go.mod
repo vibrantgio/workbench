@@ -7,8 +7,8 @@ require (
 	github.com/reactivego/rx v0.3.0
 	github.com/vibrantgio/backdrop v0.0.7
 	github.com/vibrantgio/components v1.7.2
-	github.com/vibrantgio/mvu v1.1.7
-	github.com/vibrantgio/mvu/desktop v1.1.7
+	github.com/vibrantgio/mvu v1.1.8-0.20261222111236-9c971a0d4ead
+	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261222111347-38d09b1b90e2
 	github.com/vibrantgio/noise v0.0.7
 	github.com/vibrantgio/patterns v1.5.2
 	github.com/vibrantgio/seen v0.2.0
