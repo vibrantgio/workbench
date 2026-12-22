@@ -60,6 +60,9 @@ func MindChat() {
 	// loop has started.
 	var models rx.Observable[Model]
 	prefs := settings.New(live, SettingsGroups(rx.Defer(func() rx.Observable[Model] { return models }), bars)...)
+	if err := prefs.Keep(filepath.Join(appOrg, appName)); err != nil {
+		fmt.Fprintln(os.Stderr, "mindchat: the Settings window will not remember its place:", err)
+	}
 	// Settings is the library's item. Away from macOS the declaration is inert
 	// and the chords carry the actions alone.
 	menu := desktop.NewMenuBar(mvuWin, MenuItems(prefs.Item())...)

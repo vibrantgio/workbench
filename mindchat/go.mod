@@ -13,9 +13,9 @@ require (
 	github.com/vibrantgio/ivg v0.2.1
 	github.com/vibrantgio/ivg/raster/gio v0.2.1
 	github.com/vibrantgio/markdown v0.9.2
-	github.com/vibrantgio/mvu v1.1.8-0.20261222142637-c13c7faa28dc
+	github.com/vibrantgio/mvu v1.1.8-0.20261222230255-1d33c1765bff
 	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261222142758-769dfd8f1c52
-	github.com/vibrantgio/patterns v1.5.3-0.20261222143622-6d7b246bcca7
+	github.com/vibrantgio/patterns v1.5.3-0.20261222230456-f4ac23cb5774
 	github.com/vibrantgio/textdraw v0.1.0
 	github.com/vibrantgio/theme v1.6.3-0.20261221012807-d64c0cae746a
 	golang.org/x/exp/shiny v0.0.0-20260727155853-b88d891fe743
