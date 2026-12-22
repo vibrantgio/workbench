@@ -8,8 +8,8 @@ require (
 	github.com/vibrantgio/backdrop v0.0.7
 	github.com/vibrantgio/components v1.7.3-0.20261211222803-55d5845fd306
 	github.com/vibrantgio/markdown v0.9.2
-	github.com/vibrantgio/mvu v1.1.8-0.20261222111236-9c971a0d4ead
-	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261222111347-38d09b1b90e2
+	github.com/vibrantgio/mvu v1.1.8-0.20261222142637-c13c7faa28dc
+	github.com/vibrantgio/mvu/desktop v1.1.8-0.20261222142758-769dfd8f1c52
 	github.com/vibrantgio/patterns v1.5.2
 	github.com/vibrantgio/theme v1.6.2
 	golang.org/x/image v0.44.0
